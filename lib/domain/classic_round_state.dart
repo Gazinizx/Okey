@@ -80,7 +80,7 @@ class ClassicRoundState {
   ClassicRoundState discard(OkeyTile tile) {
     _requirePhase(ClassicTurnPhase.discard);
     final hand = hands[activeSeat];
-    final tileIndex = hand.indexWhere((candidate) => candidate.id == tile.id);
+    final tileIndex = hand.indexWhere((candidate) => candidate == tile);
     if (tileIndex < 0) {
       throw ArgumentError.value(tile, 'tile', 'Bu taş aktif oyuncunun elinde değil.');
     }
