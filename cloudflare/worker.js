@@ -6,6 +6,11 @@ function token() {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 }
+
+function tileFace(tile,joker,assignments){if(tile.id==="false-joker-0"||tile.id==="false-joker-1")return{color:joker.color,number:joker.number};if(tile.color&&tile.number)return{color:tile.color,number:tile.number};const a=assignments?.[tile.id];return a&&COLORS.includes(a.color)&&Number.isInteger(a.number)&&a.number>=1&&a.number<=13?a:null;}
+function validMeld(tiles,joker,assignments={}){if(!Array.isArray(tiles)||tiles.length<3||tiles.length>13||new Set(tiles.map(t=>t.id)).size!==tiles.length)return false;const f=tiles.map(t=>tileFace(t,joker,assignments));if(f.some(x=>!x))return false;const set=f.every(x=>x.number===f[0].number)&&new Set(f.map(x=>x.color)).size===f.length&&f.length<=4;if(set)return true;if(new Set(f.map(x=>x.color)).size!==1)return false;const n=f.map(x=>x.number).sort((a,b)=>a-b);return new Set(n).size===n.length&&n.every((v,i)=>i===0||v===n[i-1]+1);}
+function meldPoints(tiles,joker,assignments={}){return tiles.reduce((sum,t)=>sum+(tileFace(t,joker,assignments)?.number||0),0);}
+
 function shuffledDeck() {
   const tiles = [];
   for (const color of COLORS) for (let number = 1; number <= 13; number++)
@@ -33,7 +38,10 @@ export class OkeyTable {
     this.state = state;
     this.state.blockConcurrencyWhile(async () => {
       this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS players (player_id TEXT PRIMARY KEY, token TEXT NOT NULL, seat INTEGER NOT NULL, joined_at INTEGER NOT NULL)");
-      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'draw')");
+      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'draw', melds TEXT NOT NULL DEFAULT '[]', opened TEXT NOT NULL DEFAULT '[]')");
+      try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN phase TEXT NOT NULL DEFAULT 'draw'"); } catch {}
+      try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN melds TEXT NOT NULL DEFAULT '[]'"); } catch {}
+      try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN opened TEXT NOT NULL DEFAULT '[]'"); } catch {}
       try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN phase TEXT NOT NULL DEFAULT 'draw'"); } catch {}
     });
   }
@@ -44,7 +52,7 @@ export class OkeyTable {
     return { status: g.status, mode: g.mode, turn: g.turn, dealer: g.dealer,
       indicator: g.indicator ? JSON.parse(g.indicator) : null,
       joker: g.joker_color ? { color: g.joker_color, number: g.joker_number } : null,
-      players: this.players(), discards: JSON.parse(g.discards), wallCount: JSON.parse(g.wall).length };
+      players: this.players(), discards: JSON.parse(g.discards), melds: JSON.parse(g.melds || "[]"), openedSeats: JSON.parse(g.opened || "[]"), phase: g.phase || "draw", wallCount: JSON.parse(g.wall).length };
   }
   async fetch(request) {
     const url = new URL(request.url), path = url.pathname;
@@ -73,7 +81,7 @@ export class OkeyTable {
       if (indicator.falseJoker) return json({ error: "Gösterge tekrar denenmeli" }, 503);
       const hands = {};
       for (const p of this.players()) hands[p.player_id] = tiles.splice(0, p.seat === dealer ? (g.mode === "classic" ? 15 : 22) : (g.mode === "classic" ? 14 : 21));
-      this.state.storage.sql.exec("UPDATE game SET status='playing',turn=?,dealer=?,indicator=?,joker_color=?,joker_number=?,wall=?,discards='[]',hands=?,phase='discard' WHERE id=1",
+      this.state.storage.sql.exec("UPDATE game SET status='playing',turn=?,dealer=?,indicator=?,joker_color=?,joker_number=?,wall=?,discards='[]',hands=?,phase='discard',melds='[]',opened='[]' WHERE id=1",
         dealer, dealer, JSON.stringify(indicator), indicator.color, indicator.number === 13 ? 1 : indicator.number + 1, JSON.stringify(tiles), JSON.stringify(hands));
       return json({ state: this.snapshot(this.game()), hand: hands[player.player_id] });
     }
@@ -83,7 +91,26 @@ export class OkeyTable {
       if (!g || g.status !== "playing") return json({ error: "Oyun aktif değil" }, 409);
       if (player.seat !== g.turn) return json({ error: "Sıra sende değil" }, 409);
       const hands = JSON.parse(g.hands), wall = JSON.parse(g.wall), discards = JSON.parse(g.discards), hand = hands[player.player_id];
-      if (body?.type === "draw") {
+      if (body?.type === "open") {
+        if (g.mode !== "101" || g.phase !== "discard") return json({ error: "Per açma bu aşamada yapılamaz" }, 409);
+        const melds = Array.isArray(body.melds) ? body.melds : [];
+        if (!melds.length) return json({ error: "En az bir per gerekli" }, 400);
+        const table = JSON.parse(g.melds || "[]"), opened = JSON.parse(g.opened || "[]");
+        const joker = { color: g.joker_color, number: g.joker_number };
+        const used = new Set(), submitted = []; let points = 0;
+        for (const m of melds) {
+          const ids = Array.isArray(m.tileIds) ? m.tileIds : [], tiles = ids.map(id => hand.find(t => t.id === id));
+          if (tiles.some(t => !t) || ids.some(id => used.has(id))) return json({ error: "Taş elde yok veya tekrar seçildi" }, 400);
+          const assignments = m.jokerAssignments || {};
+          if (!validMeld(tiles, joker, assignments)) return json({ error: "Geçersiz per" }, 400);
+          ids.forEach(id => used.add(id)); points += meldPoints(tiles, joker, assignments);
+          submitted.push({ tiles, assignments, owner: player.seat });
+        }
+        if (!opened.includes(player.seat) && points < 101) return json({ error: "İlk açılış 101 puan olmalı", points }, 409);
+        for (const id of used) hand.splice(hand.findIndex(t => t.id === id), 1);
+        table.push(...submitted); if (!opened.includes(player.seat)) opened.push(player.seat);
+        this.state.storage.sql.exec("UPDATE game SET hands=?,melds=?,opened=? WHERE id=1", JSON.stringify(hands), JSON.stringify(table), JSON.stringify(opened));
+      } else if (body?.type === "draw") {
         if (g.phase !== "draw") return json({ error: "Önce elindeki taşı atmalısın" }, 409);
         if (body.source === "discard") {
           if (!discards.length) return json({ error: "Atılan taş yok" }, 409);
