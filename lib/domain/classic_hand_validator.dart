@@ -50,7 +50,53 @@ class ClassicHandValidator {
       return false;
     }
 
+    return solve((1 << hand.length) - 1) ||
+        _canFinishWithSevenPairs(hand, joker);
+  }
+
+  /// Classic Okey also permits finishing with seven identical-value pairs.
+  /// A physical joker may represent any tile value; false jokers keep the
+  /// indicator-derived joker face.
+  static bool _canFinishWithSevenPairs(List<OkeyTile> hand, OkeyJoker joker) {
+    final memo = <int, bool>{};
+
+    bool solve(int remainingMask) {
+      if (remainingMask == 0) return true;
+      final cached = memo[remainingMask];
+      if (cached != null) return cached;
+
+      final first = _firstSetBit(remainingMask);
+      final firstTile = hand[first];
+      for (var other = first + 1; other < hand.length; other++) {
+        if ((remainingMask & (1 << other)) == 0) continue;
+        final otherTile = hand[other];
+        if (!_canPair(firstTile, otherTile, joker)) continue;
+
+        final nextMask = remainingMask & ~(1 << first) & ~(1 << other);
+        if (solve(nextMask)) {
+          memo[remainingMask] = true;
+          return true;
+        }
+      }
+      memo[remainingMask] = false;
+      return false;
+    }
+
     return solve((1 << hand.length) - 1);
+  }
+
+  static bool _canPair(OkeyTile first, OkeyTile second, OkeyJoker joker) {
+    if (joker.isJoker(first) || joker.isJoker(second)) return true;
+    final firstFace = first.isFalseJoker
+        ? (color: joker.color, number: joker.number)
+        : (color: first.color, number: first.number);
+    final secondFace = second.isFalseJoker
+        ? (color: joker.color, number: joker.number)
+        : (color: second.color, number: second.number);
+    return firstFace.color != null &&
+        firstFace.number != null &&
+        firstFace.color == secondFace.color &&
+        firstFace.number == secondFace.number;
   }
 
   static int _firstSetBit(int mask) {
