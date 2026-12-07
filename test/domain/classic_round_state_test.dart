@@ -5,7 +5,7 @@ import 'package:okey/domain/okey_deal.dart';
 import 'package:okey/domain/okey_tile.dart';
 
 void main() {
-  ClassicRoundState createState({int dealerSeat = 0}) {
+  OkeyDeal createDeal({int dealerSeat = 0}) {
     final deck = OkeyTile.createSet().toList();
     final indicator = deck.removeAt(0);
     return ClassicRoundState.fromDeal(
@@ -17,7 +17,7 @@ void main() {
     );
   }
 
-  group('ClassicRoundState', () {
+  ClassicRoundState createState({int dealerSeat = 0}) =>\n      ClassicRoundState.fromDeal(createDeal(dealerSeat: dealerSeat));\n\n  group('ClassicRoundState', () {
     test('dealer starts by discarding from 15 tiles', () {
       final state = createState(dealerSeat: 2);
 
@@ -29,7 +29,7 @@ void main() {
 
     test('discard advances turn to next player who must draw', () {
       final state = createState();
-      final next = state.discard(state.hands[0].first);
+      final next = state.discard(state.hands[0].first, joker: createDeal().joker);
 
       expect(next.activeSeat, 1);
       expect(next.phase, ClassicTurnPhase.draw);
@@ -38,7 +38,7 @@ void main() {
     });
 
     test('player can draw from wall then must discard', () {
-      final state = createState().discard(createState().hands[0].first);
+      final state = createState().discard(createState().hands[0].first, joker: createDeal().joker);
       final next = state.drawFromWall();
 
       expect(next.activeSeat, 1);
@@ -49,7 +49,7 @@ void main() {
 
     test('player can take the latest discarded tile', () {
       final initial = createState();
-      final afterDiscard = initial.discard(initial.hands[0].first);
+      final afterDiscard = initial.discard(initial.hands[0].first, joker: createDeal().joker);
       final picked = afterDiscard.discardPile.last;
       final next = afterDiscard.drawFromDiscard();
 
@@ -65,10 +65,10 @@ void main() {
     });
 
     test('rejects discarding before drawing on a normal turn', () {
-      final state = createState().discard(createState().hands[0].first);
+      final state = createState().discard(createState().hands[0].first, joker: createDeal().joker);
 
       expect(
-        () => state.discard(state.hands[1].first),
+        () => state.discard(state.hands[1].first, joker: createDeal().joker),
         throwsStateError,
       );
     });
@@ -77,7 +77,7 @@ void main() {
       final state = createState();
       const foreignTile = OkeyTile(id: 999, color: TileColor.red, number: 1);
 
-      expect(() => state.discard(foreignTile), throwsArgumentError);
+      expect(() => state.discard(foreignTile, joker: createDeal().joker), throwsArgumentError);
     });
 
     test('rejects a forged tile that reuses an owned tile id', () {
@@ -89,7 +89,7 @@ void main() {
         number: owned.number == 1 ? 2 : 1,
       );
 
-      expect(() => state.discard(forged), throwsArgumentError);
+      expect(() => state.discard(forged, joker: createDeal().joker), throwsArgumentError);
     });
 
     test('rejects a 101 deal', () {
