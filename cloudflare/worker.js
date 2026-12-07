@@ -38,7 +38,8 @@ export class OkeyTable {
     this.state = state;
     this.state.blockConcurrencyWhile(async () => {
       this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS players (player_id TEXT PRIMARY KEY, token TEXT NOT NULL, seat INTEGER NOT NULL, joined_at INTEGER NOT NULL)");
-      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'draw', melds TEXT NOT NULL DEFAULT '[]', opened TEXT NOT NULL DEFAULT '[]')");
+      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'draw', melds TEXT NOT NULL DEFAULT '[]', opened TEXT NOT NULL DEFAULT '[]', scores TEXT NOT NULL DEFAULT '{}')");
+      try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN scores TEXT NOT NULL DEFAULT '{}'"); } catch {}
       try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN phase TEXT NOT NULL DEFAULT 'draw'"); } catch {}
       try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN melds TEXT NOT NULL DEFAULT '[]'"); } catch {}
       try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN opened TEXT NOT NULL DEFAULT '[]'"); } catch {}
@@ -52,7 +53,7 @@ export class OkeyTable {
     return { status: g.status, mode: g.mode, turn: g.turn, dealer: g.dealer,
       indicator: g.indicator ? JSON.parse(g.indicator) : null,
       joker: g.joker_color ? { color: g.joker_color, number: g.joker_number } : null,
-      players: this.players(), discards: JSON.parse(g.discards), melds: JSON.parse(g.melds || "[]"), openedSeats: JSON.parse(g.opened || "[]"), phase: g.phase || "draw", wallCount: JSON.parse(g.wall).length };
+      players: this.players(), discards: JSON.parse(g.discards), melds: JSON.parse(g.melds || "[]"), openedSeats: JSON.parse(g.opened || "[]"), phase: g.phase || "draw", scores: JSON.parse(g.scores || "{}"), wallCount: JSON.parse(g.wall).length };
   }
   async fetch(request) {
     const url = new URL(request.url), path = url.pathname;
@@ -81,7 +82,7 @@ export class OkeyTable {
       if (indicator.falseJoker) return json({ error: "Gösterge tekrar denenmeli" }, 503);
       const hands = {};
       for (const p of this.players()) hands[p.player_id] = tiles.splice(0, p.seat === dealer ? (g.mode === "classic" ? 15 : 22) : (g.mode === "classic" ? 14 : 21));
-      this.state.storage.sql.exec("UPDATE game SET status='playing',turn=?,dealer=?,indicator=?,joker_color=?,joker_number=?,wall=?,discards='[]',hands=?,phase='discard',melds='[]',opened='[]' WHERE id=1",
+      this.state.storage.sql.exec("UPDATE game SET status='playing',turn=?,dealer=?,indicator=?,joker_color=?,joker_number=?,wall=?,discards='[]',hands=?,phase='discard',melds='[]',opened='[]',scores='{}' WHERE id=1",
         dealer, dealer, JSON.stringify(indicator), indicator.color, indicator.number === 13 ? 1 : indicator.number + 1, JSON.stringify(tiles), JSON.stringify(hands));
       return json({ state: this.snapshot(this.game()), hand: hands[player.player_id] });
     }
@@ -140,7 +141,22 @@ export class OkeyTable {
         const index = hand.findIndex(t => t.id === body.tileId);
         if (index < 0) return json({ error: "Bu taş elinde değil" }, 400);
         discards.push(hand.splice(index, 1)[0]);
-        this.state.storage.sql.exec("UPDATE game SET turn=?,wall=?,discards=?,hands=?,phase='draw' WHERE id=1", (g.turn + 1) % 4, JSON.stringify(wall), JSON.stringify(discards), JSON.stringify(hands));
+        if (g.mode === "101" && hand.length === 0) {
+          const opened = JSON.parse(g.opened || "[]");
+          if (!opened.includes(player.seat)) return json({ error: "Bitirmek için önce açmış olmalısın" }, 409);
+          const scores = {};
+          for (const p of this.players()) {
+            if (p.seat === player.seat) scores[p.seat] = -101;
+            else {
+              const remaining = hands[p.player_id] || [];
+              const value = remaining.reduce((sum,t) => sum + (t.id.startsWith("false-joker") ? g.joker_number : t.number), 0);
+              scores[p.seat] = value * (opened.includes(p.seat) ? 1 : 2);
+            }
+          }
+          this.state.storage.sql.exec("UPDATE game SET status='finished',discards=?,hands=?,scores=?,phase='finished' WHERE id=1", JSON.stringify(discards), JSON.stringify(hands), JSON.stringify(scores));
+        } else {
+          this.state.storage.sql.exec("UPDATE game SET turn=?,wall=?,discards=?,hands=?,phase='draw' WHERE id=1", (g.turn + 1) % 4, JSON.stringify(wall), JSON.stringify(discards), JSON.stringify(hands));
+        }
       } else return json({ error: "Geçersiz hamle" }, 400);
       const next = this.game(), state = this.snapshot(next);
       for (const socket of this.state.getWebSockets()) {
