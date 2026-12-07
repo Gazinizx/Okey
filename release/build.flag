@@ -1,1 +1,1 @@
-Rebuild APK after final Supabase proxy host-header fix.
+Build APK with in-app DNS-over-HTTPS fallback for networks that cannot resolve workers.dev.
