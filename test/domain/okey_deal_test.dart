@@ -125,11 +125,11 @@ void main() {
       );
 
       expect(
-        () => deal.hands[0].add(const OkeyTile(id: 500)),
+        () => deal.hands[0].add(const OkeyTile(id: 500, color: TileColor.red, number: 1)),
         throwsUnsupportedError,
       );
       expect(
-        () => deal.drawPile.add(const OkeyTile(id: 501)),
+        () => deal.drawPile.add(const OkeyTile(id: 501, color: TileColor.blue, number: 1)),
         throwsUnsupportedError,
       );
     });
