@@ -141,6 +141,8 @@ class _RoomScreenState extends State<RoomScreen> {
   List<dynamic> hand = [];
   bool busy = false;
   String? error;
+  final Set<String> selectedTileIds = {};
+  int? selectedMeldIndex;
   @override
   void initState() { super.initState(); connect(); }
   Future<void> connect() async {
@@ -182,7 +184,7 @@ class _RoomScreenState extends State<RoomScreen> {
     setState(() { busy = true; error = null; });
     try {
       final result = await service.sendAction(widget.session, type: type, payload: payload);
-      if (mounted) setState(() { state = Map<String, dynamic>.from(result['state'] as Map? ?? state); hand = List<dynamic>.from(result['hand'] as List? ?? hand); });
+      if (mounted) setState(() { state = Map<String, dynamic>.from(result['state'] as Map? ?? state); hand = List<dynamic>.from(result['hand'] as List? ?? hand); selectedTileIds.clear(); });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     if (mounted) setState(() => busy = false);
   }
@@ -246,9 +248,56 @@ class _RoomScreenState extends State<RoomScreen> {
         Wrap(spacing: 5, runSpacing: 7, children: hand.map((raw) {
           final tile = Map<String, dynamic>.from(raw as Map);
           final tileColor = switch (tile['color']) {'red' => Colors.redAccent, 'blue' => Colors.lightBlueAccent, 'black' => Colors.black, 'yellow' => Colors.amber, _ => gold};
-          return InkWell(onTap: busy || !myTurn || state['phase'] != 'discard' ? null : () => act('discard', {'tileId': tile['id']}), child: Container(width: 42, height: 58, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFF4EBD5), borderRadius: BorderRadius.circular(7), border: Border.all(color: gold)), child: Text(tileLabel(tile), style: TextStyle(color: tileColor, fontWeight: FontWeight.w900, fontSize: 15))));
+          final selected = selectedTileIds.contains(tile['id'].toString());
+          return InkWell(
+            onTap: busy || !myTurn || state['phase'] != 'discard' ? null : () {
+              if (widget.mode == GameMode.okey101) {
+                setState(() { selected ? selectedTileIds.remove(tile['id'].toString()) : selectedTileIds.add(tile['id'].toString()); });
+              } else {
+                act('discard', {'tileId': tile['id']});
+              }
+            },
+            child: Container(width: 42, height: 58, alignment: Alignment.center,
+              decoration: BoxDecoration(color: selected ? gold : const Color(0xFFF4EBD5), borderRadius: BorderRadius.circular(7), border: Border.all(color: selected ? Colors.white : gold, width: selected ? 2 : 1)),
+              child: Text(tileLabel(tile), style: TextStyle(color: selected ? Colors.black : tileColor, fontWeight: FontWeight.w900, fontSize: 15))));
+
         }).toList()),
-        const Text('Taşa dokunarak at. Sıra sende değilse hamle yapamazsın.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+        if (widget.mode == GameMode.okey101) ...[
+          const SizedBox(height: 16),
+          Card(color: panel, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('101 PER İŞLEMLERİ', style: TextStyle(color: gold, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            Text('Seçili taş: ${selectedTileIds.length}', style: const TextStyle(color: Colors.white70)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.tonal(onPressed: busy || !myTurn || selectedTileIds.length < 3 ? null : () => act('open', {'melds': [{'tileIds': selectedTileIds.toList()}]}), child: const Text('Seçili perleri aç')),
+              OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.isEmpty || selectedMeldIndex == null ? null : () => act('extend', {'meldIndex': selectedMeldIndex, 'tileIds': selectedTileIds.toList()}), child: const Text('Seçili pere taş işle')),
+              TextButton(onPressed: () => setState(() { selectedTileIds.clear(); selectedMeldIndex = null; }), child: const Text('Seçimi temizle')),
+            ]),
+            const Divider(color: Colors.white24),
+            const Text('MASADAKİ PERLER', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            if ((state['melds'] as List? ?? []).isEmpty)
+              const Text('Henüz açılmış per yok.', style: TextStyle(color: Colors.white54))
+            else
+              ...List.generate((state['melds'] as List).length, (index) {
+                final meld = Map<String, dynamic>.from((state['melds'] as List)[index] as Map);
+                final tiles = List<dynamic>.from(meld['tiles'] as List? ?? []);
+                final isSelected = selectedMeldIndex == index;
+                return ListTile(
+                  dense: true,
+                  selected: isSelected,
+                  selectedTileColor: gold.withValues(alpha: .14),
+                  onTap: () => setState(() => selectedMeldIndex = index),
+                  leading: Icon(isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: gold),
+                  title: Text('Per ${index + 1}: ${tiles.map((t) => tileLabel(Map.from(t as Map))).join('  ')}'),
+                  subtitle: Text('Oyuncu ${(meld['owner'] as int? ?? 0) + 1}'),
+                );
+              }),
+            const Text('İlk açılışta seçtiğin per en az 101 puan olmalı. Jokerli per açma/işleme için joker yüzü ataması sonraki adımda eklenecek.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          ]))),
+        ] else
+          const Text('Taşa dokunarak at. Sıra sende değilse hamle yapamazsın.', style: TextStyle(color: Colors.white54, fontSize: 11)),
       ],
       if (status == 'finished') Card(color: panel, child: ListTile(leading: const Icon(Icons.emoji_events, color: gold), title: const Text('El sona erdi'), subtitle: Text('Puan: ${state['scores'] ?? {}}'))),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
