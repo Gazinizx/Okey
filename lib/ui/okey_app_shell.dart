@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../data/auth_service.dart';
@@ -303,7 +304,21 @@ class _RoomScreenState extends State<RoomScreen> {
     final players = List<dynamic>.from(state['players'] as List? ?? []);
     final status = state['status']?.toString() ?? 'waiting';
     final myTurn = state['turn'] == widget.session.seat;
-    return Scaffold(appBar: AppBar(title: Text('Masa ${widget.session.roomId}')), body: ListView(padding: const EdgeInsets.all(16), children: [
+    return Scaffold(appBar: AppBar(
+      title: Text('Masa ${widget.session.roomId}'),
+      actions: [
+        IconButton(
+          tooltip: 'Masa kodunu kopyala',
+          icon: const Icon(Icons.copy),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: widget.session.roomId));
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Masa kodu kopyalandı')),
+            );
+          },
+        ),
+      ],
+    ), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(color: panel, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.mode == GameMode.classic ? 'KLASİK OKEY' : '101 OKEY', style: const TextStyle(color: gold, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
