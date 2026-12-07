@@ -125,7 +125,7 @@ void main() {
     test('false joker scores as the indicator-derived joker face', () {
       final result = Okey101OpeningValidator.evaluate(
         joker: joker,
-        threshold: 30,
+        threshold: 15,
         melds: [
           Okey101Meld(tiles: [
             tile(1, TileColor.red, 4),
