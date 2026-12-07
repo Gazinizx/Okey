@@ -86,7 +86,7 @@ void main() {
         ]),
         Okey101Meld(tiles: [
           const OkeyTile(id: 22, color: TileColor.red, number: 12),
-          const OkeyTile(id: 72, color: TileColor.blue, number: 12),
+          const OkeyTile(id: 74, color: TileColor.blue, number: 12),
           const OkeyTile(id: 100, color: TileColor.black, number: 12),
         ]),
       ];
@@ -190,7 +190,7 @@ void main() {
     test('wins when the final remaining tile is discarded', () {
       const ids = [
         12, 14, 16, 38, 40, 42, 64, 66, 68, 90, 92, 94,
-        18, 44, 70, 20, 46, 98, 22, 72, 100,
+        18, 44, 70, 20, 46, 98, 22, 74, 100,
       ];
       final d = dealForSeatOne(ids);
       final playerTurn = Okey101RoundState.fromDeal(deal: d, joker: d.joker)
