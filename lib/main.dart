@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
-void main() {
+import 'data/supabase_config.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await OkeySupabaseConfig.initializeIfConfigured();
   runApp(const OkeyApp());
 }
 
