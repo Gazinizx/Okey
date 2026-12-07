@@ -38,6 +38,14 @@ class OkeyDnsHttpOverrides extends HttpOverrides {
   }
 
   static Future<List<InternetAddress>> _lookup(String host) async {
+    // Cloudflare workers.dev is served by Cloudflare anycast IPs. Pin this
+    // app's Worker hostname so DNS failure on the device cannot block startup.
+    if (host == 'okey.y7923934.workers.dev') {
+      return [
+        InternetAddress('104.18.12.15'),
+        InternetAddress('104.18.13.15'),
+      ];
+    }
     final cached = _cache[host];
     if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
       return cached.addresses;
