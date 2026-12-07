@@ -91,7 +91,22 @@ export class OkeyTable {
       if (!g || g.status !== "playing") return json({ error: "Oyun aktif değil" }, 409);
       if (player.seat !== g.turn) return json({ error: "Sıra sende değil" }, 409);
       const hands = JSON.parse(g.hands), wall = JSON.parse(g.wall), discards = JSON.parse(g.discards), hand = hands[player.player_id];
-      if (body?.type === "open") {
+      if (body?.type === "extend") {
+        if (g.mode !== "101" || g.phase !== "discard") return json({ error: "Taş işleme bu aşamada yapılamaz" }, 409);
+        const table = JSON.parse(g.melds || "[]"), opened = JSON.parse(g.opened || "[]");
+        if (!opened.includes(player.seat)) return json({ error: "Önce 101 açmalısın" }, 409);
+        const index = Number(body.meldIndex), ids = Array.isArray(body.tileIds) ? body.tileIds : [];
+        if (!Number.isInteger(index) || index < 0 || index >= table.length || !ids.length) return json({ error: "Geçersiz per veya taş seçimi" }, 400);
+        const meld = table[index], used = new Set(table.flatMap(m => m.tiles.map(t => t.id)));
+        const additions = ids.map(id => hand.find(t => t.id === id));
+        if (additions.some(t => !t) || ids.some(id => used.has(id)) || new Set(ids).size !== ids.length) return json({ error: "Taş elde yok veya zaten kullanılmış" }, 400);
+        const assignments = { ...(meld.assignments || {}), ...(body.jokerAssignments || {}) };
+        const combined = [...meld.tiles, ...additions];
+        if (!validMeld(combined, { color: g.joker_color, number: g.joker_number }, assignments)) return json({ error: "Eklenen taşlar peri bozmamalı" }, 409);
+        for (const id of ids) hand.splice(hand.findIndex(t => t.id === id), 1);
+        table[index] = { ...meld, tiles: combined, assignments };
+        this.state.storage.sql.exec("UPDATE game SET hands=?,melds=? WHERE id=1", JSON.stringify(hands), JSON.stringify(table));
+      } else if (body?.type === "open") {
         if (g.mode !== "101" || g.phase !== "discard") return json({ error: "Per açma bu aşamada yapılamaz" }, 409);
         const melds = Array.isArray(body.melds) ? body.melds : [];
         if (!melds.length) return json({ error: "En az bir per gerekli" }, 400);
