@@ -174,6 +174,7 @@ class _RoomScreenState extends State<RoomScreen> {
   String? error;
   final Set<String> selectedTileIds = {};
   final List<List<String>> draftMelds = [];
+  final Map<String, Map<String, dynamic>> jokerAssignments = {};
   int? selectedMeldIndex;
   @override
   void initState() { super.initState(); connect(); }
@@ -220,6 +221,61 @@ class _RoomScreenState extends State<RoomScreen> {
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     if (mounted) setState(() => busy = false);
   }
+  Future<void> assignSelectedJoker() async {
+    if (selectedTileIds.length != 1) return;
+    final tileId = selectedTileIds.first;
+    final rawTile = hand.cast<Map>().firstWhere(
+      (tile) => tile['id'].toString() == tileId,
+      orElse: () => <String, dynamic>{},
+    );
+    final joker = Map<String, dynamic>.from(state['joker'] as Map? ?? {});
+    if (rawTile.isEmpty || rawTile['falseJoker'] == true ||
+        rawTile['color'] != joker['color'] ||
+        rawTile['number'] != joker['number']) {
+      setState(() => error = 'Yalnızca gerçek okey taşına yüz atanabilir.');
+      return;
+    }
+    var color = 'red';
+    var number = 1;
+    final assignment = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Okey taşının temsil edeceği yüz'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: color,
+              decoration: const InputDecoration(labelText: 'Renk'),
+              items: const ['red', 'blue', 'black', 'yellow']
+                  .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setDialogState(() => color = value);
+              },
+            ),
+            DropdownButtonFormField<int>(
+              value: number,
+              decoration: const InputDecoration(labelText: 'Sayı'),
+              items: List.generate(13, (index) => index + 1)
+                  .map((value) => DropdownMenuItem(value: value, child: Text('$value')))
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setDialogState(() => number = value);
+              },
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Vazgeç')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, {'color': color, 'number': number}), child: const Text('Ata')),
+          ],
+        ),
+      ),
+    );
+    if (assignment != null && mounted) {
+      setState(() => jokerAssignments[tileId] = assignment);
+    }
+  }
+
   Future<void> start() async {
     setState(() { busy = true; error = null; });
     try {
@@ -305,9 +361,13 @@ class _RoomScreenState extends State<RoomScreen> {
               OutlinedButton(onPressed: busy || selectedTileIds.length < 3 ? null : () => setState(() { draftMelds.add(selectedTileIds.toList()); selectedTileIds.clear(); }), child: const Text('Peri listeye ekle')),
               FilledButton.tonal(onPressed: busy || !myTurn || (draftMelds.isEmpty && selectedTileIds.length < 3) ? null : () {
                 final groups = [...draftMelds, if (selectedTileIds.isNotEmpty) selectedTileIds.toList()];
-                act('open', {'melds': groups.map((ids) => {'tileIds': ids}).toList()});
+                act('open', {'melds': groups.map((ids) => {
+                  'tileIds': ids,
+                  'jokerAssignments': {for (final id in ids) if (jokerAssignments.containsKey(id)) id: jokerAssignments[id]},
+                }).toList()});
               }, child: Text('Açılışı gönder (${draftMelds.length + (selectedTileIds.isNotEmpty ? 1 : 0)} per)')),
-              OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.isEmpty || selectedMeldIndex == null ? null : () => act('extend', {'meldIndex': selectedMeldIndex, 'tileIds': selectedTileIds.toList()}), child: const Text('Seçili pere taş işle')),
+              OutlinedButton(onPressed: busy || selectedTileIds.length != 1 ? null : assignSelectedJoker, child: const Text('Okey taşına yüz ata')),
+              OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.isEmpty || selectedMeldIndex == null ? null : () => act('extend', {'meldIndex': selectedMeldIndex, 'tileIds': selectedTileIds.toList(), 'jokerAssignments': {for (final id in selectedTileIds) if (jokerAssignments.containsKey(id)) id: jokerAssignments[id]}}), child: const Text('Seçili pere taş işle')),
               OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.length != 1 ? null : () => act('discard', {'tileId': selectedTileIds.first}), child: const Text('Seçili taşı at')),
               TextButton(onPressed: () => setState(() { selectedTileIds.clear(); draftMelds.clear(); selectedMeldIndex = null; }), child: const Text('Seçimi temizle')),
               if (draftMelds.isNotEmpty) Text('Hazırlanan perler: ${draftMelds.length}', style: const TextStyle(color: gold, fontSize: 12)),
