@@ -1,0 +1,182 @@
+import 'game_mode.dart';
+import 'okey101_opening_validator.dart';
+import 'okey_deal.dart';
+import 'okey_joker.dart';
+import 'okey_tile.dart';
+
+enum Okey101TurnPhase { discard, draw, action, finished }
+
+/// Immutable 101 Okey turn state. All transitions must still be revalidated
+/// and committed by the authoritative online game server.
+class Okey101RoundState {
+  Okey101RoundState._({
+    required this.activeSeat,
+    required this.phase,
+    required List<List<OkeyTile>> hands,
+    required List<OkeyTile> drawPile,
+    required List<OkeyTile> discardPile,
+    required Set<int> openedSeats,
+    required List<Okey101Meld> tableMelds,
+    required this.winnerSeat,
+  })  : hands = List.unmodifiable(
+          hands.map((hand) => List<OkeyTile>.unmodifiable(hand)),
+        ),
+        drawPile = List.unmodifiable(drawPile),
+        discardPile = List.unmodifiable(discardPile),
+        openedSeats = Set.unmodifiable(openedSeats),
+        tableMelds = List.unmodifiable(tableMelds);
+
+  factory Okey101RoundState.fromDeal({
+    required OkeyDeal deal,
+    required OkeyJoker joker,
+  }) {
+    if (deal.mode != GameMode.okey101) {
+      throw ArgumentError.value(deal.mode, 'deal', '101 Okey dağıtımı gerekli.');
+    }
+    if (deal.joker.color != joker.color ||
+        deal.joker.number != joker.number ||
+        deal.indicator != joker.indicator) {
+      throw ArgumentError('Dağıtımın joker bilgisiyle eşleşmeyen joker verildi.');
+    }
+
+    return Okey101RoundState._(
+      activeSeat: deal.startingPlayerSeat,
+      phase: Okey101TurnPhase.discard,
+      hands: deal.hands,
+      drawPile: deal.drawPile,
+      discardPile: const [],
+      openedSeats: const {},
+      tableMelds: const [],
+      winnerSeat: null,
+    );
+  }
+
+  final int activeSeat;
+  final Okey101TurnPhase phase;
+  final List<List<OkeyTile>> hands;
+  final List<OkeyTile> drawPile;
+  final List<OkeyTile> discardPile;
+  final Set<int> openedSeats;
+  final List<Okey101Meld> tableMelds;
+  final int? winnerSeat;
+
+  Okey101RoundState drawFromWall() {
+    _requirePhase(Okey101TurnPhase.draw);
+    if (drawPile.isEmpty) throw StateError('Çekilecek taş kalmadı.');
+    final nextHands = _copyHands();
+    nextHands[activeSeat].add(drawPile.first);
+    return _next(
+      phase: Okey101TurnPhase.action,
+      hands: nextHands,
+      drawPile: drawPile.skip(1).toList(growable: false),
+    );
+  }
+
+  Okey101RoundState drawFromDiscard() {
+    _requirePhase(Okey101TurnPhase.draw);
+    if (discardPile.isEmpty) throw StateError('Yerde atılmış taş yok.');
+    final nextHands = _copyHands();
+    nextHands[activeSeat].add(discardPile.last);
+    return _next(
+      phase: Okey101TurnPhase.action,
+      hands: nextHands,
+      discardPile: discardPile.sublist(0, discardPile.length - 1),
+    );
+  }
+
+  /// Places one or more complete melds from the active player's hand.
+  /// The first opening must reach [openingThreshold] (normally 101).
+  Okey101RoundState layMelds({
+    required List<Okey101Meld> melds,
+    required OkeyJoker joker,
+    int openingThreshold = 101,
+  }) {
+    _requirePhase(Okey101TurnPhase.action);
+    if (melds.isEmpty) throw ArgumentError('En az bir per bildirilmelidir.');
+
+    final alreadyOpened = openedSeats.contains(activeSeat);
+    final validation = Okey101OpeningValidator.evaluate(
+      melds: melds,
+      joker: joker,
+      threshold: alreadyOpened ? 1 : openingThreshold,
+    );
+    if (!validation.isValid) {
+      throw ArgumentError('Perler geçersiz veya açılış puanı yetersiz.');
+    }
+
+    final hand = hands[activeSeat];
+    final requested = melds.expand((meld) => meld.tiles).toList();
+    final nextHands = _copyHands();
+    for (final tile in requested) {
+      final index = nextHands[activeSeat].indexWhere((owned) => owned == tile);
+      if (index < 0) {
+        throw ArgumentError('Bildirilen taş aktif oyuncunun elinde değil.');
+      }
+      nextHands[activeSeat].removeAt(index);
+    }
+    if (nextHands[activeSeat].isEmpty) {
+      throw StateError('Son taşı atmak için elde en az bir taş kalmalıdır.');
+    }
+
+    return _next(
+      phase: Okey101TurnPhase.action,
+      hands: nextHands,
+      openedSeats: {...openedSeats, activeSeat},
+      tableMelds: [...tableMelds, ...melds],
+    );
+  }
+
+  Okey101RoundState discard(OkeyTile tile) {
+    _requirePhase(Okey101TurnPhase.discard, Okey101TurnPhase.action);
+    final nextHands = _copyHands();
+    final index = nextHands[activeSeat].indexWhere((owned) => owned == tile);
+    if (index < 0) {
+      throw ArgumentError.value(tile, 'tile', 'Bu taş aktif oyuncunun elinde değil.');
+    }
+    final discarded = nextHands[activeSeat].removeAt(index);
+    if (nextHands[activeSeat].isEmpty) {
+      return _next(
+        phase: Okey101TurnPhase.finished,
+        hands: nextHands,
+        discardPile: [...discardPile, discarded],
+        winnerSeat: activeSeat,
+      );
+    }
+    return _next(
+      activeSeat: (activeSeat + 1) % 4,
+      phase: Okey101TurnPhase.draw,
+      hands: nextHands,
+      discardPile: [...discardPile, discarded],
+    );
+  }
+
+  void _requirePhase(Okey101TurnPhase first, [Okey101TurnPhase? second]) {
+    if (phase != first && phase != second) {
+      throw StateError('Bu hamle mevcut oyun aşamasında yapılamaz.');
+    }
+  }
+
+  List<List<OkeyTile>> _copyHands() =>
+      hands.map((hand) => hand.toList()).toList();
+
+  Okey101RoundState _next({
+    int? activeSeat,
+    required Okey101TurnPhase phase,
+    required List<List<OkeyTile>> hands,
+    List<OkeyTile>? drawPile,
+    List<OkeyTile>? discardPile,
+    Set<int>? openedSeats,
+    List<Okey101Meld>? tableMelds,
+    int? winnerSeat,
+  }) =>
+      Okey101RoundState._(
+        activeSeat: activeSeat ?? this.activeSeat,
+        phase: phase,
+        hands: hands,
+        drawPile: drawPile ?? this.drawPile,
+        discardPile: discardPile ?? this.discardPile,
+        openedSeats: openedSeats ?? this.openedSeats,
+        tableMelds: tableMelds ?? this.tableMelds,
+        winnerSeat: winnerSeat,
+      );
+}
