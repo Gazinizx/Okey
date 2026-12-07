@@ -106,6 +106,13 @@ class Okey101OpeningValidator {
           (tile.color != null || tile.number != null)) {
         return false;
       }
+      if (!tile.isFalseJoker &&
+          (tile.color == null ||
+              tile.number == null ||
+              tile.number! < 1 ||
+              tile.number! > 13)) {
+        return false;
+      }
     }
 
     if (meld.jokerAssignments.keys.any(
