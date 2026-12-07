@@ -66,6 +66,8 @@ Premium online Okey platform for Android and iOS.
 - Classic Okey now has an immutable turn-state model: dealer begins with 15 and discards first; the next seat draws from the wall or latest discard, then discards and passes the turn. Invalid phase actions, foreign tiles and attempts to use a 101 deal are rejected.
 - Focused Classic turn tests cover dealer start, turn rotation, both draw sources, invalid actions and immutable snapshots. A forged tile reusing an owned tile ID is also rejected by exact tile equality.
 - Classic hand-finish validation now checks whether all 14 tiles can be partitioned into valid runs and same-number groups. Physical joker tiles can fill missing positions; false jokers represent the indicator-derived joker tile. Focused tests cover valid/invalid hands, wildcards, false jokers, hand size and duplicate IDs.
-- Added GitHub Actions workflow for `flutter analyze` and `flutter test` on pushes and pull requests. No workflow run has been produced yet, so automated test results are still pending.
-- 101 Okey turn/rule engine, online matchmaking, authentication and coin transactions are not implemented yet.
-- CI verifies static analysis and unit tests. Android/iOS release builds and device-level multiplayer tests are still outstanding.
+- Added GitHub Actions workflow for `flutter pub get`, `flutter analyze --no-fatal-infos` and `flutter test` on pushes and pull requests. A prior completed run passed all steps; the latest 101 engine changes are being rechecked.
+- 101 Okey has a separate opening validator for valid runs and same-number groups, explicit physical-joker face assignments, false-joker values, duplicate-tile protection and a configurable opening threshold (default 101). Pair-opening variants are not assumed.
+- 101 Okey now has an immutable turn-state model for initial dealer discard, draw from wall/discard pile, first opening, table meld placement, hand tile removal and finish-by-discard. Turn tests cover opening threshold, tile ownership, winner detection and immutable snapshots.
+- 101 later-turn layoff/extension rules, pair-opening variants, full penalty/scoring, online matchmaking, authentication and coin transactions remain unimplemented.
+- Android/iOS release builds and device-level multiplayer tests are still outstanding.
