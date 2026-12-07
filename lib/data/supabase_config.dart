@@ -3,10 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class OkeySupabaseConfig {
   const OkeySupabaseConfig._();
 
-  // Publishable key is designed for use in client applications.
+  // Supabase is accessed through the Okey Cloudflare Worker proxy.
   static const url = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://mihwdxastexyvlnjwury.supabase.co',
+    defaultValue: 'https://okey.y7923934.workers.dev/supabase',
   );
   static const publishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
