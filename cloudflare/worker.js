@@ -11,6 +11,56 @@ function tileFace(tile,joker,assignments){if(tile.id==="false-joker-0"||tile.id=
 function validMeld(tiles,joker,assignments={}){if(!Array.isArray(tiles)||tiles.length<3||tiles.length>13||new Set(tiles.map(t=>t.id)).size!==tiles.length)return false;const f=tiles.map(t=>tileFace(t,joker,assignments));if(f.some(x=>!x))return false;const set=f.every(x=>x.number===f[0].number)&&new Set(f.map(x=>x.color)).size===f.length&&f.length<=4;if(set)return true;if(new Set(f.map(x=>x.color)).size!==1)return false;const n=f.map(x=>x.number).sort((a,b)=>a-b);return new Set(n).size===n.length&&n.every((v,i)=>i===0||v===n[i-1]+1);}
 function meldPoints(tiles,joker,assignments={}){return tiles.reduce((sum,t)=>sum+(tileFace(t,joker,assignments)?.number||0),0);}
 
+
+function isPhysicalJoker(t,j){return !t.id.startsWith("false-joker")&&t.color===j.color&&t.number===j.number;}
+function classicGroup(tiles,joker){
+  const wild=tiles.filter(t=>isPhysicalJoker(t,joker)).length;
+  const normal=tiles.filter(t=>!isPhysicalJoker(t,joker)).map(t=>t.id.startsWith("false-joker")?{color:joker.color,number:joker.number}:{color:t.color,number:t.number});
+  if(normal.some(t=>!t.color||!t.number))return false;
+  if(!normal.length)return true;
+  if(normal.every(t=>t.number===normal[0].number)&&new Set(normal.map(t=>t.color)).size===normal.length&&tiles.length<=4)return true;
+  if(new Set(normal.map(t=>t.color)).size!==1||new Set(normal.map(t=>t.number)).size!==normal.length)return false;
+  for(let start=1;start<=14-tiles.length;start++){const end=start+tiles.length-1;if(normal.every(t=>t.number>=start&&t.number<=end)&&end-start+1-normal.length===wild)return true;}
+  return false;
+}
+function classicCanFinish(hand,joker){
+  if(hand.length!==14||new Set(hand.map(t=>t.id)).size!==14)return false;
+  const memo=new Map();
+  function groups(mask){
+    if(mask===0)return true;if(memo.has(mask))return memo.get(mask);
+    let first=0;while((mask&(1<<first))===0)first++;
+    const rest=[];for(let i=first+1;i<14;i++)if(mask&(1<<i))rest.push(i);
+    for(const size of [3,4]){
+      const need=size-1;
+      function choose(start,chosen){
+        if(chosen.length===need){
+          const indexes=[first,...chosen],tiles=indexes.map(i=>hand[i]);
+          if(classicGroup(tiles,joker)){let next=mask;for(const i of indexes)next&=~(1<<i);if(groups(next))return true;}
+          return false;
+        }
+        for(let k=start;k<=rest.length-(need-chosen.length);k++)if(choose(k+1,[...chosen,rest[k]]))return true;
+        return false;
+      }
+      if(rest.length>=need&&choose(0,[])){memo.set(mask,true);return true;}
+    }
+    memo.set(mask,false);return false;
+  }
+  if(groups((1<<14)-1))return true;
+  const pairMemo=new Map();
+  function pairs(mask){
+    if(mask===0)return true;if(pairMemo.has(mask))return pairMemo.get(mask);
+    let first=0;while((mask&(1<<first))===0)first++;
+    for(let j=first+1;j<14;j++)if(mask&(1<<j)){
+      const a=hand[first],b=hand[j],aw=isPhysicalJoker(a,joker),bw=isPhysicalJoker(b,joker);
+      const face=t=>t.id.startsWith("false-joker")?{color:joker.color,number:joker.number}:{color:t.color,number:t.number};
+      const fa=face(a),fb=face(b);
+      if(aw||bw||(fa.color===fb.color&&fa.number===fb.number)){if(pairs(mask&~(1<<first)&~(1<<j))){pairMemo.set(mask,true);return true;}}
+    }
+    pairMemo.set(mask,false);return false;
+  }
+  return pairs((1<<14)-1);
+}
+
 function shuffledDeck() {
   const tiles = [];
   for (const color of COLORS) for (let number = 1; number <= 13; number++)
@@ -141,7 +191,9 @@ export class OkeyTable {
         const index = hand.findIndex(t => t.id === body.tileId);
         if (index < 0) return json({ error: "Bu taş elinde değil" }, 400);
         discards.push(hand.splice(index, 1)[0]);
-        if (g.mode === "101" && hand.length === 0) {
+        if (g.mode === "classic" && hand.length === 14 && classicCanFinish(hand, { color: g.joker_color, number: g.joker_number })) {
+          this.state.storage.sql.exec("UPDATE game SET status='finished',discards=?,hands=?,scores=?,phase='finished' WHERE id=1", JSON.stringify(discards), JSON.stringify(hands), JSON.stringify(JSON.stringify({ winnerSeat: player.seat })));
+        } else if (g.mode === "101" && hand.length === 0) {
           const opened = JSON.parse(g.opened || "[]");
           if (!opened.includes(player.seat)) return json({ error: "Bitirmek için önce açmış olmalısın" }, 409);
           const scores = {};
