@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+
+import 'data/dns_fallback.dart';
 
 import 'data/supabase_config.dart';
 import 'ui/okey_app_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = OkeyDnsHttpOverrides();
   await OkeySupabaseConfig.initializeIfConfigured();
   runApp(const OkeyApp());
 }
