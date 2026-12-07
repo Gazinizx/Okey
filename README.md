@@ -58,5 +58,7 @@ Premium online Okey platform for Android and iOS.
 ## Current status
 
 - Repository verified: `Gazinizx/Okey`, default branch `main`.
-- Initial project specification recorded.
-- Application source code and automated rule tests have not yet been added.
+- Product scope and technical direction recorded.
+- Flutter project manifest, analysis configuration, premium lobby starter screen and an initial widget test added.
+- The lobby currently presents both game modes; online matchmaking, game rules, authentication and coin transactions are not implemented yet.
+- Flutter tests and builds have not been run in this environment; verify locally before treating the scaffold as build-clean.
