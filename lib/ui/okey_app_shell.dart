@@ -252,7 +252,7 @@ class _RoomScreenState extends State<RoomScreen> {
           return InkWell(
             onTap: busy || !myTurn || state['phase'] != 'discard' ? null : () {
               if (widget.mode == GameMode.okey101) {
-                setState(() { selected ? selectedTileIds.remove(tile['id'].toString()) : selectedTileIds.add(tile['id'].toString()); });
+                setState(() { if (selected) { selectedTileIds.remove(tile['id'].toString()); } else { selectedTileIds.add(tile['id'].toString()); } });
               } else {
                 act('discard', {'tileId': tile['id']});
               }
@@ -272,6 +272,7 @@ class _RoomScreenState extends State<RoomScreen> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton.tonal(onPressed: busy || !myTurn || selectedTileIds.length < 3 ? null : () => act('open', {'melds': [{'tileIds': selectedTileIds.toList()}]}), child: const Text('Seçili perleri aç')),
               OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.isEmpty || selectedMeldIndex == null ? null : () => act('extend', {'meldIndex': selectedMeldIndex, 'tileIds': selectedTileIds.toList()}), child: const Text('Seçili pere taş işle')),
+              OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.length != 1 ? null : () => act('discard', {'tileId': selectedTileIds.first}), child: const Text('Seçili taşı at')),
               TextButton(onPressed: () => setState(() { selectedTileIds.clear(); selectedMeldIndex = null; }), child: const Text('Seçimi temizle')),
             ]),
             const Divider(color: Colors.white24),
