@@ -125,6 +125,71 @@ class Okey101RoundState {
     );
   }
 
+  /// Adds tiles to an existing table meld. Only players who have opened
+  /// may extend a meld; the updated group must still be a valid run or set.
+  Okey101RoundState extendMeld({
+    required int meldIndex,
+    required List<OkeyTile> tiles,
+    required OkeyJoker joker,
+    Map<int, Okey101Face> jokerAssignments = const {},
+  }) {
+    _requirePhase(Okey101TurnPhase.action);
+    if (!openedSeats.contains(activeSeat)) {
+      throw StateError('Önce 101 açmalısınız.');
+    }
+    if (meldIndex < 0 || meldIndex >= tableMelds.length) {
+      throw RangeError.index(meldIndex, tableMelds, 'meldIndex');
+    }
+    if (tiles.isEmpty) throw ArgumentError('Eklenecek taş seçilmedi.');
+
+    final existing = tableMelds[meldIndex];
+    final updatedAssignments = {
+      ...existing.jokerAssignments,
+      ...jokerAssignments,
+    };
+    final updatedMeld = Okey101Meld(
+      tiles: [...existing.tiles, ...tiles],
+      jokerAssignments: updatedAssignments,
+    );
+    final validation = Okey101OpeningValidator.evaluate(
+      melds: [updatedMeld],
+      joker: joker,
+      threshold: 1,
+    );
+    if (!validation.isValid) {
+      throw ArgumentError('Eklenen taşlar bu peri geçerli tutmuyor.');
+    }
+
+    final otherMeldIds = <int>{
+      for (var i = 0; i < tableMelds.length; i++)
+        if (i != meldIndex)
+          for (final tile in tableMelds[i].tiles) tile.id,
+    };
+    if (tiles.any((tile) => otherMeldIds.contains(tile.id))) {
+      throw ArgumentError('Taş başka bir masadaki per içinde kullanılmış.');
+    }
+
+    final nextHands = _copyHands();
+    for (final tile in tiles) {
+      final index = nextHands[activeSeat].indexWhere((owned) => owned == tile);
+      if (index < 0) {
+        throw ArgumentError('Eklenecek taş aktif oyuncunun elinde değil.');
+      }
+      nextHands[activeSeat].removeAt(index);
+    }
+    if (nextHands[activeSeat].isEmpty) {
+      throw StateError('Son taşı atmak için elde en az bir taş kalmalıdır.');
+    }
+
+    final nextMelds = tableMelds.toList();
+    nextMelds[meldIndex] = updatedMeld;
+    return _next(
+      phase: Okey101TurnPhase.action,
+      hands: nextHands,
+      tableMelds: nextMelds,
+    );
+  }
+
   Okey101RoundState discard(OkeyTile tile) {
     _requirePhase(Okey101TurnPhase.discard, Okey101TurnPhase.action);
     final nextHands = _copyHands();
