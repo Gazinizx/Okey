@@ -63,6 +63,22 @@ void main() {
       expect(deal.joker.number, 1);
     });
 
+    test('rejects a false joker as the indicator tile', () {
+      final deck = OkeyTile.createSet().toList();
+      final falseJokerIndex = deck.indexWhere((tile) => tile.isFalseJoker);
+      final falseJoker = deck.removeAt(falseJokerIndex);
+      deck.insert(0, falseJoker);
+
+      expect(
+        () => OkeyDeal.create(
+          mode: GameMode.classic,
+          dealerSeat: 0,
+          shuffledTiles: deck,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects a deck with a missing tile', () {
       final incomplete = OkeyTile.createSet().toList()..removeLast();
 
