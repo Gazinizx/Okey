@@ -192,7 +192,7 @@ export class OkeyTable {
         if (index < 0) return json({ error: "Bu taş elinde değil" }, 400);
         discards.push(hand.splice(index, 1)[0]);
         if (g.mode === "classic" && hand.length === 14 && classicCanFinish(hand, { color: g.joker_color, number: g.joker_number })) {
-          this.state.storage.sql.exec("UPDATE game SET status='finished',discards=?,hands=?,scores=?,phase='finished' WHERE id=1", JSON.stringify(discards), JSON.stringify(hands), JSON.stringify(JSON.stringify({ winnerSeat: player.seat })));
+          this.state.storage.sql.exec("UPDATE game SET status='finished',discards=?,hands=?,scores=?,phase='finished' WHERE id=1", JSON.stringify(discards), JSON.stringify(hands), JSON.stringify({ winnerSeat: player.seat }));
         } else if (g.mode === "101" && hand.length === 0) {
           const opened = JSON.parse(g.opened || "[]");
           if (!opened.includes(player.seat)) return json({ error: "Bitirmek için önce açmış olmalısın" }, 409);
