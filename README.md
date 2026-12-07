@@ -61,5 +61,7 @@ Premium online Okey platform for Android and iOS.
 - Product scope and technical direction recorded.
 - Flutter project manifest, analysis configuration, premium lobby starter screen and widget test added.
 - Shared domain layer now creates the 106 physical tiles and derives the joker from a valid indicator, including 13-to-1 wraparound and false-joker distinction; focused tests cover these invariants.
-- The lobby currently presents both game modes; dealing, complete rule engines, online matchmaking, authentication and coin transactions are not implemented yet.
+- Shared deterministic opening-deal logic now supports both modes: Classic deals 15 tiles to the dealer and 14 to each other seat; 101 deals 22 to the dealer and 21 to each other seat. The indicator, joker, hands and draw pile conserve all 106 unique tiles. The deal accepts a pre-shuffled server-provided sequence and performs no client-side randomization.
+- Focused deal tests cover both modes, tile conservation, invalid/duplicate decks, invalid dealer seats, false-joker indicators and immutable results. Tests are authored but have not been executed in this environment.
+- Complete turn/rule engines, online matchmaking, authentication and coin transactions are not implemented yet.
 - Flutter tests and builds have not been run in this environment; verify locally before treating the scaffold as build-clean.
