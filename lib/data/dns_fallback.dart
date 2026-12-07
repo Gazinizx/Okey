@@ -13,7 +13,7 @@ class OkeyDnsHttpOverrides extends HttpOverrides {
     final client = super.createHttpClient(context);
     client.connectionFactory = (uri, proxyHost, proxyPort) async {
       if (proxyHost != null) {
-        return Socket.startConnect(proxyHost, proxyPort);
+        return Socket.startConnect(proxyHost, proxyPort ?? uri.port);
       }
 
       final literal = InternetAddress.tryParse(uri.host);
