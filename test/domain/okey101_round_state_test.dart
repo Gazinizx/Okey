@@ -133,6 +133,53 @@ void main() {
       expect(opened.phase, Okey101TurnPhase.action);
     });
 
+    test('an opened player can extend a valid table run', () {
+      final d = dealForSeatOne(const [
+        70, 72, 74, 76, 18, 44, 96, 20, 22, 24, 46, 48, 50,
+      ]);
+      final playerTurn = Okey101RoundState.fromDeal(deal: d, joker: d.joker)
+          .discard(d.hands[0].first)
+          .drawFromWall();
+      final opened = playerTurn.layMelds(
+        melds: openingMelds(),
+        joker: d.joker,
+      );
+      final extended = opened.extendMeld(
+        meldIndex: 0,
+        tiles: const [
+          OkeyTile(id: 76, color: TileColor.blue, number: 13),
+        ],
+        joker: d.joker,
+      );
+
+      expect(extended.tableMelds[0].tiles, hasLength(4));
+      expect(extended.hands[1], hasLength(9));
+    });
+
+    test('rejects an extension that breaks the table meld', () {
+      final d = dealForSeatOne(const [
+        70, 72, 74, 26, 18, 44, 96, 20, 22, 24, 46, 48, 50,
+      ]);
+      final playerTurn = Okey101RoundState.fromDeal(deal: d, joker: d.joker)
+          .discard(d.hands[0].first)
+          .drawFromWall();
+      final opened = playerTurn.layMelds(
+        melds: openingMelds(),
+        joker: d.joker,
+      );
+
+      expect(
+        () => opened.extendMeld(
+          meldIndex: 0,
+          tiles: const [
+            OkeyTile(id: 26, color: TileColor.yellow, number: 1),
+          ],
+          joker: d.joker,
+        ),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects opening below 101', () {
       final d = dealForSeatOne(const [70, 72, 74]);
       final playerTurn = Okey101RoundState.fromDeal(deal: d, joker: d.joker)
