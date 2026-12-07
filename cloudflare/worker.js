@@ -96,6 +96,15 @@ function shuffledDeck() {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Route all Supabase SDK traffic through this Worker so clients do not
+    // depend on resolving the Supabase project hostname themselves.
+    if (url.pathname === "/supabase" || url.pathname.startsWith("/supabase/")) {
+      const upstream = new URL(SUPABASE_URL);
+      upstream.pathname = url.pathname.slice("/supabase".length) || "/";
+      upstream.search = url.search;
+      const proxyRequest = new Request(upstream.toString(), request);
+      return fetch(proxyRequest);
+    }
     if (url.pathname === "/" || url.pathname === "/health")
       return json({ name: "Okey", status: "online", version: "0.2.0", modes: MODES, seats: 4 });
     const match = url.pathname.match(/^\/rooms\/([a-zA-Z0-9_-]{1,48})(?:\/(join|start|action))?$/);
