@@ -88,8 +88,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
     final roomId = room.isEmpty ? 'OK${Random.secure().nextInt(900000) + 100000}' : room.toUpperCase();
     setState(() { busy = true; error = null; });
     try {
-      final user = Supabase.instance.client.auth.currentUser!;
-      final session = await OnlineGameService().joinRoom(roomId: roomId, playerId: user.id, mode: mode);
+      final authSession = Supabase.instance.client.auth.currentSession;
+      if (authSession == null) throw StateError('Oturum süresi dolmuş. Yeniden giriş yap.');
+      final session = await OnlineGameService().joinRoom(
+        roomId: roomId,
+        accessToken: authSession.accessToken,
+        mode: mode,
+      );
       if (mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(session: session, mode: mode)));
     } catch (e) { error = e.toString(); }
     if (mounted) setState(() => busy = false);
