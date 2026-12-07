@@ -22,6 +22,8 @@ jobs:
           cache: true
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.gazinizx --project-name okey .
+      - name: Set app label
+        run: sed -i 's/android:label="okey"/android:label="Okey"/' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
       - name: Build release APK
