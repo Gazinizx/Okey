@@ -2,12 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:okey/main.dart';
 
 void main() {
-  testWidgets('lobby presents both Okey game modes', (tester) async {
+  testWidgets('shows Supabase setup requirement when credentials are absent', (tester) async {
     await tester.pumpWidget(const OkeyApp());
 
     expect(find.text('OKEY'), findsOneWidget);
-    expect(find.text('Klasik Okey'), findsOneWidget);
-    expect(find.text('101 Okey'), findsOneWidget);
-    expect(find.text('Sanal Çip Bakiyesi'), findsOneWidget);
+    expect(find.textContaining('Supabase Project URL'), findsOneWidget);
   });
 }
