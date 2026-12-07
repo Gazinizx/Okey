@@ -15,6 +15,40 @@ void main() {
     );
   }
 
+
+  OkeyDeal createSevenPairsWinningDeal() {
+    final all = OkeyTile.createSet();
+    final winningPairs = <int>[
+      for (var number = 3; number <= 9; number++) ...[
+        (number - 1) * 2,
+        (number - 1) * 2 + 1,
+      ],
+    ];
+    const extraTileId = 18;
+    final selectedIds = [...winningPairs, extraTileId].toSet();
+    final remaining = all
+        .where((tile) => tile.id != 0 && !selectedIds.contains(tile.id))
+        .iterator;
+    final sequence = List<OkeyTile?>.filled(105, null);
+    final selected = selectedIds
+        .map((id) => all.firstWhere((tile) => tile.id == id))
+        .toList();
+    for (var i = 0; i < selected.length; i++) {
+      sequence[i * 4] = selected[i];
+    }
+    for (var i = 0; i < sequence.length; i++) {
+      if (sequence[i] == null) {
+        if (!remaining.moveNext()) throw StateError('Test deck exhausted');
+        sequence[i] = remaining.current;
+      }
+    }
+    return OkeyDeal.create(
+      mode: GameMode.classic,
+      dealerSeat: 0,
+      shuffledTiles: [all.first, ...sequence.cast<OkeyTile>()],
+    );
+  }
+
   ClassicRoundState createState({int dealerSeat = 0}) =>
       ClassicRoundState.fromDeal(createDeal(dealerSeat: dealerSeat));
 
@@ -53,6 +87,17 @@ void main() {
       expect(next.hands[1].last, picked);
       expect(next.discardPile, isEmpty);
       expect(next.phase, ClassicTurnPhase.discard);
+    });
+
+    test('wins after discarding when the remaining 14 tiles form seven pairs', () {
+      final deal = createSevenPairsWinningDeal();
+      final state = ClassicRoundState.fromDeal(deal);
+      final extra = state.hands[0].firstWhere((tile) => tile.id == 18);
+      final finished = state.discard(extra, joker: deal.joker);
+
+      expect(finished.phase, ClassicTurnPhase.finished);
+      expect(finished.winnerSeat, 0);
+      expect(finished.hands[0], hasLength(14));
     });
 
     test('rejects drawing before discarding', () {
