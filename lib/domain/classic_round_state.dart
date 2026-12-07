@@ -1,19 +1,13 @@
 import 'game_mode.dart';
+import 'classic_hand_validator.dart';
 import 'okey_deal.dart';
+import 'okey_joker.dart';
 import 'okey_tile.dart';
 
-enum ClassicTurnPhase {
-  /// The active player must discard. The dealer starts in this phase with 15.
-  discard,
+enum ClassicTurnPhase { discard, draw, finished }
 
-  /// The active player must draw from the wall or discard pile.
-  draw,
-}
-
-/// Immutable turn state for one Classic Okey round.
-///
-/// This is a domain transition model, not an authority boundary. In online
-/// games the trusted game server must validate and persist every transition.
+/// Immutable Classic Okey turn state. Online servers must validate and persist
+/// every transition; this model contains no client-side randomness.
 class ClassicRoundState {
   ClassicRoundState._({
     required this.activeSeat,
@@ -21,6 +15,7 @@ class ClassicRoundState {
     required List<List<OkeyTile>> hands,
     required List<OkeyTile> drawPile,
     required List<OkeyTile> discardPile,
+    required this.winnerSeat,
   })  : hands = List.unmodifiable(
           hands.map((hand) => List<OkeyTile>.unmodifiable(hand)),
         ),
@@ -29,15 +24,15 @@ class ClassicRoundState {
 
   factory ClassicRoundState.fromDeal(OkeyDeal deal) {
     if (deal.mode != GameMode.classic) {
-      throw ArgumentError.value(deal.mode, 'deal', 'Classic Okey dağıtımı gerekli.');
+      throw ArgumentError.value(deal.mode, 'deal', 'Klasik Okey dağıtımı gerekli.');
     }
-
     return ClassicRoundState._(
       activeSeat: deal.startingPlayerSeat,
       phase: ClassicTurnPhase.discard,
       hands: deal.hands,
       drawPile: deal.drawPile,
       discardPile: const [],
+      winnerSeat: null,
     );
   }
 
@@ -46,13 +41,11 @@ class ClassicRoundState {
   final List<List<OkeyTile>> hands;
   final List<OkeyTile> drawPile;
   final List<OkeyTile> discardPile;
+  final int? winnerSeat;
 
   ClassicRoundState drawFromWall() {
     _requirePhase(ClassicTurnPhase.draw);
-    if (drawPile.isEmpty) {
-      throw StateError('Çekilecek taş kalmadı.');
-    }
-
+    if (drawPile.isEmpty) throw StateError('Çekilecek taş kalmadı.');
     final nextHands = _copyHands();
     nextHands[activeSeat].add(drawPile.first);
     return _next(
@@ -64,10 +57,7 @@ class ClassicRoundState {
 
   ClassicRoundState drawFromDiscard() {
     _requirePhase(ClassicTurnPhase.draw);
-    if (discardPile.isEmpty) {
-      throw StateError('Yerde atılmış taş yok.');
-    }
-
+    if (discardPile.isEmpty) throw StateError('Yerde atılmış taş yok.');
     final nextHands = _copyHands();
     nextHands[activeSeat].add(discardPile.last);
     return _next(
@@ -77,11 +67,13 @@ class ClassicRoundState {
     );
   }
 
-  ClassicRoundState discard(OkeyTile tile) {
+  /// Discarding the fifteenth tile wins when the remaining fourteen form a
+  /// valid Classic Okey hand, including the seven-pairs finish.
+  ClassicRoundState discard(OkeyTile tile, {required OkeyJoker joker}) {
     _requirePhase(ClassicTurnPhase.discard);
     final hand = hands[activeSeat];
-    final tileIndex = hand.indexWhere((candidate) => candidate == tile);
-    if (tileIndex < 0) {
+    final index = hand.indexWhere((owned) => owned == tile);
+    if (index < 0) {
       throw ArgumentError.value(tile, 'tile', 'Bu taş aktif oyuncunun elinde değil.');
     }
     if (hand.length != 15) {
@@ -89,7 +81,16 @@ class ClassicRoundState {
     }
 
     final nextHands = _copyHands();
-    final discarded = nextHands[activeSeat].removeAt(tileIndex);
+    final discarded = nextHands[activeSeat].removeAt(index);
+    final won = ClassicHandValidator.canFinish(nextHands[activeSeat], joker);
+    if (won) {
+      return _next(
+        phase: ClassicTurnPhase.finished,
+        hands: nextHands,
+        discardPile: [...discardPile, discarded],
+        winnerSeat: activeSeat,
+      );
+    }
     return _next(
       activeSeat: (activeSeat + 1) % 4,
       phase: ClassicTurnPhase.draw,
@@ -100,11 +101,7 @@ class ClassicRoundState {
 
   void _requirePhase(ClassicTurnPhase expected) {
     if (phase != expected) {
-      throw StateError(
-        expected == ClassicTurnPhase.draw
-            ? 'Önce elinizden bir taş atmalısınız.'
-            : 'Önce taş çekmelisiniz.',
-      );
+      throw StateError('Hamle mevcut oyun aşamasında yapılamaz.');
     }
   }
 
@@ -117,6 +114,7 @@ class ClassicRoundState {
     required List<List<OkeyTile>> hands,
     List<OkeyTile>? drawPile,
     List<OkeyTile>? discardPile,
+    int? winnerSeat,
   }) =>
       ClassicRoundState._(
         activeSeat: activeSeat ?? this.activeSeat,
@@ -124,5 +122,6 @@ class ClassicRoundState {
         hands: hands,
         drawPile: drawPile ?? this.drawPile,
         discardPile: discardPile ?? this.discardPile,
+        winnerSeat: winnerSeat,
       );
 }
