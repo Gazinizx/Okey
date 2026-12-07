@@ -1,11 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:okey/main.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  testWidgets('shows Supabase setup requirement when credentials are absent', (tester) async {
+  setUpAll(() async {
+    await Supabase.initialize(
+      url: 'https://mihwdxastexyvlnjwury.supabase.co',
+      anonKey: 'sb_publishable_gAZMGjq0VwXu2HbPivn5Rw_OH5Q_M0G',
+    );
+  });
+
+  testWidgets('shows the Okey sign-in screen when signed out', (tester) async {
     await tester.pumpWidget(const OkeyApp());
+    await tester.pump();
 
     expect(find.text('OKEY'), findsOneWidget);
-    expect(find.textContaining('Supabase Project URL'), findsOneWidget);
+    expect(find.text('E-posta'), findsOneWidget);
+    expect(find.text('Şifre'), findsOneWidget);
+    expect(find.text('Giriş yap'), findsOneWidget);
   });
 }
