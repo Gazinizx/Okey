@@ -1,1 +1,1 @@
-Build the Android test APK from the validated main branch.
+Rebuild Android test APK with Supabase routed through the Okey Cloudflare Worker proxy.
