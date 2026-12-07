@@ -26,6 +26,8 @@ jobs:
         run: sed -i 's/android:label="okey"/android:label="Okey"/' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
+      - name: Verify online game server
+        run: curl --fail --silent --show-error https://okey.y7923934.workers.dev/health | grep -q '"status":"online"'
       - name: Build release APK
         run: flutter build apk --release
       - name: Publish test APK
