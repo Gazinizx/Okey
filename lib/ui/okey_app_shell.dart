@@ -134,6 +134,9 @@ class _RoomScreenState extends State<RoomScreen> {
   final service = OnlineGameService();
   WebSocketChannel? channel;
   StreamSubscription<dynamic>? subscription;
+  Timer? reconnectTimer;
+  bool disposed = false;
+  bool connecting = false;
   Map<String, dynamic> state = {'status': 'waiting', 'players': []};
   List<dynamic> hand = [];
   bool busy = false;
@@ -141,16 +144,39 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void initState() { super.initState(); connect(); }
   Future<void> connect() async {
+    if (disposed || connecting) return;
+    connecting = true;
     try {
+      await subscription?.cancel();
+      channel?.sink.close();
       channel = service.connect(widget.session);
       subscription = channel!.stream.listen((event) {
         final data = Map<String, dynamic>.from(jsonDecode(event as String) as Map);
         if (!mounted) return;
-        setState(() { state = Map<String, dynamic>.from(data['state'] as Map? ?? state); hand = List<dynamic>.from(data['hand'] as List? ?? hand); });
-      }, onError: (Object e) { if (mounted) setState(() => error = 'Canlı bağlantı: ${e.toString()}'); });
+        setState(() {
+          state = Map<String, dynamic>.from(data['state'] as Map? ?? state);
+          hand = List<dynamic>.from(data['hand'] as List? ?? hand);
+          error = null;
+        });
+      }, onError: (Object e) {
+        if (mounted) setState(() => error = 'Bağlantı kesildi, yeniden bağlanılıyor…');
+        scheduleReconnect();
+      }, onDone: scheduleReconnect);
       final result = await service.getRoom(widget.session.roomId);
       if (mounted) setState(() => state = Map<String, dynamic>.from(result['state'] as Map? ?? state));
-    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    } catch (e) {
+      if (mounted) setState(() => error = 'Bağlantı kurulamadı, yeniden deneniyor…');
+      scheduleReconnect();
+    } finally {
+      connecting = false;
+    }
+  }
+  void scheduleReconnect() {
+    if (disposed || reconnectTimer?.isActive == true) return;
+    reconnectTimer = Timer(const Duration(seconds: 2), () {
+      reconnectTimer = null;
+      connect();
+    });
   }
   Future<void> act(String type, [Map<String, dynamic> payload = const {}]) async {
     setState(() { busy = true; error = null; });
@@ -169,7 +195,14 @@ class _RoomScreenState extends State<RoomScreen> {
     if (mounted) setState(() => busy = false);
   }
   @override
-  void dispose() { subscription?.cancel(); channel?.sink.close(); service.close(); super.dispose(); }
+  void dispose() {
+    disposed = true;
+    reconnectTimer?.cancel();
+    subscription?.cancel();
+    channel?.sink.close();
+    service.close();
+    super.dispose();
+  }
   String tileLabel(Map tile) {
     if (tile['falseJoker'] == true) return '★';
     const names = {'red': 'K', 'blue': 'M', 'black': 'S', 'yellow': 'A'};
