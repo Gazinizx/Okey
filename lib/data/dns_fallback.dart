@@ -32,7 +32,6 @@ class OkeyDnsHttpOverrides extends HttpOverrides {
       }
       throw SocketException(
         'Unable to connect to ${uri.host}: ${lastError ?? 'no DNS addresses'}',
-        uri.host,
       );
     };
     return client;
@@ -62,7 +61,7 @@ class OkeyDnsHttpOverrides extends HttpOverrides {
 
     final resolved = await _resolveOverHttps(host);
     if (resolved.isEmpty) {
-      throw SocketException('DNS lookup failed for $host', host);
+      throw SocketException('DNS lookup failed for $host');
     }
     _cache[host] = _CachedAddresses(
       resolved,
