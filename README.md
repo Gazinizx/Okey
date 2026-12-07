@@ -63,5 +63,7 @@ Premium online Okey platform for Android and iOS.
 - Shared domain layer now creates the 106 physical tiles and derives the joker from a valid indicator, including 13-to-1 wraparound and false-joker distinction; focused tests cover these invariants.
 - Shared deterministic opening-deal logic now supports both modes: Classic deals 15 tiles to the dealer and 14 to each other seat; 101 deals 22 to the dealer and 21 to each other seat. The indicator, joker, hands and draw pile conserve all 106 unique tiles. The deal accepts a pre-shuffled server-provided sequence and performs no client-side randomization.
 - Focused deal tests cover both modes, tile conservation, invalid/duplicate decks, invalid dealer seats, false-joker indicators and immutable results. Tests are authored but have not been executed in this environment.
-- Complete turn/rule engines, online matchmaking, authentication and coin transactions are not implemented yet.
+- Classic Okey now has an immutable turn-state model: dealer begins with 15 and discards first; the next seat draws from the wall or latest discard, then discards and passes the turn. Invalid phase actions, foreign tiles and attempts to use a 101 deal are rejected.
+- Focused Classic turn tests cover dealer start, turn rotation, both draw sources, invalid actions and immutable snapshots. Tests are authored but have not been executed in this environment.
+- Winning-hand/meld validation, 101 Okey turn and rule engine, online matchmaking, authentication and coin transactions are not implemented yet.
 - Flutter tests and builds have not been run in this environment; verify locally before treating the scaffold as build-clean.
