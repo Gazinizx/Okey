@@ -108,11 +108,11 @@ void main() {
       final state = createState();
 
       expect(
-        () => state.hands[0].add(const OkeyTile(id: 999)),
+        () => state.hands[0].add(const OkeyTile(id: 999, color: TileColor.red, number: 1)),
         throwsUnsupportedError,
       );
       expect(
-        () => state.drawPile.add(const OkeyTile(id: 998)),
+        () => state.drawPile.add(const OkeyTile(id: 998, color: TileColor.blue, number: 1)),
         throwsUnsupportedError,
       );
     });
