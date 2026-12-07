@@ -104,7 +104,6 @@ class Okey101RoundState {
       throw ArgumentError('Perler geçersiz veya açılış puanı yetersiz.');
     }
 
-    final hand = hands[activeSeat];
     final requested = melds.expand((meld) => meld.tiles).toList();
     final nextHands = _copyHands();
     for (final tile in requested) {
