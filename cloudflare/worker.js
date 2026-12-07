@@ -160,7 +160,18 @@ export class OkeyTable {
       for (const p of this.players()) hands[p.player_id] = tiles.splice(0, p.seat === dealer ? (g.mode === "classic" ? 15 : 22) : (g.mode === "classic" ? 14 : 21));
       this.state.storage.sql.exec("UPDATE game SET status='playing',turn=?,dealer=?,indicator=?,joker_color=?,joker_number=?,wall=?,discards='[]',hands=?,phase='discard',melds='[]',opened='[]',scores='{}' WHERE id=1",
         dealer, dealer, JSON.stringify(indicator), indicator.color, indicator.number === 13 ? 1 : indicator.number + 1, JSON.stringify(tiles), JSON.stringify(hands));
-      return json({ state: this.snapshot(this.game()), hand: hands[player.player_id] });
+      const started = this.game(), state = this.snapshot(started);
+      for (const socket of this.state.getWebSockets()) {
+        const attachment = socket.deserializeAttachment();
+        try {
+          socket.send(JSON.stringify({
+            type: "state",
+            state,
+            hand: hands[attachment.playerId] || []
+          }));
+        } catch {}
+      }
+      return json({ state, hand: hands[player.player_id] });
     }
     if (path.endsWith("/action") && request.method === "POST") {
       const body = await request.json().catch(() => null), player = this.auth(String(body?.token || "")), g = this.game();
