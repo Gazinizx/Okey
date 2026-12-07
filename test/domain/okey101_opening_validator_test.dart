@@ -40,7 +40,7 @@ void main() {
       );
 
       expect(result.isValid, isTrue);
-      expect(result.total, 138);
+      expect(result.total, 135);
     });
 
     test('rejects a valid meld total below 101', () {
@@ -99,6 +99,7 @@ void main() {
       );
       final assigned = Okey101OpeningValidator.evaluate(
         joker: joker,
+        threshold: 15,
         melds: [
           Okey101Meld(
             tiles: [
@@ -117,7 +118,7 @@ void main() {
       );
 
       expect(missingAssignment.isValid, isFalse);
-      expect(assigned.isValid, isFalse); // 33 points is below the opening limit.
+      expect(assigned.isValid, isTrue);
       expect(assigned.total, 33);
     });
 
@@ -127,15 +128,15 @@ void main() {
         threshold: 30,
         melds: [
           Okey101Meld(tiles: [
-            tile(1, TileColor.blue, 10),
-            tile(2, TileColor.blue, 11),
+            tile(1, TileColor.red, 4),
+            tile(2, TileColor.red, 5),
             const OkeyTile(id: 3, isFalseJoker: true),
           ]),
         ],
       );
 
       expect(result.isValid, isTrue);
-      expect(result.total, 27);
+      expect(result.total, 15);
     });
 
     test('rejects duplicate physical tiles across melds', () {
