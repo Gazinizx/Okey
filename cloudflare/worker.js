@@ -102,7 +102,14 @@ export default {
       const upstream = new URL(SUPABASE_URL);
       upstream.pathname = url.pathname.slice("/supabase".length) || "/";
       upstream.search = url.search;
-      const proxyRequest = new Request(upstream.toString(), request);
+      const proxyHeaders = new Headers(request.headers);
+      proxyHeaders.set("Host", upstream.host);
+      const proxyRequest = new Request(upstream.toString(), {
+        method: request.method,
+        headers: proxyHeaders,
+        body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
+        redirect: "follow",
+      });
       return fetch(proxyRequest);
     }
     if (url.pathname === "/" || url.pathname === "/health")
