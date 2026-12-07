@@ -142,6 +142,7 @@ class _RoomScreenState extends State<RoomScreen> {
   bool busy = false;
   String? error;
   final Set<String> selectedTileIds = {};
+  final List<List<String>> draftMelds = [];
   int? selectedMeldIndex;
   @override
   void initState() { super.initState(); connect(); }
@@ -184,7 +185,7 @@ class _RoomScreenState extends State<RoomScreen> {
     setState(() { busy = true; error = null; });
     try {
       final result = await service.sendAction(widget.session, type: type, payload: payload);
-      if (mounted) setState(() { state = Map<String, dynamic>.from(result['state'] as Map? ?? state); hand = List<dynamic>.from(result['hand'] as List? ?? hand); selectedTileIds.clear(); });
+      if (mounted) setState(() { state = Map<String, dynamic>.from(result['state'] as Map? ?? state); hand = List<dynamic>.from(result['hand'] as List? ?? hand); selectedTileIds.clear(); if (type == 'open') draftMelds.clear(); });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     if (mounted) setState(() => busy = false);
   }
@@ -270,10 +271,15 @@ class _RoomScreenState extends State<RoomScreen> {
             Text('Seçili taş: ${selectedTileIds.length}', style: const TextStyle(color: Colors.white70)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.tonal(onPressed: busy || !myTurn || selectedTileIds.length < 3 ? null : () => act('open', {'melds': [{'tileIds': selectedTileIds.toList()}]}), child: const Text('Seçili perleri aç')),
+              OutlinedButton(onPressed: busy || selectedTileIds.length < 3 ? null : () => setState(() { draftMelds.add(selectedTileIds.toList()); selectedTileIds.clear(); }), child: const Text('Peri listeye ekle')),
+              FilledButton.tonal(onPressed: busy || !myTurn || (draftMelds.isEmpty && selectedTileIds.length < 3) ? null : () {
+                final groups = [...draftMelds, if (selectedTileIds.isNotEmpty) selectedTileIds.toList()];
+                act('open', {'melds': groups.map((ids) => {'tileIds': ids}).toList()});
+              }, child: Text('Açılışı gönder (${draftMelds.length + (selectedTileIds.isNotEmpty ? 1 : 0)} per)')),
               OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.isEmpty || selectedMeldIndex == null ? null : () => act('extend', {'meldIndex': selectedMeldIndex, 'tileIds': selectedTileIds.toList()}), child: const Text('Seçili pere taş işle')),
               OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.length != 1 ? null : () => act('discard', {'tileId': selectedTileIds.first}), child: const Text('Seçili taşı at')),
-              TextButton(onPressed: () => setState(() { selectedTileIds.clear(); selectedMeldIndex = null; }), child: const Text('Seçimi temizle')),
+              TextButton(onPressed: () => setState(() { selectedTileIds.clear(); draftMelds.clear(); selectedMeldIndex = null; }), child: const Text('Seçimi temizle')),
+              if (draftMelds.isNotEmpty) Text('Hazırlanan perler: ${draftMelds.length}', style: const TextStyle(color: gold, fontSize: 12)),
             ]),
             const Divider(color: Colors.white24),
             const Text('MASADAKİ PERLER', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800)),
