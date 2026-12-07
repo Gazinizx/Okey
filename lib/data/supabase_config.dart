@@ -3,9 +3,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class OkeySupabaseConfig {
   const OkeySupabaseConfig._();
 
-  static const url = String.fromEnvironment('SUPABASE_URL');
-  static const publishableKey =
-      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  // Publishable key is designed for use in client applications.
+  static const url = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://mihwdxastexyvlnjwury.supabase.co',
+  );
+  static const publishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: 'sb_publishable_gAZMGjq0VwXu2HbPivn5Rw_OH5Q_M0G',
+  );
 
   static bool get isConfigured =>
       url.isNotEmpty && publishableKey.isNotEmpty;
