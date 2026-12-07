@@ -3,6 +3,7 @@ import 'okey101_opening_validator.dart';
 import 'okey_deal.dart';
 import 'okey_joker.dart';
 import 'okey_tile.dart';
+import 'okey101_scorer.dart';
 
 enum Okey101TurnPhase { discard, draw, action, finished }
 
@@ -18,6 +19,10 @@ class Okey101RoundState {
     required Set<int> openedSeats,
     required List<Okey101Meld> tableMelds,
     required this.winnerSeat,
+    required this.joker,
+    required this.scoringRules,
+    required this.specialFinish,
+    this.scoreResult,
   })  : hands = List.unmodifiable(
           hands.map((hand) => List<OkeyTile>.unmodifiable(hand)),
         ),
@@ -29,6 +34,8 @@ class Okey101RoundState {
   factory Okey101RoundState.fromDeal({
     required OkeyDeal deal,
     required OkeyJoker joker,
+    Okey101ScoringRules scoringRules = const Okey101ScoringRules(),
+    bool specialFinish = false,
   }) {
     if (deal.mode != GameMode.okey101) {
       throw ArgumentError.value(deal.mode, 'deal', '101 Okey dağıtımı gerekli.');
@@ -48,6 +55,9 @@ class Okey101RoundState {
       openedSeats: const {},
       tableMelds: const [],
       winnerSeat: null,
+      joker: joker,
+      scoringRules: scoringRules,
+      specialFinish: specialFinish,
     );
   }
 
@@ -59,6 +69,10 @@ class Okey101RoundState {
   final Set<int> openedSeats;
   final List<Okey101Meld> tableMelds;
   final int? winnerSeat;
+  final OkeyJoker joker;
+  final Okey101ScoringRules scoringRules;
+  final bool specialFinish;
+  final Okey101ScoreResult? scoreResult;
 
   Okey101RoundState drawFromWall() {
     _requirePhase(Okey101TurnPhase.draw);
@@ -199,11 +213,20 @@ class Okey101RoundState {
     }
     final discarded = nextHands[activeSeat].removeAt(index);
     if (nextHands[activeSeat].isEmpty) {
+      final scores = Okey101Scorer.calculate(
+        remainingHands: nextHands,
+        openedSeats: openedSeats,
+        winnerSeat: activeSeat,
+        joker: joker,
+        rules: scoringRules,
+        specialFinish: specialFinish,
+      );
       return _next(
         phase: Okey101TurnPhase.finished,
         hands: nextHands,
         discardPile: [...discardPile, discarded],
         winnerSeat: activeSeat,
+        scoreResult: scores,
       );
     }
     return _next(
@@ -232,6 +255,7 @@ class Okey101RoundState {
     Set<int>? openedSeats,
     List<Okey101Meld>? tableMelds,
     int? winnerSeat,
+    Okey101ScoreResult? scoreResult,
   }) =>
       Okey101RoundState._(
         activeSeat: activeSeat ?? this.activeSeat,
@@ -242,5 +266,9 @@ class Okey101RoundState {
         openedSeats: openedSeats ?? this.openedSeats,
         tableMelds: tableMelds ?? this.tableMelds,
         winnerSeat: winnerSeat,
+        joker: joker,
+        scoringRules: scoringRules,
+        specialFinish: specialFinish,
+        scoreResult: scoreResult ?? this.scoreResult,
       );
 }
