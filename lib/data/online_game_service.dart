@@ -30,21 +30,23 @@ class OnlineGameService {
 
   Future<OnlineRoomSession> joinRoom({
     required String roomId,
-    required String playerId,
+    required String accessToken,
     required GameMode mode,
   }) async {
     final response = await _client.post(
       _uri(roomId, 'join'),
-      headers: const {'content-type': 'application/json'},
+      headers: {
+        'content-type': 'application/json',
+        'authorization': 'Bearer $accessToken',
+      },
       body: jsonEncode({
-        'playerId': playerId,
         'mode': mode == GameMode.classic ? 'classic' : '101',
       }),
     );
     final data = _decode(response);
     return OnlineRoomSession(
       roomId: roomId,
-      playerId: playerId,
+      playerId: data['playerId'] as String,
       token: data['token'] as String,
       seat: data['seat'] as int,
     );
