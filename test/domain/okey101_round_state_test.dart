@@ -258,6 +258,12 @@ void main() {
 
       expect(finished.phase, Okey101TurnPhase.finished);
       expect(finished.winnerSeat, 1);
+      expect(finished.scoreResult, isNotNull);
+      expect(finished.scoreResult!.scores[1], -101);
+      expect(finished.scoreResult!.scores.keys, containsAll([0, 1, 2, 3]));
+      expect(finished.scoreResult!.scores[0], greaterThan(0));
+      expect(finished.scoreResult!.scores[2], greaterThan(0));
+      expect(finished.scoreResult!.scores[3], greaterThan(0));
     });
 
     test('state collections are immutable', () {
