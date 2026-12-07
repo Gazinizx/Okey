@@ -121,6 +121,11 @@ export class OkeyTable {
       const seat = [0,1,2,3].find(n => !players.some(p => p.seat === n)), secret = token();
       this.state.storage.sql.exec("INSERT INTO players(player_id,token,seat,joined_at) VALUES(?,?,?,?)", playerId, secret, seat, Date.now());
       if (!g) this.state.storage.sql.exec("INSERT INTO game(id,mode,status,turn,dealer,wall,discards,hands) VALUES(1,?,'waiting',0,0,'[]','[]','{}')", mode);
+      const joinedGame = this.game();
+      const joinedState = { type: "state", state: this.snapshot(joinedGame) };
+      for (const socket of this.state.getWebSockets()) {
+        try { socket.send(JSON.stringify(joinedState)); } catch {}
+      }
       return json({ playerId, token: secret, seat, players: this.players(), status: "waiting" });
     }
     if (path.endsWith("/start") && request.method === "POST") {
