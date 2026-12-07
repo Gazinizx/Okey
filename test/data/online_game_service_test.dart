@@ -8,16 +8,17 @@ import 'package:okey/domain/game_mode.dart';
 
 void main() {
   group('OnlineGameService', () {
-    test('joins a Classic room and parses the assigned seat', () async {
+    test('joins a Classic room using the authenticated Supabase session', () async {
       final client = MockClient((request) async {
         expect(request.method, 'POST');
         expect(request.url.path, '/rooms/table_1/join');
+        expect(request.headers['authorization'], 'Bearer valid-supabase-jwt');
         final body = jsonDecode(request.body) as Map<String, dynamic>;
-        expect(body['playerId'], 'player_1');
+        expect(body.containsKey('playerId'), isFalse);
         expect(body['mode'], 'classic');
         return http.Response(
           jsonEncode({
-            'playerId': 'player_1',
+            'playerId': 'supabase-user-id',
             'token': 'session-token',
             'seat': 2,
           }),
@@ -27,9 +28,10 @@ void main() {
       final service = OnlineGameService(client: client);
       final session = await service.joinRoom(
         roomId: 'table_1',
-        playerId: 'player_1',
+        accessToken: 'valid-supabase-jwt',
         mode: GameMode.classic,
       );
+      expect(session.playerId, 'supabase-user-id');
       expect(session.token, 'session-token');
       expect(session.seat, 2);
       service.close();
@@ -42,7 +44,7 @@ void main() {
       await expectLater(
         service.joinRoom(
           roomId: 'full_table',
-          playerId: 'player_2',
+          accessToken: 'valid-supabase-jwt',
           mode: GameMode.okey101,
         ),
         throwsA(
