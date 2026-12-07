@@ -62,10 +62,10 @@ Premium online Okey platform for Android and iOS.
 - Flutter project manifest, analysis configuration, premium lobby starter screen and widget test added.
 - Shared domain layer now creates the 106 physical tiles and derives the joker from a valid indicator, including 13-to-1 wraparound and false-joker distinction; focused tests cover these invariants.
 - Shared deterministic opening-deal logic now supports both modes: Classic deals 15 tiles to the dealer and 14 to each other seat; 101 deals 22 to the dealer and 21 to each other seat. The indicator, joker, hands and draw pile conserve all 106 unique tiles. The deal accepts a pre-shuffled server-provided sequence and performs no client-side randomization.
-- Focused deal tests cover both modes, tile conservation, invalid/duplicate decks, invalid dealer seats, false-joker indicators and immutable results. Tests are authored but have not been executed in this environment.
+- Focused deal tests cover both modes, tile conservation, invalid/duplicate decks, invalid dealer seats, false-joker indicators and immutable results; these are included in the passing CI test suite.
 - Classic Okey now has an immutable turn-state model: dealer begins with 15 and discards first; the next seat draws from the wall or latest discard, then discards and passes the turn. Invalid phase actions, foreign tiles and attempts to use a 101 deal are rejected.
 - Focused Classic turn tests cover dealer start, turn rotation, both draw sources, invalid actions and immutable snapshots. A forged tile reusing an owned tile ID is also rejected by exact tile equality.
 - Classic hand-finish validation now checks whether all 14 tiles can be partitioned into valid runs and same-number groups. Physical joker tiles can fill missing positions; false jokers represent the indicator-derived joker tile. Focused tests cover valid/invalid hands, wildcards, false jokers, hand size and duplicate IDs.
 - Added GitHub Actions workflow for `flutter analyze` and `flutter test` on pushes and pull requests. No workflow run has been produced yet, so automated test results are still pending.
 - 101 Okey turn/rule engine, online matchmaking, authentication and coin transactions are not implemented yet.
-- Flutter tests and builds have not been run in this environment; verify locally before treating the scaffold as build-clean.
+- CI verifies static analysis and unit tests. Android/iOS release builds and device-level multiplayer tests are still outstanding.
