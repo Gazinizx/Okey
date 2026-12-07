@@ -71,28 +71,33 @@ class OkeyDnsHttpOverrides extends HttpOverrides {
   }
 
   static Future<List<InternetAddress>> _resolveOverHttps(String host) async {
-    const resolvers = <({String ip, String hostHeader, String path})>[
-      (ip: '8.8.8.8', hostHeader: 'dns.google', path: '/resolve'),
-      (ip: '1.1.1.1', hostHeader: 'cloudflare-dns.com', path: '/dns-query'),
+    const resolvers = <({String host, String ip, String path})>[
+      (host: 'dns.google', ip: '8.8.8.8', path: '/resolve'),
+      (host: 'cloudflare-dns.com', ip: '1.1.1.1', path: '/dns-query'),
     ];
 
     for (final resolver in resolvers) {
       final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 5)
-        ..badCertificateCallback = (certificate, certificateHost, port) =>
-            certificateHost == resolver.ip;
+        ..connectionTimeout = const Duration(seconds: 5);
+      client.connectionFactory = (uri, proxyHost, proxyPort) {
+        if (proxyHost != null) {
+          return Socket.startConnect(proxyHost, proxyPort ?? uri.port);
+        }
+        return Socket.startConnect(
+          InternetAddress.tryParse(resolver.ip)!,
+          uri.port,
+        );
+      };
 
       try {
-        final uri = Uri.https(resolver.ip, resolver.path, {
+        final uri = Uri.https(resolver.host, resolver.path, {
           'name': host,
           'type': 'A',
         });
         final request = await client.getUrl(uri).timeout(
               const Duration(seconds: 5),
             );
-        request.headers
-          ..set(HttpHeaders.hostHeader, resolver.hostHeader)
-          ..set(HttpHeaders.acceptHeader, 'application/dns-json');
+        request.headers.set(HttpHeaders.acceptHeader, 'application/dns-json');
         final response = await request.close().timeout(
               const Duration(seconds: 5),
             );
