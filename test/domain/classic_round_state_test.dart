@@ -80,6 +80,18 @@ void main() {
       expect(() => state.discard(foreignTile), throwsArgumentError);
     });
 
+    test('rejects a forged tile that reuses an owned tile id', () {
+      final state = createState();
+      final owned = state.hands[0].first;
+      final forged = OkeyTile(
+        id: owned.id,
+        color: owned.color == TileColor.red ? TileColor.blue : TileColor.red,
+        number: owned.number == 1 ? 2 : 1,
+      );
+
+      expect(() => state.discard(forged), throwsArgumentError);
+    });
+
     test('rejects a 101 deal', () {
       final deck = OkeyTile.createSet().toList();
       final indicator = deck.removeAt(0);
