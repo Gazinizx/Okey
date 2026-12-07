@@ -1,1 +1,1 @@
-Rebuild Android test APK with Supabase routed through the Okey Cloudflare Worker proxy.
+Rebuild APK after final Supabase proxy host-header fix.
