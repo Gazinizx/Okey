@@ -1,5 +1,25 @@
 const MODES = ["classic", "101"];
 const COLORS = ["red", "blue", "black", "yellow"];
+const SUPABASE_URL = "https://mihwdxastexyvlnjwury.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_gAZMGjq0VwXu2HbPivn5Rw_OH5Q_M0G";
+
+async function verifySupabaseUser(request) {
+  const authorization = request.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return null;
+  try {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: authorization,
+      },
+    });
+    if (!response.ok) return null;
+    const user = await response.json();
+    return typeof user.id === "string" && user.id.length <= 64 ? user : null;
+  } catch {
+    return null;
+  }
+}
 const json = (data, status = 200) => Response.json(data, { status });
 function token() {
   const bytes = new Uint8Array(24);
@@ -108,9 +128,10 @@ export class OkeyTable {
   async fetch(request) {
     const url = new URL(request.url), path = url.pathname;
     if (path.endsWith("/join") && request.method === "POST") {
+      const user = await verifySupabaseUser(request);
+      if (!user) return json({ error: "Supabase oturumu geçersiz veya süresi dolmuş" }, 401);
       const body = await request.json().catch(() => null);
-      const playerId = String(body?.playerId || ""), mode = String(body?.mode || "classic");
-      if (!/^[a-zA-Z0-9_-]{1,64}$/.test(playerId)) return json({ error: "Geçerli playerId gerekli" }, 400);
+      const playerId = user.id, mode = String(body?.mode || "classic");
       if (!MODES.includes(mode)) return json({ error: "Geçersiz oyun modu" }, 400);
       const old = this.state.storage.sql.exec("SELECT player_id,token,seat FROM players WHERE player_id=?", playerId).toArray()[0];
       if (old) return json({ playerId, token: old.token, seat: old.seat, players: this.players() });
