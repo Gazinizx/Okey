@@ -33,7 +33,8 @@ export class OkeyTable {
     this.state = state;
     this.state.blockConcurrencyWhile(async () => {
       this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS players (player_id TEXT PRIMARY KEY, token TEXT NOT NULL, seat INTEGER NOT NULL, joined_at INTEGER NOT NULL)");
-      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL)");
+      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'draw')");
+      try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN phase TEXT NOT NULL DEFAULT 'draw'"); } catch {}
     });
   }
   players() { return this.state.storage.sql.exec("SELECT player_id,seat FROM players ORDER BY seat").toArray(); }
@@ -72,7 +73,7 @@ export class OkeyTable {
       if (indicator.falseJoker) return json({ error: "Gösterge tekrar denenmeli" }, 503);
       const hands = {};
       for (const p of this.players()) hands[p.player_id] = tiles.splice(0, p.seat === dealer ? (g.mode === "classic" ? 15 : 22) : (g.mode === "classic" ? 14 : 21));
-      this.state.storage.sql.exec("UPDATE game SET status='playing',turn=?,dealer=?,indicator=?,joker_color=?,joker_number=?,wall=?,discards='[]',hands=? WHERE id=1",
+      this.state.storage.sql.exec("UPDATE game SET status='playing',turn=?,dealer=?,indicator=?,joker_color=?,joker_number=?,wall=?,discards='[]',hands=?,phase='discard' WHERE id=1",
         dealer, JSON.stringify(indicator), indicator.color, indicator.number === 13 ? 1 : indicator.number + 1, JSON.stringify(tiles), JSON.stringify(hands));
       return json({ state: this.snapshot(this.game()), hand: hands[player.player_id] });
     }
@@ -83,6 +84,7 @@ export class OkeyTable {
       if (player.seat !== g.turn) return json({ error: "Sıra sende değil" }, 409);
       const hands = JSON.parse(g.hands), wall = JSON.parse(g.wall), discards = JSON.parse(g.discards), hand = hands[player.player_id];
       if (body?.type === "draw") {
+        if (g.phase !== "draw") return json({ error: "Önce elindeki taşı atmalısın" }, 409);
         if (body.source === "discard") {
           if (!discards.length) return json({ error: "Atılan taş yok" }, 409);
           hand.push(discards.pop());
@@ -90,12 +92,13 @@ export class OkeyTable {
           if (!wall.length) return json({ error: "Orta taşlar bitti" }, 409);
           hand.push(wall.pop());
         }
-        this.state.storage.sql.exec("UPDATE game SET wall=?,discards=?,hands=? WHERE id=1", JSON.stringify(wall), JSON.stringify(discards), JSON.stringify(hands));
+        this.state.storage.sql.exec("UPDATE game SET wall=?,discards=?,hands=?,phase='discard' WHERE id=1", JSON.stringify(wall), JSON.stringify(discards), JSON.stringify(hands));
       } else if (body?.type === "discard") {
+        if (g.phase !== "discard") return json({ error: "Önce taş çekmelisin" }, 409);
         const index = hand.findIndex(t => t.id === body.tileId);
         if (index < 0) return json({ error: "Bu taş elinde değil" }, 400);
         discards.push(hand.splice(index, 1)[0]);
-        this.state.storage.sql.exec("UPDATE game SET turn=?,wall=?,discards=?,hands=? WHERE id=1", (g.turn + 1) % 4, JSON.stringify(wall), JSON.stringify(discards), JSON.stringify(hands));
+        this.state.storage.sql.exec("UPDATE game SET turn=?,wall=?,discards=?,hands=?,phase='draw' WHERE id=1", (g.turn + 1) % 4, JSON.stringify(wall), JSON.stringify(discards), JSON.stringify(hands));
       } else return json({ error: "Geçersiz hamle" }, 400);
       const next = this.game(), state = this.snapshot(next);
       for (const socket of this.state.getWebSockets()) {
