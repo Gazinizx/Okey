@@ -76,6 +76,22 @@ class LobbyScreen extends StatefulWidget {
 class _LobbyScreenState extends State<LobbyScreen> {
   bool busy = false;
   String? error;
+  late Future<int> walletFuture;
+  @override
+  void initState() {
+    super.initState();
+    walletFuture = loadCoins();
+  }
+  Future<int> loadCoins() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return 0;
+    final row = await Supabase.instance.client
+        .from('wallets')
+        .select('coins')
+        .eq('user_id', userId)
+        .maybeSingle();
+    return (row?['coins'] as num?)?.toInt() ?? 0;
+  }
   Future<void> enter(GameMode mode) async {
     final controller = TextEditingController();
     final room = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -117,7 +133,22 @@ class _LobbyScreenState extends State<LobbyScreen> {
       if (busy) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator())),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
       const SizedBox(height: 18),
-      const Card(color: panel, child: ListTile(leading: Icon(Icons.monetization_on_outlined, color: gold), title: Text('Sanal çip ekonomisi'), subtitle: Text('Hesap bağlantısı tamamlandığında bakiye gösterilecek.'))),
+      FutureBuilder<int>(
+        future: walletFuture,
+        builder: (context, snapshot) => Card(
+          color: panel,
+          child: ListTile(
+            leading: const Icon(Icons.monetization_on_outlined, color: gold),
+            title: const Text('Sanal çip bakiyesi'),
+            subtitle: Text(snapshot.hasError ? 'Bakiye alınamadı' : snapshot.hasData ? '${snapshot.data} çip' : 'Bakiye yükleniyor…'),
+            trailing: IconButton(
+              tooltip: 'Yenile',
+              onPressed: () => setState(() => walletFuture = loadCoins()),
+              icon: const Icon(Icons.refresh, color: gold),
+            ),
+          ),
+        ),
+      ),
     ]),
   );
   Widget modeTile(String title, String subtitle, IconData icon, VoidCallback action) => Card(color: panel, child: ListTile(enabled: !busy, onTap: action, leading: Icon(icon, color: gold, size: 30), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(subtitle), trailing: const Icon(Icons.chevron_right, color: gold)));
