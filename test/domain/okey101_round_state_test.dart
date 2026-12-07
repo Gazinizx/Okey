@@ -196,8 +196,13 @@ void main() {
       final playerTurn = Okey101RoundState.fromDeal(deal: d, joker: d.joker)
           .discard(d.hands[0].first)
           .drawFromWall();
+      final finalMelds = winningMelds();
+      expect(
+        playerTurn.hands[1],
+        containsAll(finalMelds.expand((meld) => meld.tiles)),
+      );
       final afterOpening = playerTurn.layMelds(
-        melds: winningMelds(),
+        melds: finalMelds,
         joker: d.joker,
       );
       expect(afterOpening.hands[1], hasLength(1));
