@@ -7,7 +7,7 @@ function token() {
   return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
 }
 
-function tileFace(tile,joker,assignments){if(tile.id==="false-joker-0"||tile.id==="false-joker-1")return{color:joker.color,number:joker.number};if(tile.color&&tile.number)return{color:tile.color,number:tile.number};const a=assignments?.[tile.id];return a&&COLORS.includes(a.color)&&Number.isInteger(a.number)&&a.number>=1&&a.number<=13?a:null;}
+function tileFace(tile,joker,assignments){if(tile.id==="false-joker-0"||tile.id==="false-joker-1")return{color:joker.color,number:joker.number};if(tile.color===joker.color&&tile.number===joker.number){const a=assignments?.[tile.id];return a&&COLORS.includes(a.color)&&Number.isInteger(a.number)&&a.number>=1&&a.number<=13?a:null;}if(tile.color&&tile.number)return{color:tile.color,number:tile.number};return null;}
 function validMeld(tiles,joker,assignments={}){if(!Array.isArray(tiles)||tiles.length<3||tiles.length>13||new Set(tiles.map(t=>t.id)).size!==tiles.length)return false;const f=tiles.map(t=>tileFace(t,joker,assignments));if(f.some(x=>!x))return false;const set=f.every(x=>x.number===f[0].number)&&new Set(f.map(x=>x.color)).size===f.length&&f.length<=4;if(set)return true;if(new Set(f.map(x=>x.color)).size!==1)return false;const n=f.map(x=>x.number).sort((a,b)=>a-b);return new Set(n).size===n.length&&n.every((v,i)=>i===0||v===n[i-1]+1);}
 function meldPoints(tiles,joker,assignments={}){return tiles.reduce((sum,t)=>sum+(tileFace(t,joker,assignments)?.number||0),0);}
 
