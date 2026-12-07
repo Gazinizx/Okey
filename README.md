@@ -59,6 +59,7 @@ Premium online Okey platform for Android and iOS.
 
 - Repository verified: `Gazinizx/Okey`, default branch `main`.
 - Product scope and technical direction recorded.
-- Flutter project manifest, analysis configuration, premium lobby starter screen and an initial widget test added.
-- The lobby currently presents both game modes; online matchmaking, game rules, authentication and coin transactions are not implemented yet.
+- Flutter project manifest, analysis configuration, premium lobby starter screen and widget test added.
+- Shared domain layer now creates the 106 physical tiles and derives the joker from a valid indicator, including 13-to-1 wraparound and false-joker distinction; focused tests cover these invariants.
+- The lobby currently presents both game modes; dealing, complete rule engines, online matchmaking, authentication and coin transactions are not implemented yet.
 - Flutter tests and builds have not been run in this environment; verify locally before treating the scaffold as build-clean.
