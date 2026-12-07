@@ -34,7 +34,7 @@ void main() {
     test('returns an unmodifiable tile set', () {
       final tiles = OkeyTile.createSet();
 
-      expect(() => tiles.add(const OkeyTile(id: 999)), throwsUnsupportedError);
+      expect(() => tiles.add(const OkeyTile(id: 999, color: TileColor.red, number: 1)), throwsUnsupportedError);
     });
   });
 }
