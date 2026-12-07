@@ -92,6 +92,69 @@ void main() {
       expect(ClassicHandValidator.canFinish(duplicateIds, joker), isFalse);
     });
 
+    test('accepts a hand made of seven identical-value pairs', () {
+      final hand = [
+        tile(1, TileColor.red, 1),
+        tile(2, TileColor.red, 1),
+        tile(3, TileColor.red, 2),
+        tile(4, TileColor.red, 2),
+        tile(5, TileColor.red, 3),
+        tile(6, TileColor.red, 3),
+        tile(7, TileColor.red, 4),
+        tile(8, TileColor.red, 4),
+        tile(9, TileColor.red, 5),
+        tile(10, TileColor.red, 5),
+        tile(11, TileColor.red, 7),
+        tile(12, TileColor.red, 7),
+        tile(13, TileColor.red, 8),
+        tile(14, TileColor.red, 8),
+      ];
+
+      expect(ClassicHandValidator.canFinish(hand, joker), isTrue);
+    });
+
+    test('allows a physical joker to complete a seven-pairs hand', () {
+      final hand = [
+        tile(1, TileColor.red, 1),
+        tile(2, TileColor.red, 1),
+        tile(3, TileColor.red, 2),
+        tile(4, TileColor.red, 2),
+        tile(5, TileColor.red, 3),
+        tile(6, TileColor.red, 3),
+        tile(7, TileColor.red, 4),
+        tile(8, TileColor.red, 4),
+        tile(9, TileColor.red, 5),
+        tile(10, TileColor.red, 5),
+        tile(11, TileColor.red, 7),
+        tile(12, TileColor.red, 7),
+        tile(13, TileColor.blue, 9),
+        tile(14, TileColor.red, 6),
+      ];
+
+      expect(ClassicHandValidator.canFinish(hand, joker), isTrue);
+    });
+
+    test('rejects a hand that cannot form seven complete pairs', () {
+      final hand = [
+        tile(1, TileColor.red, 1),
+        tile(2, TileColor.red, 1),
+        tile(3, TileColor.red, 2),
+        tile(4, TileColor.red, 2),
+        tile(5, TileColor.red, 3),
+        tile(6, TileColor.red, 3),
+        tile(7, TileColor.red, 4),
+        tile(8, TileColor.red, 4),
+        tile(9, TileColor.red, 5),
+        tile(10, TileColor.red, 5),
+        tile(11, TileColor.red, 7),
+        tile(12, TileColor.red, 7),
+        tile(13, TileColor.blue, 9),
+        tile(14, TileColor.yellow, 8),
+      ];
+
+      expect(ClassicHandValidator.canFinish(hand, joker), isFalse);
+    });
+
     test('false joker represents the indicator-derived joker tile', () {
       final hand = [
         tile(1, TileColor.red, 1),
