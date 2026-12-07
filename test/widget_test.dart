@@ -1,9 +1,20 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:okey/main.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/shared_preferences'),
+      (call) async {
+        if (call.method == 'getAll') return <String, Object>{};
+        return null;
+      },
+    );
+
     await Supabase.initialize(
       url: 'https://mihwdxastexyvlnjwury.supabase.co',
       anonKey: 'sb_publishable_gAZMGjq0VwXu2HbPivn5Rw_OH5Q_M0G',
