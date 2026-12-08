@@ -207,7 +207,17 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .38), blurRadius: 14, spreadRadius: 2, offset: const Offset(0, 4))],
         ),
         child: Stack(alignment: Alignment.center, children: [
-          Positioned.fill(child: Padding(padding: const EdgeInsets.all(9), child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(140), border: Border.all(color: gold.withValues(alpha: .22))))))),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(9),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(140),
+                  border: Border.all(color: gold.withValues(alpha: .22)),
+                ),
+              ),
+            ),
+          ),
           Positioned(top: 12, left: 28, child: _tableMark()),
           Positioned(top: 12, right: 28, child: _tableMark()),
           Positioned(bottom: 12, left: 28, child: _tableMark()),
