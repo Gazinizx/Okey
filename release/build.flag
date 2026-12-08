@@ -1,1 +1,3 @@
 Build APK with Android INTERNET and ACCESS_NETWORK_STATE permissions. Remove custom direct-IP socket override; use normal HTTPS hostname connections.
+
+Show clear email confirmation success after signup and handle Supabase email rate-limit errors.
