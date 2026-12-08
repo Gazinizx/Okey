@@ -1,3 +1,5 @@
 Build APK with in-app DNS-over-HTTPS fallback for networks that cannot resolve workers.dev.
 
 DNS bootstrap pin 7ce4cf3
+
+Retry build with Gradle cache and Maven backoff.
