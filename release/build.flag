@@ -3,3 +3,5 @@ Build APK with Android INTERNET and ACCESS_NETWORK_STATE permissions. Remove cus
 Show clear email confirmation success after signup and handle Supabase email rate-limit errors.
 
 Premium landscape Okey and 101 bot test table. Add local robot opponents and animated tile selection.
+
+Build request for verified premium bot-table commit 3e3fd4bc34c5b0ecf191912124af3f08d44e1a3a.
