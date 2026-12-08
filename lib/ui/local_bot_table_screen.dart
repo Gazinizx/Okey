@@ -186,33 +186,79 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     );
   }
 
-  Widget table() => Padding(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 2), child: Stack(alignment: Alignment.center, children: [
-    Container(width: double.infinity, decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(100),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1B7656), felt, Color(0xFF09392D)]),
-      border: Border.all(color: gold.withValues(alpha: .72), width: 2),
-      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .4), blurRadius: 18, offset: const Offset(0, 7)), BoxShadow(color: gold.withValues(alpha: .08), blurRadius: 25, spreadRadius: 2)],
-    ), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-      AnimatedSwitcher(duration: const Duration(milliseconds: 220), child: Text(message, key: ValueKey(message), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 10))),
-      const SizedBox(height: 8),
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        face(deal!.indicator, compact: true), const SizedBox(width: 8),
-        Container(width: 39, height: 53, decoration: BoxDecoration(color: const Color(0xFF082D23), borderRadius: BorderRadius.circular(7), border: Border.all(color: gold.withValues(alpha: .45))), child: Center(child: discards.isEmpty ? const Icon(Icons.layers_outlined, color: Colors.white30) : face(discards.last, compact: true))),
-        const SizedBox(width: 8),
-        Container(width: 39, height: 53, decoration: BoxDecoration(color: const Color(0xFF082D23), borderRadius: BorderRadius.circular(7), border: Border.all(color: Colors.white24)), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.style, color: gold, size: 16), Text(wall.toString(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))])),
-      ]),
-      const SizedBox(height: 5),
-      Text('GÖSTERGE  •  ' + joker.color.name.toUpperCase() + ' ' + joker.number.toString() + ' OKEY', style: const TextStyle(color: gold, fontSize: 8, letterSpacing: 1, fontWeight: FontWeight.w900)),
-      if (is101 && round101!.tableMelds.isNotEmpty) Text('MASADA ' + round101!.tableMelds.length.toString() + ' PER', style: const TextStyle(color: Colors.white70, fontSize: 8)),
-    ]))),
-    if (busy) const Positioned(right: 28, top: 8, child: SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: gold))),
-    if (finished) Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10), decoration: BoxDecoration(color: bg.withValues(alpha: .96), borderRadius: BorderRadius.circular(16), border: Border.all(color: gold)), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.emoji_events_rounded, color: gold, size: 24),
-      Text((is101 ? round101!.winnerSeat : classic!.winnerSeat) == 0 ? 'EL SENİN!' : 'ROBOT KAZANDI', style: const TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-      const SizedBox(height: 5), FilledButton(onPressed: () { handNo++; newHand(); }, child: const Text('YENİ EL')),
-    ]))),
-  ]));
+  Widget table() => Padding(
+    padding: const EdgeInsets.fromLTRB(13, 0, 13, 5),
+    child: Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(150),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFE7D09D), Color(0xFF8C653A), Color(0xFF39291B)]),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: .58), blurRadius: 26, offset: const Offset(0, 12)),
+          BoxShadow(color: gold.withValues(alpha: .15), blurRadius: 22, spreadRadius: 1),
+        ],
+      ),
+      padding: const EdgeInsets.all(5),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(145),
+          border: Border.all(color: const Color(0xFFFFE9B7).withValues(alpha: .72)),
+          gradient: const RadialGradient(center: Alignment(-.15, -.35), radius: 1.1, colors: [Color(0xFF237A58), Color(0xFF10513B), Color(0xFF082E23)]),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .38), blurRadius: 14, spreadRadius: 2, offset: const Offset(0, 4))],
+        ),
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned.fill(child: Padding(padding: const EdgeInsets.all(9), child: Container(decoration: BoxDecoration(borderRadius: BorderRadius.circular(140), border: Border.all(color: gold.withValues(alpha: .22))))),
+          Positioned(top: 12, left: 28, child: _tableMark()),
+          Positioned(top: 12, right: 28, child: _tableMark()),
+          Positioned(bottom: 12, left: 28, child: _tableMark()),
+          Positioned(bottom: 12, right: 28, child: _tableMark()),
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .15), end: Offset.zero).animate(animation), child: child)),
+              child: Container(
+                key: ValueKey(message),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(color: Colors.black.withValues(alpha: .22), borderRadius: BorderRadius.circular(22), border: Border.all(color: Colors.white.withValues(alpha: .13))),
+                child: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            const SizedBox(height: 9),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              _centerStack('GÖSTERGE', face(deal!.indicator, compact: true)),
+              const SizedBox(width: 13),
+              _centerStack('SON TAŞ', Container(width: 42, height: 58, decoration: BoxDecoration(color: const Color(0xFF082D23), borderRadius: BorderRadius.circular(8), border: Border.all(color: gold.withValues(alpha: .55)), boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 7, offset: Offset(0, 3))]), child: Center(child: discards.isEmpty ? const Icon(Icons.layers_rounded, color: Colors.white30) : face(discards.last, compact: true)))),
+              const SizedBox(width: 13),
+              _centerStack('KALAN', Container(width: 42, height: 58, decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF345E4A), Color(0xFF102D21)]), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white24), boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 7, offset: Offset(0, 3))]), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.style_rounded, color: gold, size: 17), Text(wall.toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))]))),
+            ]),
+            const SizedBox(height: 7),
+            Text('✦  ' + joker.color.name.toUpperCase() + ' ' + joker.number.toString() + '  •  OKEY  ✦', style: const TextStyle(color: Color(0xFFF0D99B), fontSize: 8, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
+            if (is101 && round101!.tableMelds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text('MASADA ' + round101!.tableMelds.length.toString() + ' PER', style: const TextStyle(color: Colors.white70, fontSize: 7, letterSpacing: 1))),
+          ]),
+          if (busy) const Positioned(right: 25, top: 15, child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: gold))),
+          if (finished) Center(child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF263B2D), Color(0xFF0B1711)]), borderRadius: BorderRadius.circular(17), border: Border.all(color: gold), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .55), blurRadius: 18)]),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.emoji_events_rounded, color: gold, size: 27),
+              const SizedBox(height: 3),
+              Text((is101 ? round101!.winnerSeat : classic!.winnerSeat) == 0 ? 'EL SENİN!' : 'ROBOT KAZANDI', style: const TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+              const SizedBox(height: 7),
+              FilledButton(onPressed: () { handNo++; newHand(); }, child: const Text('YENİ EL')),
+            ]),
+          )),
+        ]),
+      ),
+    ),
+  );
 
+  Widget _tableMark() => Container(width: 5, height: 5, decoration: BoxDecoration(color: gold.withValues(alpha: .55), shape: BoxShape.circle, boxShadow: [BoxShadow(color: gold.withValues(alpha: .25), blurRadius: 4)]));
+
+  Widget _centerStack(String label, Widget child) => Column(mainAxisSize: MainAxisSize.min, children: [
+    Text(label, style: const TextStyle(color: Colors.white54, fontSize: 7, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 4),
+    child,
+  ]);
   Widget rack() => SizedBox(height: 98, child: Column(children: [
     Row(children: [
       const SizedBox(width: 12), const Icon(Icons.person, color: gold, size: 15), const SizedBox(width: 4),
