@@ -1,5 +1,1 @@
-Build APK with in-app DNS-over-HTTPS fallback for networks that cannot resolve workers.dev.
-
-DNS bootstrap pin 7ce4cf3
-
-Retry build with Gradle cache and Maven backoff.
+Build APK with Android INTERNET and ACCESS_NETWORK_STATE permissions. Remove custom direct-IP socket override; use normal HTTPS hostname connections.
