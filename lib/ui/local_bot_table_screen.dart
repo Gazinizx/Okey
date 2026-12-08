@@ -229,7 +229,25 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
               const SizedBox(width: 13),
               _centerStack('SON TAŞ', Container(width: 42, height: 58, decoration: BoxDecoration(color: const Color(0xFF082D23), borderRadius: BorderRadius.circular(8), border: Border.all(color: gold.withValues(alpha: .55)), boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 7, offset: Offset(0, 3))]), child: Center(child: discards.isEmpty ? const Icon(Icons.layers_rounded, color: Colors.white30) : face(discards.last, compact: true)))),
               const SizedBox(width: 13),
-              _centerStack('KALAN', Container(width: 42, height: 58, decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF345E4A), Color(0xFF102D21)]), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.white24), boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 7, offset: Offset(0, 3))]), child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.style_rounded, color: gold, size: 17), Text(wall.toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))]))),
+              _centerStack(
+                'KALAN',
+                Container(
+                  width: 42, height: 58,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF345E4A), Color(0xFF102D21)]),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white24),
+                    boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 7, offset: Offset(0, 3))],
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.style_rounded, color: gold, size: 17),
+                      Text(wall.toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                    ],
+                  ),
+                ),
+              ),
             ]),
             const SizedBox(height: 7),
             Text('✦  ' + joker.color.name.toUpperCase() + ' ' + joker.number.toString() + '  •  OKEY  ✦', style: const TextStyle(color: Color(0xFFF0D99B), fontSize: 8, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
