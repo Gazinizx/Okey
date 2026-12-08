@@ -9,6 +9,7 @@ import '../data/auth_service.dart';
 import '../data/online_game_service.dart';
 import '../data/supabase_config.dart';
 import '../domain/game_mode.dart';
+import 'local_bot_table_screen.dart';
 
 const gold = Color(0xFFD8B66A);
 const panel = Color(0xFF102A24);
@@ -112,6 +113,13 @@ class _LobbyScreenState extends State<LobbyScreen> {
         .maybeSingle();
     return (row?['coins'] as num?)?.toInt() ?? 0;
   }
+  Future<void> enterBots(GameMode mode) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => LocalBotTableScreen(mode: mode)),
+    );
+  }
+
   Future<void> enter(GameMode mode) async {
     final controller = TextEditingController();
     final room = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -148,8 +156,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
       const Text('OYUN MODUNU SEÇ', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
       const SizedBox(height: 14),
       modeTile('Klasik Okey', 'Geleneksel 4 kişilik masa', Icons.style_rounded, () => enter(GameMode.classic)),
+      const SizedBox(height: 7),
+      modeTile('Robotlarla dene', 'Klasik Okey • 3 robot • yatay masa', Icons.smart_toy_rounded, () => enterBots(GameMode.classic)),
       const SizedBox(height: 12),
       modeTile('101 Okey', 'Per aç, taş işle, 101 oyna', Icons.stacked_bar_chart_rounded, () => enter(GameMode.okey101)),
+      const SizedBox(height: 7),
+      modeTile('Robotlarla dene', '101 Okey • 3 robot • yatay masa', Icons.smart_toy_rounded, () => enterBots(GameMode.okey101)),
       if (busy) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator())),
       if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
       const SizedBox(height: 18),
