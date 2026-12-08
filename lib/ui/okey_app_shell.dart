@@ -37,18 +37,36 @@ class _AuthScreenState extends State<AuthScreen> {
   final email = TextEditingController(), password = TextEditingController(), name = TextEditingController();
   bool register = false, busy = false;
   String? error;
+  String? info;
   @override
   void dispose() { email.dispose(); password.dispose(); name.dispose(); super.dispose(); }
   Future<void> submit() async {
-    setState(() { busy = true; error = null; });
+    setState(() { busy = true; error = null; info = null; });
     try {
       if (register) {
-        await OkeyAuthService().signUp(email: email.text, password: password.text, displayName: name.text);
+        final response = await OkeyAuthService().signUp(
+          email: email.text,
+          password: password.text,
+          displayName: name.text,
+        );
+        if (response.session == null && mounted) {
+          setState(() {
+            register = false;
+            info = 'Hesabın oluşturuldu. E-posta adresine gönderilen doğrulama bağlantısını aç, ardından giriş yap.';
+          });
+        }
       } else {
         await OkeyAuthService().signIn(email: email.text, password: password.text);
       }
-    } on AuthException catch (e) { error = e.message; }
-      catch (e) { error = e.toString(); }
+    } on AuthException catch (e) {
+      final message = e.message;
+      error = message.contains('For security purposes') ||
+              message.contains('over_email_send_rate_limit')
+          ? 'E-posta gönderim sınırı nedeniyle yeni doğrulama gönderilemedi. Gelen kutunu ve spam klasörünü kontrol et; hesabın daha önce oluşturulmuş olabilir.'
+          : message;
+    } catch (e) {
+      error = e.toString();
+    }
     if (mounted) setState(() => busy = false);
   }
   @override
@@ -62,10 +80,11 @@ class _AuthScreenState extends State<AuthScreen> {
     TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.email_outlined))),
     const SizedBox(height: 12),
     TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline))),
+    if (info != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(info!, style: const TextStyle(color: Colors.greenAccent))),
     if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
     const SizedBox(height: 20),
     FilledButton(onPressed: busy ? null : submit, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: const Color(0xFF081D19), padding: const EdgeInsets.all(16)), child: busy ? const CircularProgressIndicator() : Text(register ? 'Hesap oluştur' : 'Giriş yap')),
-    TextButton(onPressed: busy ? null : () => setState(() { register = !register; error = null; }), child: Text(register ? 'Giriş ekranına dön' : 'Yeni hesap oluştur')),
+    TextButton(onPressed: busy ? null : () => setState(() { register = !register; error = null; info = null; }), child: Text(register ? 'Giriş ekranına dön' : 'Yeni hesap oluştur')),
   ]))))));
 }
 
