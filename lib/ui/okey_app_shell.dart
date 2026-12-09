@@ -828,7 +828,7 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  Widget _roomTile(Map<String, dynamic> tile, double width, bool selected, VoidCallback? onTap) {
+  Widget _roomTile(Map<String, dynamic> tile, double width, bool selected, VoidCallback? onTap, {double height = 58}) {
     final color = switch (tile['color']) {
       'red' => const Color(0xFFC9444E),
       'blue' => const Color(0xFF2879C6),
@@ -851,7 +851,7 @@ class _RoomScreenState extends State<RoomScreen> {
         isFalseJoker: tile['falseJoker'] == true,
         selected: selected,
         width: width,
-        height: 58,
+        height: height,
         onTap: onTap,
       ),
     );
@@ -1006,7 +1006,7 @@ class _RoomScreenState extends State<RoomScreen> {
             child: Center(
               child: last == null
                   ? _roomTileBack()
-                  : _roomTile(last, 25, false, null),
+                  : _roomTile(last, 25, false, null, height: 37),
             ),
           ),
           const SizedBox(height: 4),
