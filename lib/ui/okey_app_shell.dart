@@ -34,14 +34,28 @@ class AuthScreen extends StatefulWidget {
   @override
   State<AuthScreen> createState() => _AuthScreenState();
 }
+
 class _AuthScreenState extends State<AuthScreen> {
-  final email = TextEditingController(), password = TextEditingController(), name = TextEditingController();
-  bool register = false, busy = false;
-  String? error;
-  String? info;
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final name = TextEditingController();
+  bool register = false, busy = false, obscure = true;
+  String? error, info;
+
   @override
-  void dispose() { email.dispose(); password.dispose(); name.dispose(); super.dispose(); }
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    name.dispose();
+    super.dispose();
+  }
+
   Future<void> submit() async {
+    if (email.text.trim().isEmpty || password.text.isEmpty ||
+        (register && name.text.trim().isEmpty)) {
+      setState(() => error = 'Lütfen tüm alanları doldur.');
+      return;
+    }
     setState(() { busy = true; error = null; info = null; });
     try {
       if (register) {
@@ -53,7 +67,7 @@ class _AuthScreenState extends State<AuthScreen> {
         if (response.session == null && mounted) {
           setState(() {
             register = false;
-            info = 'Hesabın oluşturuldu. E-posta adresine gönderilen doğrulama bağlantısını aç, ardından giriş yap.';
+            info = 'Hesabın oluşturuldu. E-postandaki doğrulama bağlantısını açıp giriş yap.';
           });
         }
       } else {
@@ -63,61 +77,225 @@ class _AuthScreenState extends State<AuthScreen> {
       final message = e.message;
       error = message.contains('For security purposes') ||
               message.contains('over_email_send_rate_limit')
-          ? 'E-posta gönderim sınırı nedeniyle yeni doğrulama gönderilemedi. Gelen kutunu ve spam klasörünü kontrol et; hesabın daha önce oluşturulmuş olabilir.'
+          ? 'E-posta gönderim sınırına ulaşıldı. Gelen kutunu ve spam klasörünü kontrol et.'
           : message;
     } catch (e) {
       error = e.toString();
     }
     if (mounted) setState(() => busy = false);
   }
+
+  void switchMode(bool value) => setState(() {
+    register = value;
+    error = null;
+    info = null;
+  });
+
   @override
-  Widget build(BuildContext context) => Scaffold(body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    const Icon(Icons.grid_view_rounded, color: gold, size: 58),
-    const SizedBox(height: 12),
-    const Text('OKEY', textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 4)),
-    const SizedBox(height: 28),
-    if (register) TextField(controller: name, decoration: const InputDecoration(labelText: 'Görünen ad', prefixIcon: Icon(Icons.person_outline))),
-    if (register) const SizedBox(height: 12),
-    TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.email_outlined))),
-    const SizedBox(height: 12),
-    TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline))),
-    if (info != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(info!, style: const TextStyle(color: Colors.greenAccent))),
-    if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
-    const SizedBox(height: 20),
-    FilledButton(onPressed: busy ? null : submit, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: const Color(0xFF081D19), padding: const EdgeInsets.all(16)), child: busy ? const CircularProgressIndicator() : Text(register ? 'Hesap oluştur' : 'Giriş yap')),
-    TextButton(onPressed: busy ? null : () => setState(() { register = !register; error = null; info = null; }), child: Text(register ? 'Giriş ekranına dön' : 'Yeni hesap oluştur')),
-  ]))))));
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return Scaffold(
+      body: Stack(children: [
+        const Positioned.fill(child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF0B2C23), Color(0xFF061713), Color(0xFF081D19)]),
+          ),
+        )),
+        Positioned(top: -90, right: -70, child: _glow(250, const Color(0xFF287957).withValues(alpha: .16))),
+        Positioned(bottom: -110, left: -90, child: _glow(270, gold.withValues(alpha: .08))),
+        SafeArea(child: Center(child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 470),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const SizedBox(height: 8),
+              Center(child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: .82, end: 1),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.elasticOut,
+                builder: (context, value, child) => Transform.scale(scale: value, child: child),
+                child: const _OkeyEmblem(),
+              )),
+              const SizedBox(height: 19),
+              const Text('OKEY', textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 8, color: Color(0xFFFFE6B0))),
+              const SizedBox(height: 7),
+              const Text('Dostlarınla aynı masada.', textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 14, letterSpacing: .3)),
+              const SizedBox(height: 26),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xE6102923),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: gold.withValues(alpha: .28)),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .28), blurRadius: 28, offset: const Offset(0, 15))],
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .2), borderRadius: BorderRadius.circular(14)),
+                    child: Row(children: [
+                      _authTab('GİRİŞ YAP', !register, () => switchMode(false)),
+                      _authTab('KAYIT OL', register, () => switchMode(true)),
+                    ]),
+                  ),
+                  const SizedBox(height: 22),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 280),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(position: Tween<Offset>(begin: const Offset(.04, 0), end: Offset.zero).animate(animation), child: child),
+                    ),
+                    child: Column(key: ValueKey(register), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(register ? 'Aramıza katıl' : 'Tekrar hoş geldin',
+                        style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Colors.white)),
+                      const SizedBox(height: 5),
+                      Text(register ? 'Hesabını oluştur, masanı seç.' : 'Masana dönmek için giriş yap.',
+                        style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                    ]),
+                  ),
+                  const SizedBox(height: 18),
+                  if (register) ...[
+                    _authField(controller: name, label: 'Oyuncu adı', icon: Icons.person_outline_rounded),
+                    const SizedBox(height: 12),
+                  ],
+                  _authField(controller: email, label: 'E-posta adresi', icon: Icons.alternate_email_rounded,
+                    keyboardType: TextInputType.emailAddress),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: password,
+                    obscureText: obscure,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: 'Şifre',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded, color: gold),
+                      suffixIcon: IconButton(onPressed: () => setState(() => obscure = !obscure),
+                        icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: Colors.white54)),
+                    ),
+                  ),
+                  if (info != null) _authNotice(info!, success: true),
+                  if (error != null) _authNotice(error!),
+                  const SizedBox(height: 18),
+                  SizedBox(height: 54, child: FilledButton(
+                    onPressed: busy ? null : submit,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: gold, foregroundColor: const Color(0xFF10251E),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      elevation: 4,
+                    ),
+                    child: AnimatedSwitcher(duration: const Duration(milliseconds: 180), child: busy
+                      ? const SizedBox(key: ValueKey('loading'), width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF10251E)))
+                      : Row(key: ValueKey(register), mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Text(register ? 'HESABIMI OLUŞTUR' : 'MASAYA GİRİŞ YAP',
+                            style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                          const SizedBox(width: 9), const Icon(Icons.arrow_forward_rounded, size: 18),
+                        ]),
+                    ),
+                  )),
+                  const SizedBox(height: 12),
+                  const Row(children: [
+                    Expanded(child: Divider(color: Colors.white12)),
+                    Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('OKEY KEYFİ', style: TextStyle(color: Colors.white30, fontSize: 9, letterSpacing: 1.5, fontWeight: FontWeight.w800))),
+                    Expanded(child: Divider(color: Colors.white12)),
+                  ]),
+                  const SizedBox(height: 5),
+                  const Text('Klasik Okey  •  101 Okey  •  Arkadaşlarınla oyun',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 10)),
+                ]),
+              ),
+              const SizedBox(height: 18),
+              const Text('ÜCRETSİZ OYNA  ·  SANAL ÇİPLER  ·  DOSTLUK MASASI',
+                textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9, letterSpacing: 1)),
+              if (size.height < 680) const SizedBox(height: 6),
+            ]),
+          ),
+        ))),
+      ]),
+    );
+  }
+
+  Widget _glow(double size, Color color) => Container(width: size, height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [BoxShadow(color: color, blurRadius: 90, spreadRadius: 35)]));
+
+  Widget _authTab(String label, bool active, VoidCallback onTap) => Expanded(child: GestureDetector(
+    onTap: onTap,
+    child: AnimatedContainer(duration: const Duration(milliseconds: 220), padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(color: active ? const Color(0xFF24533F) : Colors.transparent, borderRadius: BorderRadius.circular(11),
+        border: active ? Border.all(color: gold.withValues(alpha: .45)) : null),
+      child: Text(label, textAlign: TextAlign.center,
+        style: TextStyle(color: active ? const Color(0xFFFFE4AC) : Colors.white54, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
+    ),
+  ));
+
+  Widget _authField({required TextEditingController controller, required String label, required IconData icon,
+    TextInputType keyboardType = TextInputType.text}) => TextField(
+      controller: controller, keyboardType: keyboardType, style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon, color: gold)),
+    );
+
+  Widget _authNotice(String text, {bool success = false}) => Container(
+    margin: const EdgeInsets.only(top: 13), padding: const EdgeInsets.all(11),
+    decoration: BoxDecoration(color: (success ? Colors.green : Colors.red).withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(11), border: Border.all(color: (success ? Colors.greenAccent : Colors.redAccent).withValues(alpha: .25))),
+    child: Text(text, style: TextStyle(color: success ? Colors.greenAccent : Colors.redAccent, fontSize: 12)),
+  );
 }
+
+class _OkeyEmblem extends StatelessWidget {
+  const _OkeyEmblem();
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 104, height: 94, child: Stack(alignment: Alignment.center, children: [
+    Container(width: 90, height: 90, decoration: BoxDecoration(shape: BoxShape.circle,
+      gradient: const RadialGradient(colors: [Color(0xFF1C6448), Color(0xFF0A2B20)]),
+      border: Border.all(color: gold.withValues(alpha: .65), width: 1.5),
+      boxShadow: [BoxShadow(color: gold.withValues(alpha: .12), blurRadius: 22, spreadRadius: 3)])),
+    Transform.translate(offset: const Offset(-17, 5), child: Transform.rotate(angle: -.18, child: _miniTile(const Color(0xFFC54A4A), '7'))),
+    Transform.translate(offset: const Offset(0, -5), child: _miniTile(const Color(0xFF287AC4), '11')),
+    Transform.translate(offset: const Offset(17, 5), child: Transform.rotate(angle: .18, child: _miniTile(const Color(0xFFB98728), '3'))),
+  ]));
+  Widget _miniTile(Color color, String number) => Container(width: 27, height: 43, alignment: Alignment.center,
+    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFFEF8), Color(0xFFE9E1CF)]),
+      borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFD2C3A3)),
+      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 5, offset: Offset(0, 3))]),
+    child: Text(number, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w900)));
+}
+
 
 class LobbyScreen extends StatefulWidget {
   const LobbyScreen({super.key});
   @override
   State<LobbyScreen> createState() => _LobbyScreenState();
 }
+
 class _LobbyScreenState extends State<LobbyScreen> {
   bool busy = false;
   String? error;
+  int selectedTab = 0;
   late Future<int> walletFuture;
+
+  User? get user => Supabase.instance.client.auth.currentUser;
+  String get playerName => (user?.userMetadata?['display_name'] as String?)?.trim().isNotEmpty == true
+      ? (user!.userMetadata!['display_name'] as String).trim()
+      : (user?.email?.split('@').first ?? 'Oyuncu');
+
   @override
   void initState() {
     super.initState();
     walletFuture = loadCoins();
   }
+
   Future<int> loadCoins() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final userId = user?.id;
     if (userId == null) return 0;
-    final row = await Supabase.instance.client
-        .from('wallets')
-        .select('coins')
-        .eq('user_id', userId)
-        .maybeSingle();
+    final row = await Supabase.instance.client.from('wallets').select('coins')
+        .eq('user_id', userId).maybeSingle();
     return (row?['coins'] as num?)?.toInt() ?? 0;
   }
+
   Future<void> enterBots(GameMode mode) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => LocalBotTableScreen(mode: mode)),
-    );
+    await Navigator.push(context, _premiumRoute(LocalBotTableScreen(mode: mode)));
   }
 
   Future<void> enter(GameMode mode) async {
@@ -125,20 +303,33 @@ class _LobbyScreenState extends State<LobbyScreen> {
     bool teamGame = false;
     final choice = await showDialog<Map<String, Object?>>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialogState) => AlertDialog(
-        title: const Text('Çevrimiçi masa'),
+        backgroundColor: const Color(0xFF102A24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: gold.withValues(alpha: .35))),
+        title: Row(children: [const Icon(Icons.table_restaurant_rounded, color: gold), const SizedBox(width: 9), const Text('Oyun masası')]),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: controller, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Masa kodu', hintText: 'Boş bırak: yeni masa oluştur')),
-          const SizedBox(height: 8),
-          SwitchListTile(contentPadding: EdgeInsets.zero, value: teamGame, onChanged: (value) => setDialogState(() => teamGame = value),
-            title: const Text('Eşli oyun'), subtitle: const Text('Eşler karşılıklı koltuklarda oynar.')),
+          TextField(controller: controller, textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Masa kodu', hintText: 'Boş bırak: yeni masa oluştur', prefixIcon: Icon(Icons.tag_rounded))),
+          const SizedBox(height: 12),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: .04), borderRadius: BorderRadius.circular(13)),
+            child: SwitchListTile(contentPadding: EdgeInsets.zero, value: teamGame,
+              onChanged: (value) => setDialogState(() => teamGame = value),
+              title: const Text('Eşli oyun', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('Eşler karşılıklı koltuklarda oynar.', style: TextStyle(fontSize: 11)),
+              activeThumbColor: gold,
+            )),
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')), FilledButton(onPressed: () => Navigator.pop(ctx, {'room': controller.text.trim(), 'teamGame': teamGame}), child: const Text('Devam'))],
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('VAZGEÇ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, {'room': controller.text.trim(), 'teamGame': teamGame}),
+            child: const Text('DEVAM ET')),
+        ],
       ),
     ));
     controller.dispose();
     if (choice == null || !mounted) return;
     final room = choice['room'] as String;
-    final roomId = room.isEmpty ? 'OK${Random.secure().nextInt(900000) + 100000}' : room.toUpperCase();
+    final roomId = room.isEmpty ? 'OK\${Random.secure().nextInt(900000) + 100000}' : room.toUpperCase();
     teamGame = choice['teamGame'] == true;
     setState(() { busy = true; error = null; });
     try {
@@ -153,55 +344,290 @@ class _LobbyScreenState extends State<LobbyScreen> {
           if (existingPlayers.isNotEmpty) teamGame = existingState['teamGame'] == true;
         }
         final session = await online.joinRoom(roomId: roomId, accessToken: authSession.accessToken, mode: mode, teamGame: teamGame);
-        if (mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(session: session, mode: mode)));
+        if (mounted) await Navigator.push(context, _premiumRoute(RoomScreen(session: session, mode: mode)));
       } finally {
         online.close();
       }
-    } catch (e) { error = e.toString(); }
+    } catch (e) {
+      error = e.toString();
+    }
     if (mounted) setState(() => busy = false);
   }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('OKEY', style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w900)), actions: [IconButton(onPressed: () => OkeyAuthService().signOut(), icon: const Icon(Icons.logout), tooltip: 'Çıkış yap')]),
-    body: ListView(padding: const EdgeInsets.all(20), children: [
-      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF17483B), Color(0xFF0D2C25)]), borderRadius: BorderRadius.circular(24), border: Border.all(color: gold.withValues(alpha: .35))), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('MASA SENİ BEKLİYOR', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 2)),
-        SizedBox(height: 12), Text('Ustalığını\nmasaya taşı.', style: TextStyle(fontSize: 30, height: 1.1, fontWeight: FontWeight.w900)),
-        SizedBox(height: 10), Text('Dört kişilik çevrimiçi oyun. Sanal çiplerle rekabet.', style: TextStyle(color: Colors.white70)),
-      ])),
-      const SizedBox(height: 28),
-      const Text('OYUN MODUNU SEÇ', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
-      const SizedBox(height: 14),
-      modeTile('Klasik Okey', 'Geleneksel 4 kişilik masa', Icons.style_rounded, () => enter(GameMode.classic)),
-      const SizedBox(height: 7),
-      modeTile('Robotlarla dene', 'Klasik Okey • 3 robot • yatay masa', Icons.smart_toy_rounded, () => enterBots(GameMode.classic)),
-      const SizedBox(height: 12),
-      modeTile('101 Okey', 'Per aç, taş işle, 101 oyna', Icons.stacked_bar_chart_rounded, () => enter(GameMode.okey101)),
-      const SizedBox(height: 7),
-      modeTile('Robotlarla dene', '101 Okey • 3 robot • yatay masa', Icons.smart_toy_rounded, () => enterBots(GameMode.okey101)),
-      if (busy) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator())),
-      if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
-      const SizedBox(height: 18),
-      FutureBuilder<int>(
-        future: walletFuture,
-        builder: (context, snapshot) => Card(
-          color: panel,
-          child: ListTile(
-            leading: const Icon(Icons.monetization_on_outlined, color: gold),
-            title: const Text('Sanal çip bakiyesi'),
-            subtitle: Text(snapshot.hasError ? 'Bakiye alınamadı' : snapshot.hasData ? '${snapshot.data} çip' : 'Bakiye yükleniyor…'),
-            trailing: IconButton(
-              tooltip: 'Yenile',
-              onPressed: () => setState(() => walletFuture = loadCoins()),
-              icon: const Icon(Icons.refresh, color: gold),
-            ),
-          ),
-        ),
-      ),
+    extendBody: true,
+    appBar: AppBar(
+      toolbarHeight: 72,
+      titleSpacing: 18,
+      title: Row(children: [
+        Container(width: 42, height: 42, decoration: BoxDecoration(
+          shape: BoxShape.circle, gradient: const LinearGradient(colors: [Color(0xFF286548), Color(0xFF0E2B21)]),
+          border: Border.all(color: gold.withValues(alpha: .55))),
+          child: const Icon(Icons.grid_view_rounded, color: gold, size: 21)),
+        const SizedBox(width: 10),
+        const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('OKEY', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 2.6)),
+          Text('OYUN LOBİSİ', style: TextStyle(fontSize: 8, color: Colors.white54, letterSpacing: 1.8, fontWeight: FontWeight.w800)),
+        ]),
+      ]),
+      actions: [
+        Padding(padding: const EdgeInsets.only(right: 16), child: InkWell(
+          borderRadius: BorderRadius.circular(30), onTap: () => setState(() => selectedTab = 1),
+          child: CircleAvatar(radius: 19, backgroundColor: const Color(0xFF24543E),
+            child: Text(playerName.characters.first.toUpperCase(), style: const TextStyle(color: gold, fontWeight: FontWeight.w900))),
+        )),
+      ],
+    ),
+    body: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 320),
+      transitionBuilder: (child, animation) => FadeTransition(opacity: animation,
+        child: SlideTransition(position: Tween<Offset>(begin: const Offset(.025, 0), end: Offset.zero).animate(animation), child: child)),
+      child: selectedTab == 0 ? _homeContent(key: const ValueKey('home')) : _profileContent(key: const ValueKey('profile')),
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: selectedTab,
+      onDestinationSelected: (value) => setState(() => selectedTab = value),
+      height: 68,
+      backgroundColor: const Color(0xFF0B211B),
+      indicatorColor: gold.withValues(alpha: .16),
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded, color: gold), label: 'Ana Sayfa'),
+        NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded, color: gold), label: 'Profil'),
+      ],
+    ),
+  );
+
+  Widget _homeContent({Key? key}) => ListView(key: key, padding: const EdgeInsets.fromLTRB(18, 8, 18, 100), children: [
+    _welcomeBanner(),
+    const SizedBox(height: 15),
+    _walletCard(),
+    const SizedBox(height: 25),
+    Row(children: [
+      const Expanded(child: Text('MASANI SEÇ', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+      Text('2 OYUN MODU', style: TextStyle(color: gold.withValues(alpha: .8), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+    ]),
+    const SizedBox(height: 12),
+    _gameModeCard(
+      title: 'Klasik Okey', subtitle: 'Geleneksel masa keyfi',
+      detail: '4 oyuncu  ·  106 taş', icon: Icons.style_rounded, accent: const Color(0xFF56B58A),
+      onPlay: () => enter(GameMode.classic), onPractice: () => enterBots(GameMode.classic),
+    ),
+    const SizedBox(height: 12),
+    _gameModeCard(
+      title: '101 Okey', subtitle: 'Perlerini aç, oyunu yönet',
+      detail: '101 açılış  ·  Strateji', icon: Icons.stacked_bar_chart_rounded, accent: const Color(0xFFD9B66B),
+      onPlay: () => enter(GameMode.okey101), onPractice: () => enterBots(GameMode.okey101),
+    ),
+    if (busy) const Padding(padding: EdgeInsets.only(top: 18), child: Center(child: CircularProgressIndicator(color: gold))),
+    if (error != null) _messageCard(error!, isError: true),
+    const SizedBox(height: 15),
+    _quickJoinCard(),
+    const SizedBox(height: 15),
+    _infoStrip(),
+  ]);
+
+  Widget _welcomeBanner() => Container(
+    height: 190, padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(25),
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF1D6045), Color(0xFF103A2C), Color(0xFF0B261F)]),
+      border: Border.all(color: gold.withValues(alpha: .38)),
+      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 18, offset: const Offset(0, 9))],
+    ),
+    child: Stack(children: [
+      Positioned(right: -12, top: -17, child: Opacity(opacity: .13, child: Icon(Icons.style_rounded, size: 150, color: gold))),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('HOŞ GELDİN, \${playerName.toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Color(0xFFFFE1A0), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+        const Spacer(),
+        const Text('Masa hazır.\\nYerini al.', style: TextStyle(fontSize: 29, height: 1.08, fontWeight: FontWeight.w900, color: Colors.white)),
+        const SizedBox(height: 8),
+        const Text('Arkadaşlarınla oyna, ustalığını göster.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        const Spacer(),
+        Row(children: [
+          const Icon(Icons.circle, color: Color(0xFF7DE0A6), size: 7),
+          const SizedBox(width: 6),
+          const Text('MASALAR SENİ BEKLİYOR', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .8)),
+          const Spacer(),
+          const Icon(Icons.arrow_forward_rounded, color: Color(0xFFFFE1A0), size: 18),
+        ]),
+      ]),
     ]),
   );
-  Widget modeTile(String title, String subtitle, IconData icon, VoidCallback action) => Card(color: panel, child: ListTile(enabled: !busy, onTap: action, leading: Icon(icon, color: gold, size: 30), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(subtitle), trailing: const Icon(Icons.chevron_right, color: gold)));
+
+  Widget _walletCard() => FutureBuilder<int>(
+    future: walletFuture,
+    builder: (context, snapshot) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(color: const Color(0xFF102A24), borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: gold.withValues(alpha: .22))),
+      child: Row(children: [
+        Container(width: 38, height: 38, decoration: BoxDecoration(color: gold.withValues(alpha: .13), shape: BoxShape.circle),
+          child: const Icon(Icons.monetization_on_rounded, color: gold, size: 21)),
+        const SizedBox(width: 11),
+        const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('SANAL ÇİP CÜZDANI', style: TextStyle(color: Colors.white54, fontSize: 8, letterSpacing: 1, fontWeight: FontWeight.w900)),
+          SizedBox(height: 3), Text('Bakiye', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+        ])),
+        Text(snapshot.hasError ? '—' : snapshot.hasData ? '\${snapshot.data} ÇİP' : '...',
+          style: const TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w900)),
+        IconButton(visualDensity: VisualDensity.compact, tooltip: 'Yenile',
+          onPressed: () => setState(() => walletFuture = loadCoins()), icon: const Icon(Icons.refresh_rounded, color: Colors.white54, size: 19)),
+      ]),
+    ),
+  );
+
+  Widget _gameModeCard({required String title, required String subtitle, required String detail,
+    required IconData icon, required Color accent, required VoidCallback onPlay, required VoidCallback onPractice}) =>
+    Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFF102A24), borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: accent.withValues(alpha: .25)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .14), blurRadius: 13, offset: const Offset(0, 6))],
+      ),
+      child: Column(children: [
+        Row(children: [
+          Container(width: 52, height: 52, decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [accent.withValues(alpha: .23), accent.withValues(alpha: .07)]),
+            borderRadius: BorderRadius.circular(16), border: Border.all(color: accent.withValues(alpha: .28))),
+            child: Icon(icon, color: accent, size: 27)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3), Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            const SizedBox(height: 5), Text(detail.toUpperCase(), style: TextStyle(color: accent, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .8)),
+          ])),
+          const Icon(Icons.chevron_right_rounded, color: Colors.white38),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: SizedBox(height: 43, child: FilledButton.icon(
+            onPressed: busy ? null : onPlay, icon: const Icon(Icons.play_arrow_rounded, size: 19),
+            label: const Text('ÇEVRİMİÇİ OYNA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .4)),
+            style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: const Color(0xFF0B2019),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          ))),
+          const SizedBox(width: 9),
+          SizedBox(height: 43, child: OutlinedButton.icon(
+            onPressed: busy ? null : onPractice, icon: const Icon(Icons.smart_toy_outlined, size: 16),
+            label: const Text('BOTLAR', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white70, side: const BorderSide(color: Colors.white24),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(horizontal: 12)),
+          )),
+        ]),
+      ]),
+    );
+
+  Widget _quickJoinCard() => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(color: const Color(0xFF0E241E), borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Colors.white12)),
+    child: Row(children: [
+      const Icon(Icons.meeting_room_outlined, color: gold, size: 24),
+      const SizedBox(width: 11),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Arkadaşının masasına katıl', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+        SizedBox(height: 3), Text('Masa kodunu girerek devam et.', style: TextStyle(color: Colors.white54, fontSize: 10)),
+      ])),
+      IconButton.filledTonal(onPressed: busy ? null : () => enter(GameMode.classic),
+        icon: const Icon(Icons.arrow_forward_rounded, color: gold), tooltip: 'Masa kodu gir'),
+    ]),
+  );
+
+  Widget _infoStrip() => Row(children: [
+    Expanded(child: _featurePill(Icons.shield_outlined, 'GÜVENLİ OYUN')),
+    const SizedBox(width: 7),
+    Expanded(child: _featurePill(Icons.groups_2_outlined, '4 KİŞİLİK MASA')),
+    const SizedBox(width: 7),
+    Expanded(child: _featurePill(Icons.bolt_rounded, 'AKICI OYUN')),
+  ]);
+
+  Widget _featurePill(IconData icon, String label) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .035), borderRadius: BorderRadius.circular(10)),
+    child: Column(children: [Icon(icon, color: gold, size: 16), const SizedBox(height: 5),
+      Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .3))]),
+  );
+
+  Widget _profileContent({Key? key}) => ListView(key: key, padding: const EdgeInsets.fromLTRB(18, 12, 18, 105), children: [
+    Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(24),
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF1B5A41), Color(0xFF0D2B22)]),
+      border: Border.all(color: gold.withValues(alpha: .32))),
+      child: Column(children: [
+        Container(width: 76, height: 76, decoration: BoxDecoration(shape: BoxShape.circle,
+          color: const Color(0xFF0B241B), border: Border.all(color: gold, width: 1.5)),
+          child: Center(child: Text(playerName.characters.first.toUpperCase(),
+            style: const TextStyle(color: gold, fontSize: 30, fontWeight: FontWeight.w900)))),
+        const SizedBox(height: 12),
+        Text(playerName, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text(user?.email ?? '', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+        const SizedBox(height: 12),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(color: gold.withValues(alpha: .12), borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: gold.withValues(alpha: .3))),
+          child: const Text('OKEY OYUNCUSU', style: TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
+      ]),
+    ),
+    const SizedBox(height: 16),
+    _walletCard(),
+    const SizedBox(height: 15),
+    _profileRow(Icons.verified_user_outlined, 'Hesap durumu', 'E-posta hesabı ile giriş'),
+    const SizedBox(height: 9),
+    _profileRow(Icons.sports_esports_outlined, 'Oyun modları', 'Klasik Okey ve 101 Okey'),
+    const SizedBox(height: 9),
+    _profileRow(Icons.smart_toy_outlined, 'Antrenman', 'Robotlara karşı deneme masaları'),
+    const SizedBox(height: 22),
+    SizedBox(height: 50, child: OutlinedButton.icon(
+      onPressed: () async {
+        await OkeyAuthService().signOut();
+      },
+      icon: const Icon(Icons.logout_rounded),
+      label: const Text('GÜVENLİ ÇIKIŞ YAP', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .6)),
+      style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF9C91),
+        side: BorderSide(color: Colors.redAccent.withValues(alpha: .4)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    )),
+  ]);
+
+  Widget _profileRow(IconData icon, String title, String subtitle) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: const Color(0xFF102A24), borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: Colors.white10)),
+    child: Row(children: [
+      Icon(icon, color: gold, size: 21), const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+        const SizedBox(height: 3), Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 10)),
+      ])),
+      const Icon(Icons.check_circle_rounded, color: Color(0xFF72C99A), size: 17),
+    ]),
+  );
+
+  Widget _messageCard(String text, {bool isError = false}) => Container(
+    margin: const EdgeInsets.only(top: 14), padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: (isError ? Colors.red : Colors.green).withValues(alpha: .1),
+      borderRadius: BorderRadius.circular(12), border: Border.all(color: (isError ? Colors.redAccent : Colors.greenAccent).withValues(alpha: .3))),
+    child: Text(text, style: TextStyle(color: isError ? Colors.redAccent : Colors.greenAccent, fontSize: 12)),
+  );
 }
+
+Route<T> _premiumRoute<T>(Widget page) => PageRouteBuilder<T>(
+  pageBuilder: (context, animation, secondaryAnimation) => page,
+  transitionDuration: const Duration(milliseconds: 380),
+  reverseTransitionDuration: const Duration(milliseconds: 280),
+  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+    return FadeTransition(opacity: curved, child: SlideTransition(
+      position: Tween<Offset>(begin: const Offset(0, .035), end: Offset.zero).animate(curved), child: child));
+  },
+);
+
 
 class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key, required this.session, required this.mode});
