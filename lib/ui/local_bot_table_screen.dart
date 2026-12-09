@@ -629,7 +629,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     gradient: const LinearGradient(colors: [Color(0xFF0B2119), Color(0xFF06140F)]),
     border: Border(top: BorderSide(color: gold.withValues(alpha: .22))),
     boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, -3))],
-  ), child: Row(children: [
+  ), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [
     actionButton('ORTADAN ÇEK', Icons.layers, canDraw && wall > 0 ? () => draw() : null),
     const SizedBox(width: 5), actionButton('YERDEN ÇEK', Icons.file_download, canDraw && discards.isNotEmpty ? () => draw(fromDiscard: true) : null, soft: true),
     if (is101) ...[
@@ -640,9 +640,9 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       ],
       const SizedBox(width: 5), actionButton('SEÇİLİ TAŞI AT', Icons.north_east, canDiscard && selected.length == 1 ? () => throwTile(hand.firstWhere((t) => t.id == selected.first)) : null, soft: true),
     ],
-    const Spacer(), if (is101 && drafts.isNotEmpty) Text(drafts.length.toString() + ' PER HAZIR', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+    const SizedBox(width: 8), if (is101 && drafts.isNotEmpty) Text(drafts.length.toString() + ' PER HAZIR', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
     if (busy) const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))),
-  ]));
+  ])));
 
   Widget actionButton(String label, IconData icon, VoidCallback? onPressed, {bool soft = false}) => SizedBox(height: 33, child: FilledButton.tonal(
     onPressed: busy || finished ? null : onPressed,
