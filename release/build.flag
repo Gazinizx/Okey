@@ -23,3 +23,5 @@ Robot and online table UI parity build
 Shared physical numbered tile design for online and robot practice tables. Build request after tile UI unification: 111dfb0de4ffbbb1c12b240c4b7297e29415a449.
 Animated long-press drag, hover insertion preview, spring lift/drop and reorderable rack shared by robot and online tables. Build request after commit 649218095d05221cdeb0d7f1c783c30acac0a5db.
 Fix drag rack analyzer/build errors; retry full validation and APK build after 07b131c7296c1ad7c2030cb06bae8810980878e6.
+
+Build request for latest analyzer cleanup commit ff0dfec035e9d3f5cfb366a07bca52078d9a987c.
