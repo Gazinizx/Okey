@@ -1217,6 +1217,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               });
                             }
                           : null,
+                      height: is101 ? 50 : 58,
                     );
                   },
                 )),
