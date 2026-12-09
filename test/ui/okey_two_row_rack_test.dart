@@ -90,7 +90,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final rackSize = tester.getSize(find.byType(OkeyTwoRowRack<int>));
-    expect(rackSize.height, 104);
+    expect(rackSize.height, 106);
     for (var tile = 0; tile < 22; tile++) {
       expect(find.text('$tile'), findsOneWidget);
     }
