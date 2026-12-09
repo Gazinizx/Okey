@@ -35,3 +35,5 @@ Premium playable table update: visible clickable center stock, discard stack, in
 
 Verified latest bot strategy CI passed. Build Android test APK from current main.
 Rack polish + drag discard + center draw animation build
+
+Build request after verified landscape rack, tactile slots, direct center/discard draw, drag-to-table discard, and center-to-rack practice draw animation. Source: 190f0e7402b89be29f0ca4a1381ba85cecfc1d40.
