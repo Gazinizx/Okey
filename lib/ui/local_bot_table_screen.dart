@@ -29,7 +29,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   List<int> rackOrder = [];
   final List<Okey101Meld> drafts = [];
   int? selectedTableMeldIndex;
-  bool busy = false, finished = false;
+  bool busy = false, finished = false, animatingDraw = false;
   String message = 'İlk taşı at.';
   int handNo = 1;
 
@@ -75,14 +75,23 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
 
   Future<void> draw({bool fromDiscard = false}) async {
     if (!canDraw || busy) return;
-    setState(() { busy = true; message = fromDiscard ? 'Yerden taş aldın.' : 'Ortadan taş çektin.'; });
-    await Future<void>.delayed(const Duration(milliseconds: 180));
+    setState(() {
+      busy = true;
+      animatingDraw = !fromDiscard;
+      message = fromDiscard ? 'Yerden taş aldın.' : 'Ortadan taş çekiyorsun…';
+    });
+    await Future<void>.delayed(Duration(milliseconds: fromDiscard ? 180 : 420));
+    if (!mounted) return;
     if (is101) {
       round101 = fromDiscard ? round101!.drawFromDiscard() : round101!.drawFromWall();
     } else {
       classic = fromDiscard ? classic!.drawFromDiscard() : classic!.drawFromWall();
     }
-    if (mounted) setState(() => busy = false);
+    setState(() {
+      animatingDraw = false;
+      busy = false;
+      message = fromDiscard ? 'Yerden taş aldın.' : 'Taş ıstakana geldi.';
+    });
   }
 
   Future<void> throwTile(OkeyTile tile) async {
@@ -147,8 +156,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         final value = meldValue(meld);
         final remainingPotential = natural
             .where((tile) => !nextUsed.contains(tile.id))
-            .fold<int>(0, (sum, tile) => sum + tile.number!);        if (total + value + remainingPotential < target) continue;
-        search(i + 1, nextUsed, [...chosen, meld], total + value);
+            .fold<int>(0, (sum, tile) => sum + tile.number!);        if (total + value + remainingPotential < target) continue;        search(i + 1, nextUsed, [...chosen, meld], total + value);
       }
     }
     search(0, <int>{}, <Okey101Meld>[], 0);
@@ -297,8 +305,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
 
   List<OkeyTile> get sortedHand {
     final tiles = hand.toList();    tiles.sort((a, b) {
-      if (a.isFalseJoker != b.isFalseJoker) return a.isFalseJoker ? 1 : -1;
-      final c = (a.color?.index ?? 4).compareTo(b.color?.index ?? 4);
+      if (a.isFalseJoker != b.isFalseJoker) return a.isFalseJoker ? 1 : -1;      final c = (a.color?.index ?? 4).compareTo(b.color?.index ?? 4);
       return c != 0 ? c : (a.number ?? 0).compareTo(b.number ?? 0);
     });
     if (rackOrder.isNotEmpty) {
@@ -415,17 +422,34 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
 
   Widget stockPile() => GestureDetector(
     onTap: canDraw && wall > 0 && !busy ? () => draw() : null,
-    child: Opacity(opacity: canDraw && wall > 0 ? 1 : .58, child: Column(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(width: 54, height: 58, child: Stack(alignment: Alignment.center, children: [
-        Positioned(left: 4, top: 8, child: tileBack(width: 38, height: 48)),
-        Positioned(left: 8, top: 5, child: tileBack(width: 38, height: 48)),
-        Positioned(left: 12, top: 2, child: tileBack(width: 38, height: 48)),
-      ])),
-      const SizedBox(height: 3),
-      const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
-      Text('$wall taş', style: const TextStyle(color: Colors.white60, fontSize: 8)),
-      if (canDraw) const Text('ÇEK', style: TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
-    ])),
+    child: Opacity(
+      opacity: canDraw && wall > 0 ? 1 : .58,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(width: 58, height: 66, child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(left: 4, top: 8, child: tileBack(width: 38, height: 48)),
+          Positioned(left: 8, top: 5, child: tileBack(width: 38, height: 48)),
+          Positioned(left: 12, top: 2, child: tileBack(width: 38, height: 48)),
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeInOutCubic,
+            left: 14,
+            top: animatingDraw ? 48 : 7,
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 360),
+              opacity: animatingDraw ? 0 : 0,
+              child: Transform.rotate(
+                angle: animatingDraw ? .10 : 0,
+                child: tileBack(width: 30, height: 43),
+              ),
+            ),
+          ),
+        ])),
+        const SizedBox(height: 3),
+        const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
+        Text('$wall taş', style: const TextStyle(color: Colors.white60, fontSize: 8)),
+        if (canDraw) const Text('TAŞA DOKUN', style: TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+      ]),
+    ),
   );
 
   Widget discardStack() => GestureDetector(
@@ -448,7 +472,6 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     const SizedBox(height: 3),    const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w900)),
     Text('OKEY: ${joker.color.name.toUpperCase()} ${joker.number}', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
   ]);
-
   Widget seat(String name, int index) {
     final active = turn == index && !finished;
     final count = is101 ? round101!.hands[index].length : classic!.hands[index].length;
@@ -597,8 +620,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         ),        child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
-            child: Row(children: [
-              const Icon(Icons.person, color: Color(0xFFFFD98E), size: 13),
+            child: Row(children: [              const Icon(Icons.person, color: Color(0xFFFFD98E), size: 13),
               const SizedBox(width: 4),
               const Text('SENİN ISTAKAN', style: TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
               const SizedBox(width: 7),
