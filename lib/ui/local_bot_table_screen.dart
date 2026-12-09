@@ -169,11 +169,36 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     )));
   }
 
-  Widget header() => SizedBox(height: 43, child: Row(children: [
-    IconButton(visualDensity: VisualDensity.compact, onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close, size: 18, color: muted)),
-    Text(is101 ? '101 OKEY' : 'KLASİK OKEY', style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 2)),
-    const Spacer(), pill('ROBOT MASASI', Icons.smart_toy_outlined), const SizedBox(width: 8), pill('EL ' + handNo.toString(), Icons.layers_outlined), const SizedBox(width: 10),
-  ]));
+  Widget header() => Container(
+    height: 48,
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    decoration: BoxDecoration(
+      color: const Color(0x9905120E),
+      border: Border(bottom: BorderSide(color: gold.withValues(alpha: .18))),
+    ),
+    child: Row(children: [
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        onPressed: () => Navigator.pop(context),
+        icon: const Icon(Icons.close_rounded, size: 19, color: muted),
+      ),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF2B6048), Color(0xFF123B2D)]),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: gold.withValues(alpha: .5)),
+        ),
+        child: Text(is101 ? '101 OKEY' : 'KLASİK OKEY',
+          style: const TextStyle(color: Color(0xFFFFE7B0), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
+      ),
+      const Spacer(),
+      pill('BOT ANTRENMANI', Icons.smart_toy_outlined),
+      const SizedBox(width: 8),
+      pill('EL $handNo', Icons.layers_outlined),
+      const SizedBox(width: 5),
+    ]),
+  );
 
   Widget opponents() => const SizedBox(height: 0);
 
@@ -202,7 +227,16 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       ),
       padding: const EdgeInsets.all(4),
       child: Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(145), gradient: const RadialGradient(center: Alignment(0, -.25), radius: 1.1, colors: [Color(0xFF237653), Color(0xFF105039), Color(0xFF082B20)]), border: Border.all(color: const Color(0xFFFFE8B5).withValues(alpha: .65))),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(145),
+          gradient: const RadialGradient(
+            center: Alignment(0, -.25),
+            radius: 1.1,
+            colors: [Color(0xFF287B56), Color(0xFF15543C), Color(0xFF082B20)],
+          ),
+          border: Border.all(color: const Color(0xFFFFE8B5).withValues(alpha: .72), width: 1.2),
+          boxShadow: [BoxShadow(color: const Color(0xFF03130D).withValues(alpha: .65), blurRadius: 14, spreadRadius: -4)],
+        ),
         child: Stack(children: [
           Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: 5), child: seat('MERT', 1))),
           Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: seat('SENA', 2))),
@@ -256,16 +290,18 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 5),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(14),
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF9A7044), Color(0xFF5A3822), Color(0xFF2D1B13)],
+            stops: [0, .12, .55, 1],
+            colors: [Color(0xFFE7C98E), Color(0xFF8A6038), Color(0xFF4A2D1D), Color(0xFF21140F)],
           ),
-          border: Border.all(color: const Color(0xFFD7B77B), width: 1.2),
+          border: Border.all(color: const Color(0xFFE8CB91), width: 1.35),
           boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: .55), blurRadius: 9, offset: const Offset(0, 4)),
-            BoxShadow(color: gold.withValues(alpha: .12), blurRadius: 8, spreadRadius: 1),
+            BoxShadow(color: Colors.black.withValues(alpha: .62), blurRadius: 16, offset: const Offset(0, 7)),
+            BoxShadow(color: gold.withValues(alpha: .18), blurRadius: 12, spreadRadius: 1),
+            const BoxShadow(color: Color(0x66FFF0C8), blurRadius: 1, spreadRadius: -1, offset: Offset(0, 1)),
           ],
         ),
         child: Column(children: [
@@ -329,7 +365,11 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     );
   }
 
-  Widget actions() => Container(height: 42, padding: const EdgeInsets.fromLTRB(10, 2, 10, 5), decoration: BoxDecoration(color: Colors.black.withValues(alpha: .24), border: const Border(top: BorderSide(color: Colors.white10))), child: Row(children: [
+  Widget actions() => Container(height: 48, padding: const EdgeInsets.fromLTRB(10, 4, 10, 6), decoration: BoxDecoration(
+    gradient: const LinearGradient(colors: [Color(0xFF0B2119), Color(0xFF06140F)]),
+    border: Border(top: BorderSide(color: gold.withValues(alpha: .22))),
+    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, -3))],
+  ), child: Row(children: [
     actionButton('ORTADAN ÇEK', Icons.layers, canDraw && wall > 0 ? () => draw() : null),
     const SizedBox(width: 5), actionButton('YERDEN ÇEK', Icons.file_download, canDraw && discards.isNotEmpty ? () => draw(fromDiscard: true) : null, soft: true),
     if (is101) ...[
