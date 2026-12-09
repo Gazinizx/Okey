@@ -545,7 +545,13 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutBack,
                     builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-                    child: face(tile, width: tileWidth, selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
+                    child: Draggable<int>(
+                      data: index,
+                      maxSimultaneousDrags: canDiscard && !busy ? 1 : 0,
+                      feedback: Material(color: Colors.transparent, child: face(tile, width: tileWidth, selected: true)),
+                      childWhenDragging: Opacity(opacity: .35, child: face(tile, width: tileWidth, selected: selected.contains(tile.id))),
+                      child: face(tile, width: tileWidth, selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
+                    ),
                   ),
                 );
               }),
