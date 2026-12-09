@@ -1030,6 +1030,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     decoration: BoxDecoration(color: const Color(0xC90A2B20), borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: gold.withValues(alpha: .23))),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (candidates.isNotEmpty) const Text('TAŞI BURAYA BIRAK', style: TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
                       if (status == 'waiting') ...[
                         const Icon(Icons.groups_rounded, color: gold, size: 25),
                         const SizedBox(height: 5),
