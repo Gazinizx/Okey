@@ -292,7 +292,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     IgnorePointer(child: face(deal!.indicator, width: 30, compact: true)),
     const SizedBox(height: 3),
     const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w900)),
-    Text('OKEY: ${joker.color?.name.toUpperCase() ?? ''} ${joker.number}', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+    Text('OKEY: ${joker.color.name.toUpperCase()} ${joker.number}', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
   ]);
 
   Widget seat(String name, int index) {
