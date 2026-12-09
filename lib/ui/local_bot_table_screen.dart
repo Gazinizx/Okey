@@ -8,6 +8,7 @@ import '../domain/okey101_round_state.dart';
 import '../domain/okey_deal.dart';
 import '../domain/okey_joker.dart';
 import '../domain/okey_tile.dart';
+import 'widgets/okey_tile_face.dart';
 
 const bg = Color(0xFF071511), gold = Color(0xFFE5C47B), felt = Color(0xFF10513D), muted = Color(0xFF9FB7AC);
 
@@ -325,11 +326,14 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   );
 
   Widget face(OkeyTile tile, {double width = 38, bool compact = false, bool selected = false}) {
-    final color = tileColor(tile);
-    return AnimatedContainer(duration: const Duration(milliseconds: 140), margin: EdgeInsets.only(bottom: selected ? 7 : 0),
-      width: compact ? 36 : width, height: compact ? 52 : 58,
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFFEF8), Color(0xFFE9E1CF)]), borderRadius: BorderRadius.circular(7), border: Border.all(color: selected ? gold : const Color(0xFFB7AA8F), width: selected ? 2 : 1), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 4, offset: const Offset(0, 2)), if (selected) const BoxShadow(color: gold, blurRadius: 8)]),
-      child: Center(child: Text(tileLabel(tile), style: TextStyle(color: color, fontSize: compact ? 19 : 21, fontWeight: FontWeight.w900))),
+    return OkeyTileFace(
+      number: tile.number,
+      color: tileColor(tile),
+      isFalseJoker: tile.isFalseJoker,
+      selected: selected,
+      width: compact ? 36 : width,
+      height: compact ? 52 : 58,
+      onTap: () => tapTile(tile),
     );
   }
 
