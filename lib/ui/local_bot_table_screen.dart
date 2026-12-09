@@ -432,6 +432,21 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                 const SizedBox(height: 4),
                 Text((is101 ? round101!.winnerSeat : classic!.winnerSeat) == 0 ? 'EL SENİN!' : 'ROBOT KAZANDI', style: const TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 1)),
                 const SizedBox(height: 5), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+                if (is101 && round101!.scoreResult != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    round101!.scoreResult!.scores.entries.map((entry) => ['SEN', 'MERT', 'SENA', 'EMRE'][entry.key] + ' ' + (entry.value > 0 ? '+' : '') + entry.value.toString()).join('  ·  '),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFFFFE7B0), fontSize: 8, fontWeight: FontWeight.w800),
+                  ),
+                ],
+                const SizedBox(height: 7),
+                TextButton.icon(
+                  onPressed: () { handNo++; newHand(); },
+                  icon: const Icon(Icons.replay_rounded, size: 14),
+                  label: const Text('YENİ EL'),
+                  style: TextButton.styleFrom(foregroundColor: gold, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+                ),
               ] else ...[
                 AnimatedSwitcher(duration: const Duration(milliseconds: 220), transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .12), end: Offset.zero).animate(animation), child: child)),
                   child: Text(myTurn ? 'SIRA SENDE' : 'SIRA: ${turn + 1}. OYUNCUDA', key: ValueKey('${turn}-${busy}-${message}'), style: TextStyle(color: myTurn ? gold : Colors.white70, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1))),
