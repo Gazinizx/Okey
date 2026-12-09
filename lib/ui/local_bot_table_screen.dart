@@ -210,6 +210,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
           Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 5), child: seat('SEN', 0))),
           DragTarget<int>(onWillAcceptWithDetails: (details) => canDiscard && !busy && details.data >= 0 && details.data < sortedHand.length, onAcceptWithDetails: (details) => throwTile(sortedHand[details.data]), builder: (context, candidates, rejected) => Center(child: Container(constraints: const BoxConstraints(maxWidth: 390), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: const Color(0xC90A2B20), borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withValues(alpha: .23))),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (candidates.isNotEmpty) const Text('TAŞI BURAYA BIRAK', style: TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
               if (finished) ...[
                 const Icon(Icons.emoji_events_rounded, color: gold, size: 28),
                 const SizedBox(height: 4),
