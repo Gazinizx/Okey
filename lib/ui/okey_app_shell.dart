@@ -1104,7 +1104,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: _seatBadge(players, (widget.session.seat + 3) % 4))),
                   Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(right: 5), child: _seatBadge(players, (widget.session.seat + 1) % 4))),
                   Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 5), child: _seatBadge(players, widget.session.seat))),
-                  DragTarget<int>(onWillAcceptWithDetails: (details) => status == 'playing' && myTurn && !busy && state['phase'] == 'discard' && details.data >= 0 && details.data < hand.length, onAcceptWithDetails: (details) => act('discard', {'tileId': (hand[details.data] as Map)['id']}), builder: (context, candidates, rejected) => Center(child: Container(
+                  DragTarget<int>(onWillAcceptWithDetails: (details) => status == 'playing' && myTurn && !busy && (state['phase'] == 'discard' || (widget.mode == GameMode.okey101 && state['phase'] == 'action')) && details.data >= 0 && details.data < hand.length, onAcceptWithDetails: (details) => act('discard', {'tileId': (hand[details.data] as Map)['id']}), builder: (context, candidates, rejected) => Center(child: Container(
                     constraints: const BoxConstraints(maxWidth: 390),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(color: const Color(0xC90A2B20), borderRadius: BorderRadius.circular(20),
@@ -1201,15 +1201,23 @@ class _RoomScreenState extends State<RoomScreen> {
                     final tile = Map<String, dynamic>.from(raw as Map);
                     final id = tile['id'].toString();
                     final isSelected = selectedTileIds.contains(id);
-                    return _roomTile(tile, tileWidth, isSelected, !busy && myTurn && state['phase'] == 'discard'
-                      ? () {
-                        if (widget.mode == GameMode.okey101) {
-                          setState(() { if (isSelected) { selectedTileIds.remove(id); } else { selectedTileIds.add(id); } });
-                        } else {
-                          act('discard', {'tileId': tile['id']});
-                        }
-                      }
-                      : null);
+                    return _roomTile(
+                      tile,
+                      tileWidth,
+                      isSelected,
+                      widget.mode == GameMode.okey101 && !busy && myTurn &&
+                              (state['phase'] == 'discard' || state['phase'] == 'action')
+                          ? () {
+                              setState(() {
+                                if (isSelected) {
+                                  selectedTileIds.remove(id);
+                                } else {
+                                  selectedTileIds.add(id);
+                                }
+                              });
+                            }
+                          : null,
+                    );
                   },
                 )),
               ]),
