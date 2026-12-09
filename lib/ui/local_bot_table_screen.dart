@@ -200,7 +200,100 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     ]),
   );
 
-  Widget opponents() => const SizedBox(height: 0);
+  Widget opponents() => SizedBox(
+    height: 34,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        _opponentMini('MERT', 1),
+        _opponentMini('SENA', 2),
+        _opponentMini('EMRE', 3),
+      ]),
+    ),
+  );
+
+  Widget _opponentMini(String name, int seatIndex) {
+    final active = turn == seatIndex && !finished;
+    final count = is101 ? round101!.hands[seatIndex].length : classic!.hands[seatIndex].length;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: active ? gold.withValues(alpha: .15) : const Color(0x77202D27),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: active ? gold : Colors.white12),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.smart_toy_rounded, color: gold, size: 12),
+        const SizedBox(width: 5),
+        Text(name, style: TextStyle(color: active ? gold : Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
+        const SizedBox(width: 5),
+        Text('$count taş', style: const TextStyle(color: muted, fontSize: 8)),
+        const SizedBox(width: 5),
+        ...List.generate(3, (i) => Container(
+          width: 7, height: 11, margin: const EdgeInsets.only(left: 1),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(2),
+            gradient: const LinearGradient(colors: [Color(0xFF315E4B), Color(0xFF102D22)]),
+            border: Border.all(color: gold.withValues(alpha: .55), width: .5),
+          ),
+        )),
+      ]),
+    );
+  }
+
+  Widget tileBack({double width = 30, double height = 44}) => Container(
+    width: width, height: height,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(5),
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF386B52), Color(0xFF123B2C), Color(0xFF09251C)]),
+      border: Border.all(color: const Color(0xFFD8B66A), width: 1),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 3))],
+    ),
+    child: Container(
+      margin: const EdgeInsets.all(3),
+      decoration: BoxDecoration(border: Border.all(color: gold.withValues(alpha: .65), width: .7), borderRadius: BorderRadius.circular(3)),
+      child: const Center(child: Icon(Icons.diamond_outlined, color: Color(0xFFD8B66A), size: 12)),
+    ),
+  );
+
+  Widget stockPile() => GestureDetector(
+    onTap: canDraw && wall > 0 && !busy ? () => draw() : null,
+    child: Opacity(opacity: canDraw && wall > 0 ? 1 : .58, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(width: 54, height: 58, child: Stack(alignment: Alignment.center, children: [
+        Positioned(left: 4, top: 8, child: tileBack(width: 38, height: 48)),
+        Positioned(left: 8, top: 5, child: tileBack(width: 38, height: 48)),
+        Positioned(left: 12, top: 2, child: tileBack(width: 38, height: 48)),
+      ])),
+      const SizedBox(height: 3),
+      const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
+      Text('$wall taş', style: const TextStyle(color: Colors.white60, fontSize: 8)),
+      if (canDraw) const Text('ÇEK', style: TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+    ])),
+  );
+
+  Widget discardStack() => GestureDetector(
+    onTap: canDraw && discards.isNotEmpty && !busy ? () => draw(fromDiscard: true) : null,
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(width: 48, height: 58, child: Stack(alignment: Alignment.center, children: [
+        if (discards.length > 1) Transform.rotate(angle: -.12, child: tileBack(width: 34, height: 48)),
+        if (discards.isNotEmpty)
+          IgnorePointer(child: Transform.rotate(angle: .08, child: face(discards.last, width: 32, compact: true))),
+        if (discards.isEmpty) tileBack(width: 34, height: 48),
+      ])),
+      const SizedBox(height: 3),
+      const Text('ATILAN TAŞ', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 8, fontWeight: FontWeight.w900)),
+      Text(discards.isEmpty ? 'Boş' : 'Yerden al', style: const TextStyle(color: Colors.white60, fontSize: 8)),
+    ]),
+  );
+
+  Widget indicatorTile() => Column(mainAxisSize: MainAxisSize.min, children: [
+    IgnorePointer(child: face(deal!.indicator, width: 30, compact: true)),
+    const SizedBox(height: 3),
+    const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w900)),
+    Text('OKEY: ${joker.color?.name.toUpperCase() ?? ''} ${joker.number}', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+  ]);
 
   Widget seat(String name, int index) {
     final active = turn == index && !finished;
@@ -254,11 +347,17 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                 AnimatedSwitcher(duration: const Duration(milliseconds: 220), transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .12), end: Offset.zero).animate(animation), child: child)),
                   child: Text(myTurn ? 'SIRA SENDE' : 'SIRA: ${turn + 1}. OYUNCUDA', key: ValueKey('${turn}-${busy}-${message}'), style: TextStyle(color: myTurn ? gold : Colors.white70, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1))),
                 const SizedBox(height: 6),
-                Wrap(alignment: WrapAlignment.center, spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  Text('GÖSTERGE  ${tileLabel(deal!.indicator)}', style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
-                  Text('KALAN  $wall', style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
-                  Text('SON TAŞ  ${discards.isEmpty ? '-' : tileLabel(discards.last)}', style: const TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900)),
-                ]),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    stockPile(),
+                    discardStack(),
+                    indicatorTile(),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 9)),
                 if (is101 && round101!.tableMelds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: Text('MASADA ${round101!.tableMelds.length} PER', style: const TextStyle(color: Colors.white70, fontSize: 8))),
                 const SizedBox(height: 7), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 9)),
               ],
