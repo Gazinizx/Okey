@@ -38,16 +38,17 @@ class OkeyTileFace extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            stops: [0, .18, .72, 1],
-            colors: [Color(0xFFFFFFFF), Color(0xFFFFFEFA), Color(0xFFF0EBDD), Color(0xFFD8CFBD)],
+            stops: [0, .12, .48, .84, 1],
+            colors: [Color(0xFFFFFFFF), Color(0xFFFFFDF6), Color(0xFFF5F0E4), Color(0xFFE7DECE), Color(0xFFCFC2AE)],
           ),
           border: Border.all(
-            color: selected ? const Color(0xFFFFD875) : const Color(0xFFB9AD98),
-            width: selected ? 2 : 1,
+            color: selected ? const Color(0xFFFFD875) : const Color(0xFF9D907C),
+            width: selected ? 2.2 : 1.1,
           ),
           boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: .32), blurRadius: selected ? 9 : 4, offset: const Offset(0, 3)),
-            if (selected) const BoxShadow(color: Color(0x88F2C96D), blurRadius: 11, spreadRadius: 1),
+            BoxShadow(color: Colors.black.withValues(alpha: .42), blurRadius: selected ? 12 : 5, offset: Offset(0, selected ? 5 : 3)),
+            const BoxShadow(color: Color(0x99FFFFFF), blurRadius: 1, spreadRadius: -1, offset: Offset(0, 1)),
+            if (selected) const BoxShadow(color: Color(0x99F2C96D), blurRadius: 13, spreadRadius: 1),
           ],
         ),
         child: Container(
