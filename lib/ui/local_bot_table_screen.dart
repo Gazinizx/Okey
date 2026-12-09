@@ -327,7 +327,27 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   Widget build(BuildContext context) {
     return Scaffold(backgroundColor: bg, body: SafeArea(child: Container(
       decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.2, colors: [Color(0xFF183B2F), bg])),
-      child: Column(children: [header(), opponents(), Expanded(child: table()), rack(), actions()]),
+      child: Stack(children: [
+        Column(children: [header(), opponents(), Expanded(child: table()), rack(), actions()]),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeInOutCubic,
+              alignment: animatingDraw ? const Alignment(0, .82) : Alignment.center,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOut,
+                opacity: animatingDraw ? 1 : 0,
+                child: Transform.rotate(
+                  angle: animatingDraw ? .10 : 0,
+                  child: tileBack(width: 32, height: 45),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]),
     )));
   }
 
