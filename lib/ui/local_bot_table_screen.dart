@@ -241,8 +241,18 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     final color = switch (tile.color) { TileColor.red => 'K', TileColor.blue => 'M', TileColor.black => 'S', TileColor.yellow => 'A', null => '?' };
     return '$color${tile.number ?? ''}';
   }
+  void reorderRack(int from, int to, {required int rowOffset}) {
+    final ids = sortedHand.map((tile) => tile.id).toList();
+    final source = rowOffset + from;
+    final target = rowOffset + to;
+    if (source >= ids.length || target >= ids.length) return;
+    final moved = ids.removeAt(source);
+    ids.insert(target, moved);
+    setState(() => rackOrder = ids);
+  }
+
   Widget rack() => SizedBox(
-    height: 81,
+    height: 145,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 5),
       child: Container(
@@ -275,12 +285,42 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
             ),
             Expanded(
               child: LayoutBuilder(builder: (context, box) {
-                final count = sortedHand.length;
-                final available = box.maxWidth - 20;
-                final tileWidth = ((available - (count - 1) * 2) / count).clamp(27.0, 47.0).toDouble();
+                final tiles = sortedHand;
+                final firstRow = tiles.take(8).toList();
+                final secondRow = tiles.skip(8).toList();
+                final tileWidth = ((box.maxWidth - 34) / 8).clamp(34.0, 47.0).toDouble();
+
+                Widget buildRow(List<OkeyTile> rowTiles, int offset) => SizedBox(
+                  height: 60,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: OkeyDragRack<OkeyTile>(
+                        items: rowTiles,
+                        itemKey: (tile) => tile.id.toString(),
+                        onReorder: (from, to) => reorderRack(from, to, rowOffset: offset),
+                        itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
+                          key: ValueKey(tile.id),
+                          tween: Tween(begin: .94, end: 1),
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutBack,
+                          builder: (context, scale, child) => Transform.translate(
+                            offset: Offset(0, (1 - scale) * 7),
+                            child: Opacity(
+                              opacity: scale.clamp(0.0, 1.0).toDouble(),
+                              child: Transform.scale(scale: scale, child: child),
+                            ),
+                          ),
+                          child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+
                 return Container(
                   margin: const EdgeInsets.fromLTRB(7, 1, 7, 5),
-                  padding: const EdgeInsets.fromLTRB(5, 3, 5, 3),
+                  padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(7),
                     gradient: const LinearGradient(
@@ -291,29 +331,13 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     border: Border.all(color: const Color(0xFFC69A5C).withValues(alpha: .8)),
                     boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))],
                   ),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: OkeyDragRack<OkeyTile>(
-                      items: sortedHand,
-                      itemKey: (tile) => tile.id.toString(),
-                      onReorder: (from, to) {
-                        final ids = sortedHand.map((tile) => tile.id).toList();
-                        final moved = ids.removeAt(from);
-                        ids.insert(to, moved);
-                        setState(() => rackOrder = ids);
-                      },
-                      itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
-                        key: ValueKey(tile.id),
-                        tween: Tween(begin: .92, end: 1),
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutBack,
-                        builder: (context, scale, child) => Transform.translate(
-                          offset: Offset(0, (1 - scale) * 10),
-                          child: Opacity(opacity: scale.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: scale, child: child)),
-                        ),
-                        child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
-                      ),
-                    ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      buildRow(firstRow, 0),
+                      if (secondRow.isNotEmpty) const SizedBox(height: 1),
+                      if (secondRow.isNotEmpty) buildRow(secondRow, 8),
+                    ],
                   ),
                 );
               }),
