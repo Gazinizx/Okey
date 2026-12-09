@@ -34,8 +34,8 @@ void main() {
   });
 
   testWidgets('keeps a classic 14-tile hand on one horizontal row', (tester) async {
-    await tester.view.setPhysicalSize(const Size(1000, 700));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(1000, 700);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
