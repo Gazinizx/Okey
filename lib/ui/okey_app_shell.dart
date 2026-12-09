@@ -329,7 +329,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
     controller.dispose();
     if (choice == null || !mounted) return;
     final room = choice['room'] as String;
-    final roomId = room.isEmpty ? 'OK\${Random.secure().nextInt(900000) + 100000}' : room.toUpperCase();
+    final roomId = room.isEmpty ? 'OK${Random.secure().nextInt(900000) + 100000}' : room.toUpperCase();
     teamGame = choice['teamGame'] == true;
     setState(() { busy = true; error = null; });
     try {
@@ -439,10 +439,10 @@ class _LobbyScreenState extends State<LobbyScreen> {
     child: Stack(children: [
       Positioned(right: -12, top: -17, child: Opacity(opacity: .13, child: Icon(Icons.style_rounded, size: 150, color: gold))),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('HOŞ GELDİN, \${playerName.toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis,
+        Text('HOŞ GELDİN, ${playerName.toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Color(0xFFFFE1A0), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
         const Spacer(),
-        const Text('Masa hazır.\\nYerini al.', style: TextStyle(fontSize: 29, height: 1.08, fontWeight: FontWeight.w900, color: Colors.white)),
+        const Text('Masa hazır.\nYerini al.', style: TextStyle(fontSize: 29, height: 1.08, fontWeight: FontWeight.w900, color: Colors.white)),
         const SizedBox(height: 8),
         const Text('Arkadaşlarınla oyna, ustalığını göster.', style: TextStyle(color: Colors.white70, fontSize: 11)),
         const Spacer(),
@@ -471,7 +471,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
           Text('SANAL ÇİP CÜZDANI', style: TextStyle(color: Colors.white54, fontSize: 8, letterSpacing: 1, fontWeight: FontWeight.w900)),
           SizedBox(height: 3), Text('Bakiye', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
         ])),
-        Text(snapshot.hasError ? '—' : snapshot.hasData ? '\${snapshot.data} ÇİP' : '...',
+        Text(snapshot.hasError ? '—' : snapshot.hasData ? '${snapshot.data} ÇİP' : '...',
           style: const TextStyle(color: gold, fontSize: 15, fontWeight: FontWeight.w900)),
         IconButton(visualDensity: VisualDensity.compact, tooltip: 'Yenile',
           onPressed: () => setState(() => walletFuture = loadCoins()), icon: const Icon(Icons.refresh_rounded, color: Colors.white54, size: 19)),
