@@ -27,7 +27,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   Okey101RoundState? round101;
   final Set<int> selected = {};
   List<int> rackOrder = [];
-  final List<List<OkeyTile>> drafts = [];
+  final List<Okey101Meld> drafts = [];
   bool busy = false, finished = false;
   String message = 'İlk taşı at.';
   int handNo = 1;
@@ -120,7 +120,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     if (!finished && mounted) setState(() => message = 'Sıra sende. Taş çek.');
   }
 
-  Set<int> get draftedTileIds => drafts.expand((meld) => meld).map((tile) => tile.id).toSet();
+  Set<int> get draftedTileIds => drafts.expand((meld) => meld.tiles).map((tile) => tile.id).toSet();
 
   void tapTile(OkeyTile tile) {
     if (!myTurn || busy || !canDiscard) return;
@@ -132,15 +132,45 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     setState(() { if (!selected.add(tile.id)) selected.remove(tile.id); });
   }
 
+  Okey101Meld? _buildMeld(List<OkeyTile> tiles) {
+    final jokerTiles = tiles.where(joker.isJoker).toList();
+    final assignments = <int, Okey101Face>{};
+    bool search(int index) {
+      if (index == jokerTiles.length) {
+        return Okey101OpeningValidator.evaluate(
+          melds: [Okey101Meld(tiles: tiles, jokerAssignments: assignments)],
+          joker: joker,
+          threshold: 1,
+        ).isValid;
+      }
+      final tile = jokerTiles[index];
+      for (final color in TileColor.values) {
+        for (var number = 1; number <= 13; number++) {
+          assignments[tile.id] = Okey101Face(color: color, number: number);
+          if (search(index + 1)) return true;
+        }
+      }
+      assignments.remove(tile.id);
+      return false;
+    }
+    if (!search(0)) return null;
+    return Okey101Meld(tiles: tiles, jokerAssignments: assignments);
+  }
+
   void addMeld() {
     final tiles = hand.where((t) => selected.contains(t.id)).toList();
     if (tiles.length < 3) { setState(() => message = 'Per için en az 3 taş seç.'); return; }
-    setState(() { drafts.add(tiles); selected.clear(); message = 'Per hazırlandı. Diğer perleri de ekleyebilirsin.'; });
+    final meld = _buildMeld(tiles);
+    if (meld == null) {
+      setState(() => message = 'Seçtiğin taşlar geçerli bir seri veya grup oluşturmuyor.');
+      return;
+    }
+    setState(() { drafts.add(meld); selected.clear(); message = 'Geçerli per hazırlandı. Diğer perleri de ekleyebilirsin.'; });
   }
 
   void openMelds() {
     try {
-      round101 = round101!.layMelds(melds: drafts.map((tiles) => Okey101Meld(tiles: tiles)).toList(), joker: joker);
+      round101 = round101!.layMelds(melds: drafts, joker: joker);
       setState(() { drafts.clear(); selected.clear(); message = 'Perlerin açıldı. Şimdi bir taş at.'; });
     } catch (e) { setState(() => message = e.toString().replaceFirst('ArgumentError: ', '')); }
   }
