@@ -436,7 +436,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
             top: animatingDraw ? 48 : 7,
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 360),
-              opacity: animatingDraw ? 0 : 0,
+              opacity: animatingDraw ? 1 : 0,
               child: Transform.rotate(
                 angle: animatingDraw ? .10 : 0,
                 child: tileBack(width: 30, height: 43),
