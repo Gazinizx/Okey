@@ -722,15 +722,15 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                 final tileWidth = ((box.maxWidth - 10) / tilesPerRow)
                     .clamp(is101 ? 25.0 : 21.0, is101 ? 43.0 : 42.0)
                     .toDouble();
-                final tileHeight = (tileWidth * 1.58)
-                    .clamp(is101 ? 39.0 : 36.0, 58.0)
-                    .toDouble();
+                final tileHeight = is101
+                    ? 45.0
+                    : (tileWidth * 1.58).clamp(36.0, 58.0).toDouble();
                 return OkeyTwoRowRack<OkeyTile>(
                   items: tiles,
                   itemKey: (tile) => tile.id.toString(),
                   maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: tileHeight + 8,
+                  rowHeight: is101 ? 54 : tileHeight + 8,
                   rowGap: 1,
                   onReorder: reorderRack,
                   itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
