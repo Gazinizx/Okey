@@ -303,7 +303,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     scrollDirection: Axis.horizontal,
                     child: OkeyDragRack<OkeyTile>(
                       items: sortedHand,
-                      itemKey: (tile) => tile.id,
+                      itemKey: (tile) => tile.id.toString(),
                       onReorder: (from, to) {
                         final ids = sortedHand.map((tile) => tile.id).toList();
                         final moved = ids.removeAt(from);
