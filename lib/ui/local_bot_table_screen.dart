@@ -208,7 +208,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
           Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: seat('SENA', 2))),
           Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(right: 5), child: seat('EMRE', 3))),
           Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 5), child: seat('SEN', 0))),
-          Center(child: Container(constraints: const BoxConstraints(maxWidth: 390), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: const Color(0xC90A2B20), borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withValues(alpha: .23))),
+          DragTarget<int>(onWillAcceptWithDetails: (details) => canDiscard && !busy && details.data >= 0 && details.data < sortedHand.length, onAcceptWithDetails: (details) => throwTile(sortedHand[details.data]), builder: (context, candidates, rejected) => Center(child: Container(constraints: const BoxConstraints(maxWidth: 390), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9), decoration: BoxDecoration(color: const Color(0xC90A2B20), borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withValues(alpha: .23))),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (finished) ...[
                 const Icon(Icons.emoji_events_rounded, color: gold, size: 28),
@@ -228,7 +228,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                 const SizedBox(height: 7), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 9)),
               ],
             ]),
-          )),
+          ))),
           if (busy) const Positioned(right: 16, top: 12, child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: gold))),
           if (finished) Positioned(bottom: 8, left: 0, right: 0, child: Center(child: FilledButton(onPressed: () { handNo++; newHand(); }, child: const Text('YENİ EL')))),
         ]),
