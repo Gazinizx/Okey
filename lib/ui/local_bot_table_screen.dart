@@ -9,7 +9,7 @@ import '../domain/okey_deal.dart';
 import '../domain/okey_joker.dart';
 import '../domain/okey_tile.dart';
 import 'widgets/okey_tile_face.dart';
-import 'widgets/okey_drag_rack.dart';
+import 'widgets/okey_two_row_rack.dart';
 
 const bg = Color(0xFF071511), gold = Color(0xFFE5C47B), felt = Color(0xFF10513D), muted = Color(0xFF9FB7AC);
 
@@ -241,13 +241,11 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     final color = switch (tile.color) { TileColor.red => 'K', TileColor.blue => 'M', TileColor.black => 'S', TileColor.yellow => 'A', null => '?' };
     return '$color${tile.number ?? ''}';
   }
-  void reorderRack(int from, int to, {required int rowOffset}) {
+  void reorderRack(int from, int to) {
     final ids = sortedHand.map((tile) => tile.id).toList();
-    final source = rowOffset + from;
-    final target = rowOffset + to;
-    if (source >= ids.length || target >= ids.length) return;
-    final moved = ids.removeAt(source);
-    ids.insert(target, moved);
+    if (from < 0 || to < 0 || from >= ids.length || to >= ids.length) return;
+    final moved = ids.removeAt(from);
+    ids.insert(to, moved);
     setState(() => rackOrder = ids);
   }
 
@@ -269,81 +267,46 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
             BoxShadow(color: gold.withValues(alpha: .12), blurRadius: 8, spreadRadius: 1),
           ],
         ),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
-              child: Row(children: [
-                const Icon(Icons.person, color: Color(0xFFFFD98E), size: 13),
-                const SizedBox(width: 4),
-                const Text('SENİN ISTAKAN', style: TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-                const SizedBox(width: 7),
-                Text(hand.length.toString() + ' TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8)),
-                const Spacer(),
-                if (is101) Text(round101!.openedSeats.contains(0) ? 'AÇTIN' : 'AÇILIŞ 101', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800)),
-              ]),
-            ),
-            Expanded(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
+            child: Row(children: [
+              const Icon(Icons.person, color: Color(0xFFFFD98E), size: 13),
+              const SizedBox(width: 4),
+              const Text('SENİN ISTAKAN', style: TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+              const SizedBox(width: 7),
+              Text('${hand.length} TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8)),
+              const Spacer(),
+              if (is101) Text(round101!.openedSeats.contains(0) ? 'AÇTIN' : 'AÇILIŞ 101', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 1, 6, 4),
               child: LayoutBuilder(builder: (context, box) {
                 final tiles = sortedHand;
-                final firstRow = tiles.take(8).toList();
-                final secondRow = tiles.skip(8).toList();
                 final tileWidth = ((box.maxWidth - 34) / 8).clamp(34.0, 47.0).toDouble();
-
-                Widget buildRow(List<OkeyTile> rowTiles, int offset) => SizedBox(
-                  height: 60,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: OkeyDragRack<OkeyTile>(
-                        items: rowTiles,
-                        itemKey: (tile) => tile.id.toString(),
-                        onReorder: (from, to) => reorderRack(from, to, rowOffset: offset),
-                        itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
-                          key: ValueKey(tile.id),
-                          tween: Tween(begin: .94, end: 1),
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutBack,
-                          builder: (context, scale, child) => Transform.translate(
-                            offset: Offset(0, (1 - scale) * 7),
-                            child: Opacity(
-                              opacity: scale.clamp(0.0, 1.0).toDouble(),
-                              child: Transform.scale(scale: scale, child: child),
-                            ),
-                          ),
-                          child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-
-                return Container(
-                  margin: const EdgeInsets.fromLTRB(7, 1, 7, 5),
-                  padding: const EdgeInsets.fromLTRB(5, 2, 5, 2),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(7),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFF321F16), Color(0xFF704B2E), Color(0xFF3B2519)],
-                    ),
-                    border: Border.all(color: const Color(0xFFC69A5C).withValues(alpha: .8)),
-                    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))],
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      buildRow(firstRow, 0),
-                      if (secondRow.isNotEmpty) const SizedBox(height: 1),
-                      if (secondRow.isNotEmpty) buildRow(secondRow, 8),
-                    ],
+                return OkeyTwoRowRack<OkeyTile>(
+                  items: tiles,
+                  itemKey: (tile) => tile.id.toString(),
+                  maxPerRow: 8,
+                  tileWidth: tileWidth,
+                  rowHeight: 60,
+                  rowGap: 0,
+                  onReorder: reorderRack,
+                  itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
+                    key: ValueKey(tile.id),
+                    tween: Tween(begin: .96, end: 1),
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutBack,
+                    builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+                    child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
                   ),
                 );
               }),
             ),
-          ],
-        ),
+          ),
+        ]),
       ),
     ),
   );
