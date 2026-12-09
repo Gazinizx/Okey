@@ -124,7 +124,9 @@ export class OkeyTable {
     this.state = state;
     this.state.blockConcurrencyWhile(async () => {
       this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS players (player_id TEXT PRIMARY KEY, token TEXT NOT NULL, seat INTEGER NOT NULL, joined_at INTEGER NOT NULL)");
-      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'draw', melds TEXT NOT NULL DEFAULT '[]', opened TEXT NOT NULL DEFAULT '[]', scores TEXT NOT NULL DEFAULT '{}')");
+      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS game (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, status TEXT NOT NULL, turn INTEGER NOT NULL, dealer INTEGER NOT NULL, indicator TEXT, joker_color TEXT, joker_number INTEGER, wall TEXT NOT NULL, discards TEXT NOT NULL, hands TEXT NOT NULL, phase TEXT NOT NULL DEFAULT 'draw', melds TEXT NOT NULL DEFAULT '[]', opened TEXT NOT NULL DEFAULT '[]', scores TEXT NOT NULL DEFAULT '{}', team_game INTEGER NOT NULL DEFAULT 0)");
+      try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN team_game INTEGER NOT NULL DEFAULT 0"); } catch {}
+      this.state.storage.sql.exec("CREATE TABLE IF NOT EXISTS chat (id INTEGER PRIMARY KEY AUTOINCREMENT, channel TEXT NOT NULL, sender_id TEXT NOT NULL, sender_seat INTEGER NOT NULL, message TEXT NOT NULL, created_at INTEGER NOT NULL)");
       try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN scores TEXT NOT NULL DEFAULT '{}'"); } catch {}
       try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN phase TEXT NOT NULL DEFAULT 'draw'"); } catch {}
       try { this.state.storage.sql.exec("ALTER TABLE game ADD COLUMN melds TEXT NOT NULL DEFAULT '[]'"); } catch {}
@@ -135,11 +137,12 @@ export class OkeyTable {
   players() { return this.state.storage.sql.exec("SELECT player_id,seat FROM players ORDER BY seat").toArray(); }
   game() { return this.state.storage.sql.exec("SELECT * FROM game WHERE id=1").toArray()[0] || null; }
   auth(value) { return this.state.storage.sql.exec("SELECT player_id,seat FROM players WHERE token=?", value).toArray()[0] || null; }
+  authById(value) { return this.state.storage.sql.exec("SELECT player_id,seat FROM players WHERE player_id=?", value).toArray()[0] || null; }
   snapshot(g) {
     return { status: g.status, mode: g.mode, turn: g.turn, dealer: g.dealer,
       indicator: g.indicator ? JSON.parse(g.indicator) : null,
       joker: g.joker_color ? { color: g.joker_color, number: g.joker_number } : null,
-      players: this.players(), discards: JSON.parse(g.discards), melds: JSON.parse(g.melds || "[]"), openedSeats: JSON.parse(g.opened || "[]"), phase: g.phase || "draw", scores: JSON.parse(g.scores || "{}"), wallCount: JSON.parse(g.wall).length };
+      players: this.players(), discards: JSON.parse(g.discards), melds: JSON.parse(g.melds || "[]"), openedSeats: JSON.parse(g.opened || "[]"), phase: g.phase || "draw", scores: JSON.parse(g.scores || "{}"), wallCount: JSON.parse(g.wall).length, teamGame: Boolean(g.team_game) };
   }
   async fetch(request) {
     const url = new URL(request.url), path = url.pathname;
@@ -147,7 +150,7 @@ export class OkeyTable {
       const user = await verifySupabaseUser(request);
       if (!user) return json({ error: "Supabase oturumu geçersiz veya süresi dolmuş" }, 401);
       const body = await request.json().catch(() => null);
-      const playerId = user.id, mode = String(body?.mode || "classic");
+      const playerId = user.id, mode = String(body?.mode || "classic"), teamGame = body?.teamGame === true;
       if (!MODES.includes(mode)) return json({ error: "Geçersiz oyun modu" }, 400);
       const old = this.state.storage.sql.exec("SELECT player_id,token,seat FROM players WHERE player_id=?", playerId).toArray()[0];
       if (old) return json({ playerId, token: old.token, seat: old.seat, players: this.players() });
@@ -155,9 +158,10 @@ export class OkeyTable {
       if (g && g.status !== "waiting") return json({ error: "Oyun başlamış" }, 409);
       if (players.length >= 4) return json({ error: "Masa dolu" }, 409);
       if (g && g.mode !== mode) return json({ error: "Masa modu uyuşmuyor" }, 409);
+      if (g && Boolean(g.team_game) !== teamGame) return json({ error: "Masanın eşli oyun ayarı uyuşmuyor" }, 409);
       const seat = [0,1,2,3].find(n => !players.some(p => p.seat === n)), secret = token();
       this.state.storage.sql.exec("INSERT INTO players(player_id,token,seat,joined_at) VALUES(?,?,?,?)", playerId, secret, seat, Date.now());
-      if (!g) this.state.storage.sql.exec("INSERT INTO game(id,mode,status,turn,dealer,wall,discards,hands) VALUES(1,?,'waiting',0,0,'[]','[]','{}')", mode);
+      if (!g) this.state.storage.sql.exec("INSERT INTO game(id,mode,status,turn,dealer,wall,discards,hands,team_game) VALUES(1,?,'waiting',0,0,'[]','[]','{}',?)", mode, teamGame ? 1 : 0);
       const joinedGame = this.game();
       const joinedState = { type: "state", state: this.snapshot(joinedGame) };
       for (const socket of this.state.getWebSockets()) {
@@ -274,10 +278,13 @@ export class OkeyTable {
       const player = this.auth(url.searchParams.get("token") || "");
       if (!player) return json({ error: "Yetkisiz" }, 401);
       const pair = new WebSocketPair(), client = pair[0], server = pair[1];
-      this.state.acceptWebSocket(server); server.serializeAttachment({ playerId: player.player_id });
+      this.state.acceptWebSocket(server); server.serializeAttachment({ playerId: player.player_id, seat: player.seat });
       const g = this.game();
       server.send(JSON.stringify({ type: "snapshot", state: g ? this.snapshot(g) : { status: "waiting" },
         hand: g ? (JSON.parse(g.hands)[player.player_id] || []) : [] }));
+      const history = this.state.storage.sql.exec("SELECT id,channel,sender_id,sender_seat,message,created_at FROM chat ORDER BY id DESC LIMIT 100").toArray().reverse();
+      const visibleHistory = history.filter(m => m.channel === "general" || (g?.team_game && (m.sender_seat === player.seat || (m.sender_seat + 2) % 4 === player.seat)));
+      server.send(JSON.stringify({ type: "chat_history", messages: visibleHistory }));
       return new Response(null, { status: 101, webSocket: client });
     }
     if (request.method === "GET") { const g = this.game(); return json({ state: g ? this.snapshot(g) : { status: "waiting" }, players: this.players() }); }
@@ -286,8 +293,25 @@ export class OkeyTable {
   webSocketMessage(socket, message) {
     let event; try { event = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message)); }
     catch { socket.send(JSON.stringify({ type: "error", message: "Invalid JSON" })); return; }
-    if (event.type === "ping") socket.send(JSON.stringify({ type: "pong" }));
-    else socket.send(JSON.stringify({ type: "error", message: "Use authenticated action endpoint" }));
+    if (event.type === "ping") { socket.send(JSON.stringify({ type: "pong" })); return; }
+    if (event.type === "chat") {
+      const attachment = socket.deserializeAttachment(), player = this.authById(attachment.playerId), g = this.game();
+      const channel = event.channel === "partner" ? "partner" : "general";
+      const message = String(event.message || "").trim().slice(0, 240);
+      if (!player || !message) return;
+      if (channel === "partner" && !g?.team_game) { socket.send(JSON.stringify({ type: "error", message: "Eş sohbeti yalnızca eşli masalarda açık." })); return; }
+      const createdAt = Date.now();
+      const inserted = this.state.storage.sql.exec("INSERT INTO chat(channel,sender_id,sender_seat,message,created_at) VALUES(?,?,?,?,?) RETURNING id", channel, player.player_id, player.seat, message, createdAt).toArray()[0];
+      const payload = JSON.stringify({ type: "chat", message: { id: inserted.id, channel, sender_id: player.player_id, sender_seat: player.seat, message, created_at: createdAt } });
+      for (const peer of this.state.getWebSockets()) {
+        const peerInfo = peer.deserializeAttachment();
+        if (channel === "general" || peerInfo.playerId === player.player_id || (g?.team_game && (peerInfo.seat + 2) % 4 === player.seat)) {
+          try { peer.send(payload); } catch {}
+        }
+      }
+      return;
+    }
+    socket.send(JSON.stringify({ type: "error", message: "Geçersiz mesaj türü" }));
   }
   webSocketClose(socket) { try { socket.close(); } catch {} }
 }

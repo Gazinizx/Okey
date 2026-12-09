@@ -168,9 +168,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     const Spacer(), pill('ROBOT MASASI', Icons.smart_toy_outlined), const SizedBox(width: 8), pill('EL ' + handNo.toString(), Icons.layers_outlined), const SizedBox(width: 10),
   ]));
 
-  Widget opponents() => SizedBox(height: 40, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-    seat('MERT', 1), const SizedBox(width: 22), seat('SENA', 2), const SizedBox(width: 22), seat('EMRE', 3),
-  ]));
+  Widget opponents() => const SizedBox(height: 0);
 
   Widget seat(String name, int index) {
     final active = turn == index && !finished;
@@ -178,7 +176,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     return AnimatedContainer(duration: const Duration(milliseconds: 220), padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
       decoration: BoxDecoration(color: active ? gold.withValues(alpha: .16) : Colors.white.withValues(alpha: .035), borderRadius: BorderRadius.circular(24), border: Border.all(color: active ? gold : Colors.white12)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        CircleAvatar(radius: 12, backgroundColor: active ? gold : const Color(0xFF29483C), child: Icon(Icons.smart_toy_rounded, size: 13, color: active ? bg : muted)),
+        CircleAvatar(radius: 12, backgroundColor: active ? gold : const Color(0xFF29483C), child: Icon(index == 0 ? Icons.person_rounded : Icons.smart_toy_rounded, size: 13, color: active ? bg : muted)),
         const SizedBox(width: 6), Text(name, style: TextStyle(color: active ? gold : Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
         const SizedBox(width: 6), Text(count.toString(), style: const TextStyle(color: muted, fontSize: 9)),
         if (active) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.circle, color: gold, size: 6)),
@@ -222,6 +220,10 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
           Positioned(top: 12, right: 28, child: _tableMark()),
           Positioned(bottom: 12, left: 28, child: _tableMark()),
           Positioned(bottom: 12, right: 28, child: _tableMark()),
+          Positioned(top: 3, left: 0, right: 0, child: Center(child: seat('MERT', 1))),
+          Positioned(left: 3, top: 0, bottom: 0, child: Center(child: seat('SENA', 2))),
+          Positioned(right: 3, top: 0, bottom: 0, child: Center(child: seat('EMRE', 3))),
+          Positioned(bottom: 3, left: 0, right: 0, child: Center(child: seat('SEN', 0))),
           Column(mainAxisSize: MainAxisSize.min, children: [
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 260),
@@ -237,7 +239,13 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
             Row(mainAxisSize: MainAxisSize.min, children: [
               _centerStack('GÖSTERGE', face(deal!.indicator, compact: true)),
               const SizedBox(width: 13),
-              _centerStack('SON TAŞ', Container(width: 42, height: 58, decoration: BoxDecoration(color: const Color(0xFF082D23), borderRadius: BorderRadius.circular(8), border: Border.all(color: gold.withValues(alpha: .55)), boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 7, offset: Offset(0, 3))]), child: Center(child: discards.isEmpty ? const Icon(Icons.layers_rounded, color: Colors.white30) : face(discards.last, compact: true)))),
+              _centerStack('SON TAŞ', Container(width: 42, height: 58, decoration: BoxDecoration(color: const Color(0xFF082D23), borderRadius: BorderRadius.circular(8), border: Border.all(color: gold.withValues(alpha: .55)), boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 7, offset: Offset(0, 3))]), child: Center(child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
+                child: discards.isEmpty
+                    ? const Icon(Icons.layers_rounded, color: Colors.white30, key: ValueKey('empty-discard'))
+                    : KeyedSubtree(key: ValueKey(discards.last.id), child: face(discards.last, compact: true)),
+              ))),
               const SizedBox(width: 13),
               _centerStack(
                 'KALAN',
@@ -343,9 +351,19 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: sortedHand.map((tile) => Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 1),
-                        child: GestureDetector(
-                          onTap: () => tapTile(tile),
-                          child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
+                        child: TweenAnimationBuilder<double>(
+                          key: ValueKey(tile.id),
+                          tween: Tween(begin: .78, end: 1),
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutBack,
+                          builder: (context, scale, child) => Transform.translate(
+                            offset: Offset(0, (1 - scale) * 16),
+                            child: Opacity(opacity: scale.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: scale, child: child)),
+                          ),
+                          child: GestureDetector(
+                            onTap: () => tapTile(tile),
+                            child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
+                          ),
                         ),
                       )).toList(),
                     ),

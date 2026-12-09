@@ -122,24 +122,41 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   Future<void> enter(GameMode mode) async {
     final controller = TextEditingController();
-    final room = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Çevrimiçi masa'),
-      content: TextField(controller: controller, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Masa kodu', hintText: 'Boş bırak: masa oluştur')),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')), FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Devam'))],
+    bool teamGame = false;
+    final choice = await showDialog<Map<String, Object?>>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('Çevrimiçi masa'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: controller, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Masa kodu', hintText: 'Boş bırak: yeni masa oluştur')),
+          const SizedBox(height: 8),
+          SwitchListTile(contentPadding: EdgeInsets.zero, value: teamGame, onChanged: (value) => setDialogState(() => teamGame = value),
+            title: const Text('Eşli oyun'), subtitle: const Text('Eşler karşılıklı koltuklarda oynar.')),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')), FilledButton(onPressed: () => Navigator.pop(ctx, {'room': controller.text.trim(), 'teamGame': teamGame}), child: const Text('Devam'))],
+      ),
     ));
     controller.dispose();
-    if (room == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final room = choice['room'] as String;
     final roomId = room.isEmpty ? 'OK${Random.secure().nextInt(900000) + 100000}' : room.toUpperCase();
+    teamGame = choice['teamGame'] == true;
     setState(() { busy = true; error = null; });
     try {
       final authSession = Supabase.instance.client.auth.currentSession;
       if (authSession == null) throw StateError('Oturum süresi dolmuş. Yeniden giriş yap.');
-      final session = await OnlineGameService().joinRoom(
-        roomId: roomId,
-        accessToken: authSession.accessToken,
-        mode: mode,
-      );
-      if (mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(session: session, mode: mode)));
+      final online = OnlineGameService();
+      try {
+        if (room.isNotEmpty) {
+          final existing = await online.getRoom(roomId);
+          final existingState = Map<String, dynamic>.from(existing['state'] as Map? ?? {});
+          final existingPlayers = List<dynamic>.from(existing['players'] as List? ?? []);
+          if (existingPlayers.isNotEmpty) teamGame = existingState['teamGame'] == true;
+        }
+        final session = await online.joinRoom(roomId: roomId, accessToken: authSession.accessToken, mode: mode, teamGame: teamGame);
+        if (mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => RoomScreen(session: session, mode: mode)));
+      } finally {
+        online.close();
+      }
     } catch (e) { error = e.toString(); }
     if (mounted) setState(() => busy = false);
   }
@@ -208,8 +225,14 @@ class _RoomScreenState extends State<RoomScreen> {
   final List<List<String>> draftMelds = [];
   final Map<String, Map<String, dynamic>> jokerAssignments = {};
   int? selectedMeldIndex;
+  final List<Map<String, dynamic>> chatMessages = [];
+  final StreamController<List<Map<String, dynamic>>> chatUpdates = StreamController.broadcast();
   @override
-  void initState() { super.initState(); connect(); }
+  void initState() {
+    super.initState();
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+    connect();
+  }
   Future<void> connect() async {
     if (disposed || connecting) return;
     connecting = true;
@@ -220,6 +243,22 @@ class _RoomScreenState extends State<RoomScreen> {
       subscription = channel!.stream.listen((event) {
         final data = Map<String, dynamic>.from(jsonDecode(event as String) as Map);
         if (!mounted) return;
+        if (data['type'] == 'chat_history') {
+          chatMessages
+            ..clear()
+            ..addAll(List<Map<String, dynamic>>.from((data['messages'] as List? ?? []).map((item) => Map<String, dynamic>.from(item as Map))));
+          chatUpdates.add(List<Map<String, dynamic>>.from(chatMessages));
+          return;
+        }
+        if (data['type'] == 'chat') {
+          chatMessages.add(Map<String, dynamic>.from(data['message'] as Map));
+          chatUpdates.add(List<Map<String, dynamic>>.from(chatMessages));
+          return;
+        }
+        if (data['type'] == 'error') {
+          if (mounted) setState(() => error = data['message']?.toString());
+          return;
+        }
         setState(() {
           state = Map<String, dynamic>.from(data['state'] as Map? ?? state);
           hand = List<dynamic>.from(data['hand'] as List? ?? hand);
@@ -323,8 +362,40 @@ class _RoomScreenState extends State<RoomScreen> {
     subscription?.cancel();
     channel?.sink.close();
     service.close();
+    chatUpdates.close();
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
     super.dispose();
   }
+  Widget seatMap(List<dynamic> players) {
+    final teamGame = state['teamGame'] == true;
+    final me = widget.session.seat;
+    final top = (me + 2) % 4, left = (me + 3) % 4, right = (me + 1) % 4;
+    Widget seat(int number) {
+      final occupied = players.any((p) => p['seat'] == number);
+      final label = number == me ? 'SEN' : teamGame && number == top ? 'EŞİN' : 'OYUNCU ${number + 1}';
+      final active = state['turn'] == number && state['status'] == 'playing';
+      return AnimatedContainer(duration: const Duration(milliseconds: 220), width: 112, height: 38, padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(color: active ? gold.withValues(alpha: .18) : panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: active ? gold : occupied ? Colors.white24 : Colors.white10)),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(occupied ? Icons.person_rounded : Icons.person_outline, size: 15, color: occupied ? gold : Colors.white30),
+          const SizedBox(width: 5),
+          Flexible(child: Text(occupied ? label : 'Boş koltuk', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: occupied ? Colors.white : Colors.white38))),
+          if (active) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.circle, color: gold, size: 6)),
+        ]),
+      );
+    }
+    return Container(height: 142, margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const RadialGradient(colors: [Color(0xFF1B654C), Color(0xFF0A3025)]), border: Border.all(color: gold.withValues(alpha: .4))),
+      child: Stack(children: [
+        Positioned.fill(child: Center(child: Container(width: 180, height: 62, decoration: BoxDecoration(color: const Color(0xFF0B3A2B), borderRadius: BorderRadius.circular(40), border: Border.all(color: gold.withValues(alpha: .24))), child: const Center(child: Text('OKEY MASASI', style: TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 10))))),
+        Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: 5), child: seat(top))),
+        Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: seat(left))),
+        Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(right: 5), child: seat(right))),
+        Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 5), child: seat(me))),
+      ]),
+    );
+  }
+
   String tileLabel(Map tile) {
     if (tile['falseJoker'] == true) return '★';
     const names = {'red': 'K', 'blue': 'M', 'black': 'S', 'yellow': 'A'};
@@ -335,9 +406,25 @@ class _RoomScreenState extends State<RoomScreen> {
     final players = List<dynamic>.from(state['players'] as List? ?? []);
     final status = state['status']?.toString() ?? 'waiting';
     final myTurn = state['turn'] == widget.session.seat;
+    final discards = List<dynamic>.from(state['discards'] as List? ?? []);
     return Scaffold(appBar: AppBar(
       title: Text('Masa ${widget.session.roomId}'),
       actions: [
+        IconButton(
+          tooltip: 'Sohbet',
+          icon: const Icon(Icons.forum_outlined),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RoomChatScreen(
+            roomId: widget.session.roomId,
+            teamGame: state['teamGame'] == true,
+            myPlayerId: widget.session.playerId,
+            messages: chatMessages,
+            updates: chatUpdates.stream,
+            onSend: (channelName, message) {
+              final active = channel;
+              if (active != null) service.sendChat(active, channelName: channelName, message: message);
+            },
+          ))),
+        ),
         IconButton(
           tooltip: 'Masa kodunu kopyala',
           icon: const Icon(Icons.copy),
@@ -349,7 +436,8 @@ class _RoomScreenState extends State<RoomScreen> {
           },
         ),
       ],
-    ), body: ListView(padding: const EdgeInsets.all(16), children: [
+    ), body: ListView(padding: const EdgeInsets.all(12), children: [
+      seatMap(players),
       Card(color: panel, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.mode == GameMode.classic ? 'KLASİK OKEY' : '101 OKEY', style: const TextStyle(color: gold, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
@@ -372,6 +460,12 @@ class _RoomScreenState extends State<RoomScreen> {
           Text(myTurn ? 'SIRA SENDE' : 'Sıra: Koltuk ${(state['turn'] as int? ?? -1) + 1}', style: TextStyle(color: myTurn ? gold : Colors.white70, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           Text('Gösterge: ${state['indicator'] == null ? '-' : tileLabel(Map.from(state['indicator'] as Map))}   •   Orta: ${state['wallCount'] ?? 0}'),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 260),
+            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
+            child: Text(discards.isEmpty ? 'Son taş: -' : 'Son taş: ${tileLabel(Map.from(discards.last as Map))}',
+              key: ValueKey(discards.isEmpty ? 'empty-discard' : (discards.last as Map)['id']), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+          ),
           Wrap(spacing: 8, children: [
             OutlinedButton(onPressed: busy || !myTurn || state['phase'] != 'draw' ? null : () => act('draw'), child: const Text('Ortadan çek')),
             OutlinedButton(onPressed: busy || !myTurn || state['phase'] != 'draw' ? null : () => act('draw', {'source': 'discard'}), child: const Text('Yerden çek')),
@@ -383,7 +477,16 @@ class _RoomScreenState extends State<RoomScreen> {
           final tile = Map<String, dynamic>.from(raw as Map);
           final tileColor = switch (tile['color']) {'red' => Colors.redAccent, 'blue' => Colors.lightBlueAccent, 'black' => Colors.black, 'yellow' => Colors.amber, _ => gold};
           final selected = selectedTileIds.contains(tile['id'].toString());
-          return InkWell(
+          return TweenAnimationBuilder<double>(
+            key: ValueKey(tile['id']),
+            tween: Tween(begin: 0.78, end: 1),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            builder: (context, scale, child) => Transform.translate(
+              offset: Offset(0, (1 - scale) * 16),
+              child: Opacity(opacity: scale.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: scale, child: child)),
+            ),
+            child: InkWell(
             onTap: busy || !myTurn || state['phase'] != 'discard' ? null : () {
               if (widget.mode == GameMode.okey101) {
                 setState(() { if (selected) { selectedTileIds.remove(tile['id'].toString()); } else { selectedTileIds.add(tile['id'].toString()); } });
@@ -393,7 +496,8 @@ class _RoomScreenState extends State<RoomScreen> {
             },
             child: Container(width: 42, height: 58, alignment: Alignment.center,
               decoration: BoxDecoration(color: selected ? gold : const Color(0xFFF4EBD5), borderRadius: BorderRadius.circular(7), border: Border.all(color: selected ? Colors.white : gold, width: selected ? 2 : 1)),
-              child: Text(tileLabel(tile), style: TextStyle(color: selected ? Colors.black : tileColor, fontWeight: FontWeight.w900, fontSize: 15))));
+              child: Text(tileLabel(tile), style: TextStyle(color: selected ? Colors.black : tileColor, fontWeight: FontWeight.w900, fontSize: 15)))),
+          );
 
         }).toList()),
         if (widget.mode == GameMode.okey101) ...[
@@ -447,4 +551,85 @@ class _RoomScreenState extends State<RoomScreen> {
       if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
     ]));
   }
+}
+
+
+class RoomChatScreen extends StatefulWidget {
+  const RoomChatScreen({super.key, required this.roomId, required this.teamGame, required this.myPlayerId, required this.messages, required this.updates, required this.onSend});
+  final String roomId;
+  final bool teamGame;
+  final String myPlayerId;
+  final List<Map<String, dynamic>> messages;
+  final Stream<List<Map<String, dynamic>>> updates;
+  final void Function(String channel, String message) onSend;
+  @override
+  State<RoomChatScreen> createState() => _RoomChatScreenState();
+}
+
+class _RoomChatScreenState extends State<RoomChatScreen> with SingleTickerProviderStateMixin {
+  late final TabController tabs = TabController(length: 2, vsync: this);
+  final input = TextEditingController();
+  @override
+  void dispose() { tabs.dispose(); input.dispose(); super.dispose(); }
+  void send(String channel) {
+    final value = input.text.trim();
+    if (value.isEmpty || (!widget.teamGame && channel == 'partner')) return;
+    widget.onSend(channel, value);
+    input.clear();
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text('Masa sohbeti • ${widget.roomId}'),
+      bottom: TabBar(
+        controller: tabs,
+        onTap: (index) { if (index == 1 && !widget.teamGame) tabs.animateTo(0); },
+        tabs: [
+          const Tab(icon: Icon(Icons.groups_2_outlined), text: 'Genel Sohbet'),
+          Tab(icon: Icon(widget.teamGame ? Icons.favorite_outline : Icons.lock_outline), text: 'Eşim'),
+        ],
+      ),
+    ),
+    body: StreamBuilder<List<Map<String, dynamic>>>(
+      stream: widget.updates,
+      initialData: List<Map<String, dynamic>>.from(widget.messages),
+      builder: (context, snapshot) {
+        final messages = snapshot.data ?? widget.messages;
+        Widget messageList(String channel) {
+          if (channel == 'partner' && !widget.teamGame) return const Center(child: Text('Eşim sohbeti yalnızca eşli oyunlarda kullanılabilir.', style: TextStyle(color: Colors.white54)));
+          final filtered = messages.where((m) => m['channel'] == channel).toList();
+          if (filtered.isEmpty) return const Center(child: Text('Henüz mesaj yok. İlk mesajı sen gönder.', style: TextStyle(color: Colors.white54)));
+          return ListView.builder(
+            padding: const EdgeInsets.all(14),
+            itemCount: filtered.length,
+            itemBuilder: (context, index) {
+              final item = filtered[index], mine = item['sender_id'] == widget.myPlayerId;
+              return Align(
+                alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(color: mine ? const Color(0xFF315B45) : panel, borderRadius: BorderRadius.circular(13), border: Border.all(color: gold.withValues(alpha: .2))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(mine ? 'Sen' : 'Oyuncu ${(item['sender_seat'] as int? ?? 0) + 1}', style: const TextStyle(color: gold, fontSize: 10, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text(item['message']?.toString() ?? '', style: const TextStyle(color: Colors.white)),
+                  ]),
+                ),
+              );
+            },
+          );
+        }
+        return Column(children: [
+          Expanded(child: TabBarView(controller: tabs, children: [messageList('general'), messageList('partner')])),
+          SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(10), child: Row(children: [
+            Expanded(child: TextField(controller: input, maxLength: 240, decoration: const InputDecoration(hintText: 'Mesajını yaz…', counterText: '', border: OutlineInputBorder()))),
+            const SizedBox(width: 8),
+            IconButton.filled(onPressed: () => send(tabs.index == 0 ? 'general' : 'partner'), icon: const Icon(Icons.send_rounded)),
+          ]))),
+        ]);
+      },
+    ),
+  );
 }

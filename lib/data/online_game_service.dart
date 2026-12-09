@@ -32,6 +32,7 @@ class OnlineGameService {
     required String roomId,
     required String accessToken,
     required GameMode mode,
+    bool teamGame = false,
   }) async {
     final response = await _client.post(
       _uri(roomId, 'join'),
@@ -41,6 +42,7 @@ class OnlineGameService {
       },
       body: jsonEncode({
         'mode': mode == GameMode.classic ? 'classic' : '101',
+        'teamGame': teamGame,
       }),
     );
     final data = _decode(response);
@@ -85,6 +87,10 @@ class OnlineGameService {
       queryParameters: {'token': session.token},
     );
     return WebSocketChannel.connect(uri);
+  }
+
+  void sendChat(WebSocketChannel channel, {required String channelName, required String message}) {
+    channel.sink.add(jsonEncode({'type': 'chat', 'channel': channelName, 'message': message}));
   }
 
   Uri _uri(String roomId, [String? action]) {
