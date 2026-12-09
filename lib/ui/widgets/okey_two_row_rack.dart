@@ -69,7 +69,7 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
         width: widget.tileWidth + (active ? 7 : 0),
         height: widget.rowHeight,
         alignment: Alignment.bottomCenter,
-        padding: EdgeInsets.symmetric(horizontal: active ? 3.5 : 0, vertical: active ? 2 : 0),
+        padding: EdgeInsets.symmetric(horizontal: active ? 3.5 : 0),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
