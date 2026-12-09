@@ -67,6 +67,35 @@ void main() {
     }
   });
 
+  testWidgets('fits a 22-tile 101 hand into two compact rows', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: OkeyTwoRowRack<int>(
+            items: List<int>.generate(22, (index) => index),
+            itemKey: (item) => item.toString(),
+            maxPerRow: 11,
+            tileWidth: 34,
+            rowHeight: 52,
+            itemBuilder: (context, item, index) => SizedBox(
+              width: 30,
+              height: 50,
+              child: Center(child: Text('$item')),
+            ),
+            onReorder: (_, __) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final rackSize = tester.getSize(find.byType(OkeyTwoRowRack<int>));
+    expect(rackSize.height, 104);
+    for (var tile = 0; tile < 22; tile++) {
+      expect(find.text('$tile'), findsOneWidget);
+    }
+  });
+
   testWidgets('allows moving a tile from the first row to the second row', (tester) async {
     final items = List<int>.generate(10, (index) => index);
     await tester.pumpWidget(MaterialApp(
