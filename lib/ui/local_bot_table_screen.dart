@@ -287,19 +287,77 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     const SizedBox(height: 4),
     child,
   ]);
-  Widget rack() => SizedBox(height: 98, child: Column(children: [
-    Row(children: [
-      const SizedBox(width: 12), const Icon(Icons.person, color: gold, size: 15), const SizedBox(width: 4),
-      const Text('SEN', style: TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-      const SizedBox(width: 7), Text(hand.length.toString() + ' TAŞ', style: const TextStyle(color: muted, fontSize: 8)),
-      const Spacer(), if (is101) Text(round101!.openedSeats.contains(0) ? 'AÇTIN' : 'AÇILIŞ 101', style: const TextStyle(color: muted, fontSize: 8)), const SizedBox(width: 14),
-    ]),
-    const SizedBox(height: 4),
-    Expanded(child: LayoutBuilder(builder: (context, box) {
-      final w = ((box.maxWidth - 24) / sortedHand.length).clamp(25.0, 41.0).toDouble();
-      return SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: sortedHand.map((t) => Padding(padding: const EdgeInsets.only(right: 3), child: GestureDetector(onTap: () => tapTile(t), child: face(t, width: w, selected: selected.contains(t.id))))).toList()));
-    })),
-  ]));
+  Widget rack() => SizedBox(
+    height: 106,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 5),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(13),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF9A7044), Color(0xFF5A3822), Color(0xFF2D1B13)],
+          ),
+          border: Border.all(color: const Color(0xFFD7B77B), width: 1.2),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: .55), blurRadius: 9, offset: const Offset(0, 4)),
+            BoxShadow(color: gold.withValues(alpha: .12), blurRadius: 8, spreadRadius: 1),
+          ],
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
+              child: Row(children: [
+                const Icon(Icons.person, color: Color(0xFFFFD98E), size: 13),
+                const SizedBox(width: 4),
+                const Text('SENİN ISTAKAN', style: TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                const SizedBox(width: 7),
+                Text(hand.length.toString() + ' TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8)),
+                const Spacer(),
+                if (is101) Text(round101!.openedSeats.contains(0) ? 'AÇTIN' : 'AÇILIŞ 101', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+            Expanded(
+              child: LayoutBuilder(builder: (context, box) {
+                final count = sortedHand.length;
+                final available = box.maxWidth - 20;
+                final tileWidth = ((available - (count - 1) * 2) / count).clamp(27.0, 47.0).toDouble();
+                return Container(
+                  margin: const EdgeInsets.fromLTRB(7, 1, 7, 5),
+                  padding: const EdgeInsets.fromLTRB(5, 3, 5, 3),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(7),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF321F16), Color(0xFF704B2E), Color(0xFF3B2519)],
+                    ),
+                    border: Border.all(color: const Color(0xFFC69A5C).withValues(alpha: .8)),
+                    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))],
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: sortedHand.map((tile) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 1),
+                        child: GestureDetector(
+                          onTap: () => tapTile(tile),
+                          child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
+                        ),
+                      )).toList(),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget face(OkeyTile tile, {double width = 38, bool compact = false, bool selected = false}) {
     final color = tileColor(tile);
