@@ -10,6 +10,7 @@ import '../data/online_game_service.dart';
 import '../data/supabase_config.dart';
 import '../domain/game_mode.dart';
 import 'local_bot_table_screen.dart';
+import 'widgets/okey_tile_face.dart';
 
 const gold = Color(0xFFD8B66A);
 const panel = Color(0xFF102A24);
@@ -843,20 +844,15 @@ class _RoomScreenState extends State<RoomScreen> {
         offset: Offset(0, (1 - value) * 13),
         child: Opacity(opacity: value.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: value, child: child)),
       ),
-      child: GestureDetector(onTap: onTap, child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: width, height: 58, margin: EdgeInsets.only(bottom: selected ? 7 : 0),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFFFFFEF8), Color(0xFFE8E0CE)]),
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: selected ? gold : const Color(0xFFB6A98F), width: selected ? 2 : 1),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .3), blurRadius: selected ? 10 : 4, offset: const Offset(0, 3)),
-            if (selected) BoxShadow(color: gold.withValues(alpha: .55), blurRadius: 9)],
-        ),
-        child: Text(tileLabel(tile), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: width < 35 ? 13 : 16)),
-      )),
+      child: OkeyTileFace(
+        number: (tile['number'] as num?)?.toInt(),
+        color: color,
+        isFalseJoker: tile['falseJoker'] == true,
+        selected: selected,
+        width: width,
+        height: 58,
+        onTap: onTap,
+      ),
     );
   }
 
