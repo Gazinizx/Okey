@@ -71,9 +71,15 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
         alignment: Alignment.bottomCenter,
         padding: EdgeInsets.symmetric(horizontal: active ? 3.5 : 0, vertical: active ? 2 : 0),
         decoration: BoxDecoration(
-          color: active ? const Color(0x44F4D17F) : Colors.transparent,
+          color: active ? const Color(0x55F4D17F) : const Color(0x3320120A),
           borderRadius: BorderRadius.circular(7),
-          border: active ? Border.all(color: const Color(0xCCF4D17F)) : null,
+          border: Border.all(
+            color: active ? const Color(0xFFE9C16F) : const Color(0x665C3B24),
+            width: active ? 1.2 : .7,
+          ),
+          boxShadow: active ? const [
+            BoxShadow(color: Color(0x66F5D17D), blurRadius: 10, spreadRadius: 1),
+          ] : const [],
         ),
         child: LongPressDraggable<int>(
           data: index,
