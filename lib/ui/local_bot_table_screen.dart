@@ -599,7 +599,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   Widget rack() => SizedBox(
-    height: is101 ? 124 : 112,
+    height: is101 ? 132 : 112,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 5),
       child: Container(
@@ -645,7 +645,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                   itemKey: (tile) => tile.id.toString(),
                   maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: is101 ? 47 : 58,
+                  rowHeight: is101 ? 54 : 66,
                   rowGap: 0,
                   onReorder: reorderRack,
                   itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
