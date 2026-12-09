@@ -931,6 +931,92 @@ class _RoomScreenState extends State<RoomScreen> {
       }, icon: const Icon(Icons.copy_rounded, color: Colors.white70, size: 17)),
   ]));
 
+  Widget _roomStockPile(bool canTake, int remaining) => GestureDetector(
+    onTap: canTake && remaining > 0 && !busy ? () => act('draw') : null,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 76,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: canTake
+              ? const [Color(0xFF285B4C), Color(0xFF12382F)]
+              : const [Color(0xFF1B302B), Color(0xFF10231F)],
+        ),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: canTake ? gold.withValues(alpha: .8) : Colors.white12),
+        boxShadow: canTake
+            ? [BoxShadow(color: gold.withValues(alpha: .12), blurRadius: 12)]
+            : const [],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 39, child: Stack(alignment: Alignment.center, children: [
+          Transform.translate(offset: const Offset(-5, 3), child: _roomTileBack()),
+          Transform.translate(offset: const Offset(0, 0), child: _roomTileBack()),
+          Transform.translate(
+            offset: Offset(5, busy ? 17 : -3),
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 240),
+              opacity: busy ? .15 : 1,
+              child: _roomTileBack(),
+            ),
+          ),
+        ])),
+        const SizedBox(height: 4),
+        const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE7B0), fontSize: 8, fontWeight: FontWeight.w900)),
+        Text('$remaining taş', style: const TextStyle(color: Colors.white60, fontSize: 8)),
+      ]),
+    ),
+  );
+
+  Widget _roomTileBack() => Container(
+    width: 24,
+    height: 34,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(5),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFF8F1E4), Color(0xFFD8C8AC)],
+      ),
+      border: Border.all(color: const Color(0xFFB79A6C), width: .8),
+      boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))],
+    ),
+    child: const Center(child: Icon(Icons.diamond_outlined, size: 11, color: Color(0xFF41685A))),
+  );
+
+  Widget _roomDiscardPile(List<dynamic> discards, bool canTake) {
+    final last = discards.isEmpty ? null : Map<String, dynamic>.from(discards.last as Map);
+    return GestureDetector(
+      onTap: canTake && last != null && !busy ? () => act('draw', {'source': 'discard'}) : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 76,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        decoration: BoxDecoration(
+          color: canTake && last != null ? const Color(0xFF25483D) : const Color(0x88202D29),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: canTake && last != null ? gold.withValues(alpha: .8) : Colors.white12),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(
+            height: 39,
+            child: Center(
+              child: last == null
+                  ? _roomTileBack()
+                  : _roomTile(last, 25, false, null),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text('YERDEN AL', style: TextStyle(color: Color(0xFFFFE7B0), fontSize: 8, fontWeight: FontWeight.w900)),
+          Text(last == null ? 'Boş' : '${discards.length} taş', style: const TextStyle(color: Colors.white60, fontSize: 8)),
+        ]),
+      ),
+    );
+  }
+
   Widget _roomActions(bool myTurn, String status) {
     if (status == 'waiting') return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       _roomButton('OYUNU BAŞLAT  (${(state['players'] as List? ?? []).length}/4)', Icons.play_arrow_rounded,
@@ -941,22 +1027,15 @@ class _RoomScreenState extends State<RoomScreen> {
       const Text('EL TAMAMLANDI', style: TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 11)),
     ]);
     if (widget.mode == GameMode.classic) {
-      return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        _roomButton('ORTADAN ÇEK', Icons.layers_rounded,
-          myTurn && state['phase'] == 'draw' ? () => act('draw') : null, primary: true),
-        const SizedBox(width: 8),
-        _roomButton('YERDEN ÇEK', Icons.file_download_rounded,
-          myTurn && state['phase'] == 'draw' ? () => act('draw', {'source': 'discard'}) : null),
-        const SizedBox(width: 8),
-        Text(myTurn ? (state['phase'] == 'draw' ? 'TAŞ ÇEKMEN GEREKİYOR' : 'ATMAK İÇİN TAŞA DOKUN') : 'SIRA: ${(state['turn'] as int? ?? 0) + 1}. OYUNCUDA',
-          style: const TextStyle(color: Colors.white60, fontSize: 9, fontWeight: FontWeight.w800)),
-      ]);
+      return Text(
+        myTurn
+            ? (state['phase'] == 'draw' ? 'ORTADAKİ DESTEDEN VEYA YERDEN TAŞ ÇEK' : 'TAŞI ORTAYA SÜRÜKLEYEREK AT')
+            : 'SIRA: ${(state['turn'] as int? ?? 0) + 1}. OYUNCUDA',
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .35),
+      );
     }
     return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      _roomButton('ORTADAN ÇEK', Icons.layers_rounded, myTurn && state['phase'] == 'draw' ? () => act('draw') : null, primary: true),
-      const SizedBox(width: 5),
-      _roomButton('YERDEN ÇEK', Icons.file_download_rounded, myTurn && state['phase'] == 'draw' ? () => act('draw', {'source': 'discard'}) : null),
-      const SizedBox(width: 5),
       _roomButton('PERİ LİSTEYE EKLE', Icons.add_rounded, selectedTileIds.length < 3 ? null : () => setState(() { draftMelds.add(selectedTileIds.toList()); selectedTileIds.clear(); })),
       const SizedBox(width: 5),
       _roomButton('AÇILIŞI GÖNDER', Icons.auto_awesome_rounded,
@@ -994,7 +1073,11 @@ class _RoomScreenState extends State<RoomScreen> {
       backgroundColor: const Color(0xFF071A15),
       body: SafeArea(child: LayoutBuilder(builder: (context, constraints) {
         final count = hand.length;
-        final tileWidth = count == 0 ? 38.0 : ((constraints.maxWidth - 54) / 8).clamp(32.0, 43.0).toDouble();
+        final is101 = widget.mode == GameMode.okey101;
+        final tilesPerRow = is101 ? 11 : 14;
+        final tileWidth = count == 0
+            ? 38.0
+            : ((constraints.maxWidth - 34) / tilesPerRow).clamp(24.0, 43.0).toDouble();
         return Column(children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _roomHeader()),
           if (error != null) Container(width: double.infinity, margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
@@ -1060,9 +1143,16 @@ class _RoomScreenState extends State<RoomScreen> {
                             style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
                           Text('KALAN  ${state['wallCount'] ?? 0}',
                             style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
-                          Text('SON TAŞ  ${discards.isEmpty ? '-' : tileLabel(Map<String, dynamic>.from(discards.last as Map))}',
-                            style: const TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900)),
                         ]),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _roomStockPile(myTurn && state['phase'] == 'draw', (state['wallCount'] as num?)?.toInt() ?? 0),
+                            const SizedBox(width: 12),
+                            _roomDiscardPile(discards, myTurn && state['phase'] == 'draw'),
+                          ],
+                        ),
                         const SizedBox(height: 7),
                         _roomActions(myTurn, status),
                       ],
@@ -1074,7 +1164,7 @@ class _RoomScreenState extends State<RoomScreen> {
           )),
           if (status == 'playing') ...[
             Container(
-              height: 145,
+              height: is101 ? 145 : 104,
               margin: const EdgeInsets.fromLTRB(10, 1, 10, 4),
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
               decoration: BoxDecoration(
@@ -1100,9 +1190,9 @@ class _RoomScreenState extends State<RoomScreen> {
                 Expanded(child: OkeyTwoRowRack<dynamic>(
                   items: hand,
                   itemKey: (raw) => (raw as Map)['id'].toString(),
-                  maxPerRow: 8,
+                  maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: 60,
+                  rowHeight: is101 ? 52 : 62,
                   rowGap: 0,
                   onReorder: (from, to) {
                     setState(() {
