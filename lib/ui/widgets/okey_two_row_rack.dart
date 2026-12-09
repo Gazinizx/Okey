@@ -71,28 +71,16 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
         alignment: Alignment.bottomCenter,
         padding: EdgeInsets.symmetric(horizontal: active ? 3.5 : 0),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: active
-                ? const [Color(0x66F2D18A), Color(0x33B98B4D)]
-                : const [Color(0x4420130D), Color(0x66351F14)],
-          ),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: active ? const Color(0xFFE9C16F) : const Color(0x667E5A3D),
-            width: active ? 1.2 : .65,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: active ? .12 : .22),
-              blurRadius: active ? 8 : 2,
-              offset: const Offset(0, 1),
-            ),
-            if (active) const BoxShadow(
-              color: Color(0x66F5D17D), blurRadius: 10, spreadRadius: 1,
-            ),
-          ],
+          color: active ? const Color(0x55F2D18A) : Colors.transparent,
+          borderRadius: BorderRadius.circular(5),
+          border: active
+              ? Border.all(color: const Color(0xFFE9C16F), width: 1.2)
+              : null,
+          boxShadow: active
+              ? const [
+                  BoxShadow(color: Color(0x66F5D17D), blurRadius: 10, spreadRadius: 1),
+                ]
+              : const [],
         ),
         child: LongPressDraggable<int>(
           data: index,
@@ -139,8 +127,22 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
     for (var start = 0; start < widget.items.length; start += widget.maxPerRow) {
       final end = (start + widget.maxPerRow).clamp(0, widget.items.length);
       final indexes = List<int>.generate(end - start, (offset) => start + offset);
-      rows.add(SizedBox(
+      rows.add(Container(
         height: widget.rowHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF24160F), Color(0xFF100B08), Color(0xFF382317)],
+          ),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: const Color(0xFFB88B55), width: .8),
+          boxShadow: const [
+            BoxShadow(color: Color(0x88000000), blurRadius: 5, offset: Offset(0, 2)),
+            BoxShadow(color: Color(0x44F5D9A3), blurRadius: 1, offset: Offset(0, 1)),
+          ],
+        ),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
