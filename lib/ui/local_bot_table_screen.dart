@@ -286,13 +286,18 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
               padding: const EdgeInsets.fromLTRB(6, 1, 6, 4),
               child: LayoutBuilder(builder: (context, box) {
                 final tiles = sortedHand;
-                final tileWidth = ((box.maxWidth - 34) / 8).clamp(34.0, 47.0).toDouble();
+                // 101 starts with 22 tiles: keep the full hand visible in two
+                // balanced rows of 11 instead of creating a cramped third row.
+                final tilesPerRow = is101 ? 11 : 8;
+                final tileWidth = ((box.maxWidth - 34) / tilesPerRow)
+                    .clamp(is101 ? 27.0 : 34.0, is101 ? 43.0 : 47.0)
+                    .toDouble();
                 return OkeyTwoRowRack<OkeyTile>(
                   items: tiles,
                   itemKey: (tile) => tile.id.toString(),
-                  maxPerRow: 8,
+                  maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: 60,
+                  rowHeight: is101 ? 55 : 60,
                   rowGap: 0,
                   onReorder: reorderRack,
                   itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
