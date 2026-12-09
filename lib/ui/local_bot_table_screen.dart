@@ -156,6 +156,37 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     return result;
   }
 
+  OkeyTile _chooseBotDiscard(List<OkeyTile> tiles) {
+    if (tiles.length == 1) return tiles.first;
+    var candidates = tiles.where((tile) => !joker.isJoker(tile) && !tile.isFalseJoker).toList();
+    if (candidates.isEmpty) candidates = tiles.toList();
+    var lowest = double.infinity;
+    final best = <OkeyTile>[];
+    for (final tile in candidates) {
+      var support = 0.0;
+      for (final other in tiles) {
+        if (other.id == tile.id || other.isFalseJoker || joker.isJoker(other)) continue;
+        if (tile.color == other.color) {
+          final distance = (tile.number! - other.number!).abs();
+          if (distance == 1) support += 2.0;
+          if (distance == 2) support += .65;
+        }
+        if (tile.number == other.number && tile.color != other.color) {
+          support += 1.6;
+        }
+      }
+      if (support < lowest) {
+        lowest = support;
+        best
+          ..clear()
+          ..add(tile);
+      } else if (support == lowest) {
+        best.add(tile);
+      }
+    }
+    return best[rng.nextInt(best.length)];
+  }
+
   Future<void> botsPlay() async {
     for (var seat = 1; seat < 4 && !finished; seat++) {
       if (turn != seat) break;
@@ -170,12 +201,12 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
           try { round101 = round101!.layMelds(melds: opening, joker: joker); } catch (_) {}
         }
         final remaining = round101!.hands[seat];
-        round101 = round101!.discard(remaining[rng.nextInt(remaining.length)]);
+        round101 = round101!.discard(_chooseBotDiscard(remaining));
         finished = round101!.phase == Okey101TurnPhase.finished;
       } else {
         classic = takeDiscard ? classic!.drawFromDiscard() : classic!.drawFromWall();
         final tiles = classic!.hands[seat];
-        classic = classic!.discard(tiles[rng.nextInt(tiles.length)], joker: joker);
+        classic = classic!.discard(_chooseBotDiscard(tiles), joker: joker);
         finished = classic!.phase == ClassicTurnPhase.finished;
       }
       if (mounted) setState(() => message = finished ? 'Robot ' + seat.toString() + ' eli bitirdi.' : 'Robot ' + seat.toString() + ' hamlesini yaptı.');
