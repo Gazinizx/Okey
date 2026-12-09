@@ -98,6 +98,54 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     if (mounted) setState(() => busy = false);
   }
 
+  List<Okey101Meld> _botMeldCandidates(List<OkeyTile> tiles) {
+    final candidates = <Okey101Meld>[];
+    final natural = tiles.where((tile) => !joker.isJoker(tile) && !tile.isFalseJoker).toList();
+    for (final color in TileColor.values) {
+      final sameColor = natural.where((tile) => tile.color == color).toList()
+        ..sort((a, b) => a.number!.compareTo(b.number!));
+      for (var start = 0; start < sameColor.length; start++) {
+        for (var end = start + 2; end < sameColor.length; end++) {
+          final run = sameColor.sublist(start, end + 1);
+          if (run.last.number! - run.first.number! != run.length - 1) break;
+          candidates.add(Okey101Meld(tiles: run));
+        }
+      }
+    }
+    for (var number = 1; number <= 13; number++) {
+      final group = natural.where((tile) => tile.number == number).toList();
+      for (var mask = 0; mask < (1 << group.length); mask++) {
+        final picked = [for (var i = 0; i < group.length; i++) if ((mask & (1 << i)) != 0) group[i]];
+        if (picked.length >= 3 && picked.length <= 4 && picked.map((tile) => tile.color).toSet().length == picked.length) {
+          candidates.add(Okey101Meld(tiles: picked));
+        }
+      }
+    }
+    return candidates;
+  }
+
+  List<Okey101Meld>? _botOpening(List<OkeyTile> tiles, {required bool alreadyOpened}) {
+    final candidates = _botMeldCandidates(tiles);
+    List<Okey101Meld>? result;
+    var best = -1;
+    void search(int index, Set<int> used, List<Okey101Meld> chosen, int total) {
+      if (total >= (alreadyOpened ? 1 : 101)) {
+        if (total > best) { best = total; result = List.of(chosen); }
+        return;
+      }
+      if (index >= candidates.length || total + 130 < (alreadyOpened ? 1 : 101)) return;
+      for (var i = index; i < candidates.length; i++) {
+        final meld = candidates[i];
+        final ids = meld.tiles.map((tile) => tile.id).toSet();
+        if (ids.any(used.contains)) continue;
+        final value = meld.tiles.fold<int>(0, (sum, tile) => sum + tile.number!);
+        search(i + 1, {...used, ...ids}, [...chosen, meld], total + value);
+      }
+    }
+    search(0, <int>{}, <Okey101Meld>[], 0);
+    return result;
+  }
+
   Future<void> botsPlay() async {
     for (var seat = 1; seat < 4 && !finished; seat++) {
       if (turn != seat) break;
@@ -107,7 +155,12 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       if (is101) {
         round101 = takeDiscard ? round101!.drawFromDiscard() : round101!.drawFromWall();
         final tiles = round101!.hands[seat];
-        round101 = round101!.discard(tiles[rng.nextInt(tiles.length)]);
+        final opening = _botOpening(tiles, alreadyOpened: round101!.openedSeats.contains(seat));
+        if (opening != null) {
+          try { round101 = round101!.layMelds(melds: opening, joker: joker); } catch (_) {}
+        }
+        final remaining = round101!.hands[seat];
+        round101 = round101!.discard(remaining[rng.nextInt(remaining.length)]);
         finished = round101!.phase == Okey101TurnPhase.finished;
       } else {
         classic = takeDiscard ? classic!.drawFromDiscard() : classic!.drawFromWall();
