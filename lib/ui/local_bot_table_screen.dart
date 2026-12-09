@@ -9,6 +9,7 @@ import '../domain/okey_deal.dart';
 import '../domain/okey_joker.dart';
 import '../domain/okey_tile.dart';
 import 'widgets/okey_tile_face.dart';
+import 'widgets/okey_drag_rack.dart';
 
 const bg = Color(0xFF071511), gold = Color(0xFFE5C47B), felt = Color(0xFF10513D), muted = Color(0xFF9FB7AC);
 
@@ -25,6 +26,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   ClassicRoundState? classic;
   Okey101RoundState? round101;
   final Set<int> selected = {};
+  List<String> rackOrder = [];
   final List<List<OkeyTile>> drafts = [];
   bool busy = false, finished = false;
   String message = 'İlk taşı at.';
@@ -65,7 +67,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       classic = ClassicRoundState.fromDeal(deal!);
       round101 = null;
     }
-    selected.clear(); drafts.clear(); finished = false; busy = false;
+    selected.clear(); rackOrder.clear(); drafts.clear(); finished = false; busy = false;
     message = 'Sen dağıtıcısın. İlk taşı at.';
     setState(() {});
   }
@@ -144,6 +146,10 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       final c = (a.color?.index ?? 4).compareTo(b.color?.index ?? 4);
       return c != 0 ? c : (a.number ?? 0).compareTo(b.number ?? 0);
     });
+    if (rackOrder.isNotEmpty) {
+      final rank = {for (var i = 0; i < rackOrder.length; i++) rackOrder[i]: i};
+      tiles.sort((a, b) => (rank[a.id] ?? 999).compareTo(rank[b.id] ?? 999));
+    }
     return tiles;
   }
 
@@ -293,27 +299,28 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     border: Border.all(color: const Color(0xFFC69A5C).withValues(alpha: .8)),
                     boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))],
                   ),
-                  child: SingleChildScrollView(
+                  SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: sortedHand.map((tile) => Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 1),
-                        child: TweenAnimationBuilder<double>(
-                          key: ValueKey(tile.id),
-                          tween: Tween(begin: .78, end: 1),
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutBack,
-                          builder: (context, scale, child) => Transform.translate(
-                            offset: Offset(0, (1 - scale) * 16),
-                            child: Opacity(opacity: scale.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: scale, child: child)),
-                          ),
-                          child: GestureDetector(
-                            onTap: () => tapTile(tile),
-                            child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
-                          ),
+                    child: OkeyDragRack<OkeyTile>(
+                      items: sortedHand,
+                      itemKey: (tile) => tile.id,
+                      onReorder: (from, to) {
+                        final ids = sortedHand.map((tile) => tile.id).toList();
+                        final moved = ids.removeAt(from);
+                        ids.insert(to, moved);
+                        setState(() => rackOrder = ids);
+                      },
+                      itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
+                        key: ValueKey(tile.id),
+                        tween: Tween(begin: .92, end: 1),
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutBack,
+                        builder: (context, scale, child) => Transform.translate(
+                          offset: Offset(0, (1 - scale) * 10),
+                          child: Opacity(opacity: scale.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: scale, child: child)),
                         ),
-                      )).toList(),
+                        child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
+                      ),
                     ),
                   ),
                 );
