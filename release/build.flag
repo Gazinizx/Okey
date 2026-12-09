@@ -12,3 +12,5 @@ Room seat compass, animated draw/discard tiles, persistent room chat with privat
 Fix animated discard and seat-map widget syntax after analyzer feedback.
 
 Premium welcome/auth flow, animated lobby, game mode cards and player profile navigation.
+
+Premium online room table layout, player compass, animated tile rack and turn HUD.

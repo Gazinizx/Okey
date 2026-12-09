@@ -792,191 +792,338 @@ class _RoomScreenState extends State<RoomScreen> {
     SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
     super.dispose();
   }
-  Widget seatMap(List<dynamic> players) {
-    final teamGame = state['teamGame'] == true;
-    final me = widget.session.seat;
-    final top = (me + 2) % 4, left = (me + 3) % 4, right = (me + 1) % 4;
-    Widget seat(int number) {
-      final occupied = players.any((p) => p['seat'] == number);
-      final label = number == me ? 'SEN' : teamGame && number == top ? 'EŞİN' : 'OYUNCU ${number + 1}';
-      final active = state['turn'] == number && state['status'] == 'playing';
-      return AnimatedContainer(duration: const Duration(milliseconds: 220), width: 112, height: 38, padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(color: active ? gold.withValues(alpha: .18) : panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: active ? gold : occupied ? Colors.white24 : Colors.white10)),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(occupied ? Icons.person_rounded : Icons.person_outline, size: 15, color: occupied ? gold : Colors.white30),
-          const SizedBox(width: 5),
-          Flexible(child: Text(occupied ? label : 'Boş koltuk', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: occupied ? Colors.white : Colors.white38))),
-          if (active) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.circle, color: gold, size: 6)),
-        ]),
-      );
-    }
-    return Container(height: 142, margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const RadialGradient(colors: [Color(0xFF1B654C), Color(0xFF0A3025)]), border: Border.all(color: gold.withValues(alpha: .4))),
-      child: Stack(children: [
-        Positioned.fill(child: Center(child: Container(width: 180, height: 62, decoration: BoxDecoration(color: const Color(0xFF0B3A2B), borderRadius: BorderRadius.circular(40), border: Border.all(color: gold.withValues(alpha: .24))), child: const Center(child: Text('OKEY MASASI', style: TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 10)))))),
-        Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: 5), child: seat(top))),
-        Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: seat(left))),
-        Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(right: 5), child: seat(right))),
-        Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 5), child: seat(me))),
-      ]),
-    );
-  }
-
   String tileLabel(Map tile) {
     if (tile['falseJoker'] == true) return '★';
     const names = {'red': 'K', 'blue': 'M', 'black': 'S', 'yellow': 'A'};
     return '${names[tile['color']] ?? '?'}${tile['number'] ?? ''}';
   }
+  Widget _seatBadge(List<dynamic> players, int seatNo) {
+    final occupied = players.any((p) => p['seat'] == seatNo);
+    final mine = seatNo == widget.session.seat;
+    final partner = state['teamGame'] == true && seatNo == (widget.session.seat + 2) % 4;
+    final active = state['status'] == 'playing' && state['turn'] == seatNo;
+    final player = players.cast<Map>().where((p) => p['seat'] == seatNo).firstOrNull;
+    final label = mine ? 'SEN' : partner ? 'EŞİN' : (player?['displayName']?.toString() ?? 'OYUNCU ${seatNo + 1}');
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: active ? gold.withValues(alpha: .2) : const Color(0xE6102923),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: active ? gold : occupied ? Colors.white24 : Colors.white10, width: active ? 1.5 : 1),
+        boxShadow: active ? [BoxShadow(color: gold.withValues(alpha: .18), blurRadius: 13)] : null,
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        CircleAvatar(radius: 12, backgroundColor: occupied ? const Color(0xFF285B43) : Colors.white10,
+          child: Icon(mine ? Icons.person_rounded : partner ? Icons.favorite_rounded : Icons.person_outline_rounded,
+            size: 13, color: occupied ? gold : Colors.white38)),
+        const SizedBox(width: 6),
+        Text(occupied ? label : 'BOŞ KOLTUK', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900,
+          color: active ? gold : occupied ? Colors.white : Colors.white38)),
+        if (active) ...[const SizedBox(width: 5), const Icon(Icons.circle, color: gold, size: 6)],
+      ]),
+    );
+  }
+
+  Widget _roomTile(Map<String, dynamic> tile, double width, bool selected, VoidCallback? onTap) {
+    final color = switch (tile['color']) {
+      'red' => const Color(0xFFC9444E),
+      'blue' => const Color(0xFF2879C6),
+      'black' => const Color(0xFF26313A),
+      'yellow' => const Color(0xFFB77E1B),
+      _ => const Color(0xFF7954B7),
+    };
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(tile['id']),
+      tween: Tween(begin: .82, end: 1),
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutBack,
+      builder: (context, value, child) => Transform.translate(
+        offset: Offset(0, (1 - value) * 13),
+        child: Opacity(opacity: value.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: value, child: child)),
+      ),
+      child: GestureDetector(onTap: onTap, child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        width: width, height: 58, margin: EdgeInsets.only(bottom: selected ? 7 : 0),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFFFFFEF8), Color(0xFFE8E0CE)]),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: selected ? gold : const Color(0xFFB6A98F), width: selected ? 2 : 1),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .3), blurRadius: selected ? 10 : 4, offset: const Offset(0, 3)),
+            if (selected) BoxShadow(color: gold.withValues(alpha: .55), blurRadius: 9)],
+        ),
+        child: Text(tileLabel(tile), style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: width < 35 ? 13 : 16)),
+      )),
+    );
+  }
+
+  Widget _roomButton(String label, IconData icon, VoidCallback? action, {bool primary = false}) =>
+    SizedBox(height: 36, child: FilledButton.tonalIcon(
+      onPressed: busy ? null : action,
+      icon: Icon(icon, size: 14),
+      label: Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+      style: FilledButton.styleFrom(
+        backgroundColor: primary ? gold : Colors.white.withValues(alpha: .07),
+        foregroundColor: primary ? const Color(0xFF10251E) : Colors.white70,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: primary ? gold : Colors.white12)),
+      ),
+    ));
+
+  Future<void> _showMelds() async {
+    final melds = List<dynamic>.from(state['melds'] as List? ?? []);
+    await showModalBottomSheet<void>(
+      context: context, backgroundColor: const Color(0xFF0D241D),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (context) => SafeArea(child: Padding(padding: const EdgeInsets.all(18),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('MASADAKİ PERLER', style: TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          const SizedBox(height: 12),
+          if (melds.isEmpty) const Text('Henüz açılmış per yok.', style: TextStyle(color: Colors.white54)),
+          ...List.generate(melds.length, (index) {
+            final meld = Map<String, dynamic>.from(melds[index] as Map);
+            final tiles = List<dynamic>.from(meld['tiles'] as List? ?? []);
+            final selected = selectedMeldIndex == index;
+            return ListTile(
+              dense: true, selected: selected, selectedTileColor: gold.withValues(alpha: .12),
+              onTap: () { setState(() => selectedMeldIndex = index); Navigator.pop(context); },
+              leading: Icon(selected ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: gold),
+              title: Text(tiles.map((t) => tileLabel(Map<String, dynamic>.from(t as Map))).join('   ')),
+              subtitle: Text('Oyuncu ${(meld['owner'] as int? ?? 0) + 1}'),
+            );
+          }),
+          if (melds.isNotEmpty) const Text('Bir pere dokunarak taş işlemek için seçebilirsin.', style: TextStyle(color: Colors.white54, fontSize: 10)),
+        ]),
+      )),
+    );
+  }
+
+  Widget _roomHeader() => SizedBox(height: 43, child: Row(children: [
+    IconButton(visualDensity: VisualDensity.compact, onPressed: () => Navigator.pop(context),
+      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white70, size: 20)),
+    const SizedBox(width: 4),
+    Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(widget.mode == GameMode.classic ? 'KLASİK OKEY' : '101 OKEY',
+        style: const TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1.3)),
+      Text('MASA ${widget.session.roomId}', style: const TextStyle(color: Colors.white54, fontSize: 8, letterSpacing: 1)),
+    ]),
+    const Spacer(),
+    if (state['teamGame'] == true) const Padding(padding: EdgeInsets.only(right: 6),
+      child: Chip(visualDensity: VisualDensity.compact, avatar: Icon(Icons.favorite, size: 12, color: gold),
+        label: Text('EŞLİ', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900)))),
+    IconButton(visualDensity: VisualDensity.compact, tooltip: 'Sohbet',
+      onPressed: () => Navigator.push(context, _premiumRoute(RoomChatScreen(
+        roomId: widget.session.roomId, teamGame: state['teamGame'] == true,
+        myPlayerId: widget.session.playerId, messages: chatMessages, updates: chatUpdates.stream,
+        onSend: (channelName, message) {
+          final active = channel;
+          if (active != null) service.sendChat(active, channelName: channelName, message: message);
+        },
+      ))), icon: const Icon(Icons.forum_outlined, color: gold, size: 20)),
+    IconButton(visualDensity: VisualDensity.compact, tooltip: 'Perleri gör',
+      onPressed: widget.mode == GameMode.okey101 ? _showMelds : null,
+      icon: const Icon(Icons.view_agenda_outlined, color: Colors.white70, size: 19)),
+    IconButton(visualDensity: VisualDensity.compact, tooltip: 'Masa kodunu kopyala',
+      onPressed: () async {
+        await Clipboard.setData(ClipboardData(text: widget.session.roomId));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masa kodu kopyalandı')));
+      }, icon: const Icon(Icons.copy_rounded, color: Colors.white70, size: 17)),
+  ]));
+
+  Widget _roomActions(bool myTurn, String status) {
+    if (status == 'waiting') return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      _roomButton('OYUNU BAŞLAT  (${(state['players'] as List? ?? []).length}/4)', Icons.play_arrow_rounded,
+        busy || (state['players'] as List? ?? []).length != 4 ? null : start, primary: true),
+    ]);
+    if (status == 'finished') return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Icon(Icons.emoji_events_rounded, color: gold, size: 19), const SizedBox(width: 8),
+      const Text('EL TAMAMLANDI', style: TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 11)),
+    ]);
+    if (widget.mode == GameMode.classic) {
+      return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        _roomButton('ORTADAN ÇEK', Icons.layers_rounded,
+          myTurn && state['phase'] == 'draw' ? () => act('draw') : null, primary: true),
+        const SizedBox(width: 8),
+        _roomButton('YERDEN ÇEK', Icons.file_download_rounded,
+          myTurn && state['phase'] == 'draw' ? () => act('draw', {'source': 'discard'}) : null),
+        const SizedBox(width: 8),
+        Text(myTurn ? (state['phase'] == 'draw' ? 'TAŞ ÇEKMEN GEREKİYOR' : 'ATMAK İÇİN TAŞA DOKUN') : 'SIRA: ${(state['turn'] as int? ?? 0) + 1}. OYUNCUDA',
+          style: const TextStyle(color: Colors.white60, fontSize: 9, fontWeight: FontWeight.w800)),
+      ]);
+    }
+    return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      _roomButton('ORTADAN ÇEK', Icons.layers_rounded, myTurn && state['phase'] == 'draw' ? () => act('draw') : null, primary: true),
+      const SizedBox(width: 5),
+      _roomButton('YERDEN ÇEK', Icons.file_download_rounded, myTurn && state['phase'] == 'draw' ? () => act('draw', {'source': 'discard'}) : null),
+      const SizedBox(width: 5),
+      _roomButton('PERİ LİSTEYE EKLE', Icons.add_rounded, selectedTileIds.length < 3 ? null : () => setState(() { draftMelds.add(selectedTileIds.toList()); selectedTileIds.clear(); })),
+      const SizedBox(width: 5),
+      _roomButton('AÇILIŞI GÖNDER', Icons.auto_awesome_rounded,
+        !myTurn || (draftMelds.isEmpty && selectedTileIds.length < 3) ? null : () {
+          final groups = [...draftMelds, if (selectedTileIds.isNotEmpty) selectedTileIds.toList()];
+          act('open', {'melds': groups.map((ids) => {
+            'tileIds': ids,
+            'jokerAssignments': {for (final id in ids) if (jokerAssignments.containsKey(id)) id: jokerAssignments[id]},
+          }).toList()});
+        }, primary: true),
+      const SizedBox(width: 5),
+      _roomButton('OKEY YÜZÜ', Icons.auto_fix_high_rounded, selectedTileIds.length != 1 ? null : assignSelectedJoker),
+      const SizedBox(width: 5),
+      _roomButton('PERE TAŞ İŞLE', Icons.add_link_rounded,
+        !myTurn || selectedTileIds.isEmpty || selectedMeldIndex == null ? null : () => act('extend', {
+          'meldIndex': selectedMeldIndex, 'tileIds': selectedTileIds.toList(),
+          'jokerAssignments': {for (final id in selectedTileIds) if (jokerAssignments.containsKey(id)) id: jokerAssignments[id]},
+        })),
+      const SizedBox(width: 5),
+      _roomButton('SEÇİLİ TAŞI AT', Icons.north_east_rounded,
+        !myTurn || selectedTileIds.length != 1 ? null : () => act('discard', {'tileId': selectedTileIds.first})),
+      const SizedBox(width: 5),
+      _roomButton('TEMİZLE', Icons.clear_rounded, () => setState(() { selectedTileIds.clear(); draftMelds.clear(); selectedMeldIndex = null; })),
+    ]));
+  }
+
   @override
   Widget build(BuildContext context) {
     final players = List<dynamic>.from(state['players'] as List? ?? []);
     final status = state['status']?.toString() ?? 'waiting';
     final myTurn = state['turn'] == widget.session.seat;
     final discards = List<dynamic>.from(state['discards'] as List? ?? []);
-    return Scaffold(appBar: AppBar(
-      title: Text('Masa ${widget.session.roomId}'),
-      actions: [
-        IconButton(
-          tooltip: 'Sohbet',
-          icon: const Icon(Icons.forum_outlined),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RoomChatScreen(
-            roomId: widget.session.roomId,
-            teamGame: state['teamGame'] == true,
-            myPlayerId: widget.session.playerId,
-            messages: chatMessages,
-            updates: chatUpdates.stream,
-            onSend: (channelName, message) {
-              final active = channel;
-              if (active != null) service.sendChat(active, channelName: channelName, message: message);
-            },
-          ))),
-        ),
-        IconButton(
-          tooltip: 'Masa kodunu kopyala',
-          icon: const Icon(Icons.copy),
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: widget.session.roomId));
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Masa kodu kopyalandı')),
-            );
-          },
-        ),
-      ],
-    ), body: ListView(padding: const EdgeInsets.all(12), children: [
-      seatMap(players),
-      Card(color: panel, child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(widget.mode == GameMode.classic ? 'KLASİK OKEY' : '101 OKEY', style: const TextStyle(color: gold, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 8),
-        Text(status == 'waiting' ? 'Oyuncular bekleniyor' : status == 'finished' ? 'El tamamlandı' : 'Oyun devam ediyor', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        Text('Masa: ${widget.session.roomId}  •  Koltuk: ${widget.session.seat + 1}', style: const TextStyle(color: Colors.white60)),
-        const SizedBox(height: 12),
-        Wrap(spacing: 6, children: List.generate(4, (i) {
-          final matches = players.where((p) => p['seat'] == i);
-          final occupied = matches.isNotEmpty;
-          return Chip(avatar: Icon(occupied ? Icons.person : Icons.person_outline, size: 17), label: Text(occupied ? 'Oyuncu ${i + 1}' : 'Boş koltuk ${i + 1}'));
-        })),
-        if (status == 'waiting') ...[
-          const SizedBox(height: 10),
-          FilledButton(onPressed: busy || players.length != 4 ? null : start, child: Text(busy ? 'Bekle…' : 'Oyunu başlat (4/4)')),
-          const Text('Masa kodunu paylaş. Başlamak için dört oyuncu gerekir.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-        ],
-      ]))),
-      if (status == 'playing') ...[
-        Card(color: const Color(0xFF17483B), child: Padding(padding: const EdgeInsets.all(14), child: Column(children: [
-          Text(myTurn ? 'SIRA SENDE' : 'Sıra: Koltuk ${(state['turn'] as int? ?? -1) + 1}', style: TextStyle(color: myTurn ? gold : Colors.white70, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          Text('Gösterge: ${state['indicator'] == null ? '-' : tileLabel(Map.from(state['indicator'] as Map))}   •   Orta: ${state['wallCount'] ?? 0}'),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
-            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
-            child: Text(discards.isEmpty ? 'Son taş: -' : 'Son taş: ${tileLabel(Map.from(discards.last as Map))}',
-              key: ValueKey(discards.isEmpty ? 'empty-discard' : (discards.last as Map)['id']), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
-          ),
-          Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: busy || !myTurn || state['phase'] != 'draw' ? null : () => act('draw'), child: const Text('Ortadan çek')),
-            OutlinedButton(onPressed: busy || !myTurn || state['phase'] != 'draw' ? null : () => act('draw', {'source': 'discard'}), child: const Text('Yerden çek')),
-          ]),
-        ]))),
-        const Text('ELİNDEKİ TAŞLAR', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white70)),
-        const SizedBox(height: 10),
-        Wrap(spacing: 5, runSpacing: 7, children: hand.map((raw) {
-          final tile = Map<String, dynamic>.from(raw as Map);
-          final tileColor = switch (tile['color']) {'red' => Colors.redAccent, 'blue' => Colors.lightBlueAccent, 'black' => Colors.black, 'yellow' => Colors.amber, _ => gold};
-          final selected = selectedTileIds.contains(tile['id'].toString());
-          return TweenAnimationBuilder<double>(
-            key: ValueKey(tile['id']),
-            tween: Tween(begin: 0.78, end: 1),
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutBack,
-            builder: (context, scale, child) => Transform.translate(
-              offset: Offset(0, (1 - scale) * 16),
-              child: Opacity(opacity: scale.clamp(0.0, 1.0).toDouble(), child: Transform.scale(scale: scale, child: child)),
+    final indicator = state['indicator'] == null ? null : Map<String, dynamic>.from(state['indicator'] as Map);
+    return Scaffold(
+      backgroundColor: const Color(0xFF071A15),
+      body: SafeArea(child: LayoutBuilder(builder: (context, constraints) {
+        final count = hand.length;
+        final tileWidth = count == 0 ? 38.0 : ((constraints.maxWidth - 44 - (count - 1) * 3) / count).clamp(28.0, 43.0).toDouble();
+        return Column(children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _roomHeader()),
+          if (error != null) Container(width: double.infinity, margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: Colors.redAccent.withValues(alpha: .12), borderRadius: BorderRadius.circular(8)),
+            child: Text(error!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.redAccent, fontSize: 9))),
+          Expanded(child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 3, 13, 4),
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(150),
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0xFFE0C58D), Color(0xFF815B35), Color(0xFF39281B)]),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: 16, offset: const Offset(0, 7))],
+              ),
+              padding: const EdgeInsets.all(4),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(145),
+                  gradient: const RadialGradient(center: Alignment(0, -.25), radius: 1.1,
+                    colors: [Color(0xFF237653), Color(0xFF105039), Color(0xFF082B20)]),
+                  border: Border.all(color: const Color(0xFFFFE8B5).withValues(alpha: .65)),
+                ),
+                child: Stack(children: [
+                  Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: 5), child: _seatBadge(players, (widget.session.seat + 2) % 4))),
+                  Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: _seatBadge(players, (widget.session.seat + 3) % 4))),
+                  Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(right: 5), child: _seatBadge(players, (widget.session.seat + 1) % 4))),
+                  Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.only(bottom: 5), child: _seatBadge(players, widget.session.seat))),
+                  Center(child: Container(
+                    constraints: const BoxConstraints(maxWidth: 390),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(color: const Color(0xC90A2B20), borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: gold.withValues(alpha: .23))),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      if (status == 'waiting') ...[
+                        const Icon(Icons.groups_rounded, color: gold, size: 25),
+                        const SizedBox(height: 5),
+                        const Text('MASA SENİ BEKLİYOR', style: TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: 1)),
+                        const SizedBox(height: 4),
+                        Text('${players.length}/4 oyuncu hazır  •  Masa kodu: ${widget.session.roomId}',
+                          textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+                        const SizedBox(height: 8),
+                        _roomActions(myTurn, status),
+                      ] else if (status == 'finished') ...[
+                        const Icon(Icons.emoji_events_rounded, color: gold, size: 28),
+                        const SizedBox(height: 4),
+                        const Text('EL TAMAMLANDI', style: TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                        const SizedBox(height: 5),
+                        Text('Puan: ${state['scores'] ?? {}}', style: const TextStyle(color: Colors.white70, fontSize: 9)),
+                      ] else ...[
+                        AnimatedSwitcher(duration: const Duration(milliseconds: 220),
+                          transitionBuilder: (child, animation) => FadeTransition(opacity: animation,
+                            child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .12), end: Offset.zero).animate(animation), child: child)),
+                          child: Text(myTurn ? 'SIRA SENDE' : 'SIRA: ${(state['turn'] as int? ?? 0) + 1}. OYUNCUDA',
+                            key: ValueKey('${state['turn']}-${state['phase']}'),
+                            style: TextStyle(color: myTurn ? gold : Colors.white70, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(alignment: WrapAlignment.center, spacing: 14, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          Text('GÖSTERGE  ${indicator == null ? '-' : tileLabel(indicator)}',
+                            style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                          Text('KALAN  ${state['wallCount'] ?? 0}',
+                            style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                          Text('SON TAŞ  ${discards.isEmpty ? '-' : tileLabel(Map<String, dynamic>.from(discards.last as Map))}',
+                            style: const TextStyle(color: gold, fontSize: 9, fontWeight: FontWeight.w900)),
+                        ]),
+                        const SizedBox(height: 7),
+                        _roomActions(myTurn, status),
+                      ],
+                    ]),
+                  )),
+                ]),
+              ),
             ),
-            child: InkWell(
-            onTap: busy || !myTurn || state['phase'] != 'discard' ? null : () {
-              if (widget.mode == GameMode.okey101) {
-                setState(() { if (selected) { selectedTileIds.remove(tile['id'].toString()); } else { selectedTileIds.add(tile['id'].toString()); } });
-              } else {
-                act('discard', {'tileId': tile['id']});
-              }
-            },
-            child: Container(width: 42, height: 58, alignment: Alignment.center,
-              decoration: BoxDecoration(color: selected ? gold : const Color(0xFFF4EBD5), borderRadius: BorderRadius.circular(7), border: Border.all(color: selected ? Colors.white : gold, width: selected ? 2 : 1)),
-              child: Text(tileLabel(tile), style: TextStyle(color: selected ? Colors.black : tileColor, fontWeight: FontWeight.w900, fontSize: 15)))),
-          );
-
-        }).toList()),
-        if (widget.mode == GameMode.okey101) ...[
-          const SizedBox(height: 16),
-          Card(color: panel, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('101 PER İŞLEMLERİ', style: TextStyle(color: gold, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 6),
-            Text('Seçili taş: ${selectedTileIds.length}', style: const TextStyle(color: Colors.white70)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              OutlinedButton(onPressed: busy || selectedTileIds.length < 3 ? null : () => setState(() { draftMelds.add(selectedTileIds.toList()); selectedTileIds.clear(); }), child: const Text('Peri listeye ekle')),
-              FilledButton.tonal(onPressed: busy || !myTurn || (draftMelds.isEmpty && selectedTileIds.length < 3) ? null : () {
-                final groups = [...draftMelds, if (selectedTileIds.isNotEmpty) selectedTileIds.toList()];
-                act('open', {'melds': groups.map((ids) => {
-                  'tileIds': ids,
-                  'jokerAssignments': {for (final id in ids) if (jokerAssignments.containsKey(id)) id: jokerAssignments[id]},
-                }).toList()});
-              }, child: Text('Açılışı gönder (${draftMelds.length + (selectedTileIds.isNotEmpty ? 1 : 0)} per)')),
-              OutlinedButton(onPressed: busy || selectedTileIds.length != 1 ? null : assignSelectedJoker, child: const Text('Okey taşına yüz ata')),
-              OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.isEmpty || selectedMeldIndex == null ? null : () => act('extend', {'meldIndex': selectedMeldIndex, 'tileIds': selectedTileIds.toList(), 'jokerAssignments': {for (final id in selectedTileIds) if (jokerAssignments.containsKey(id)) id: jokerAssignments[id]}}), child: const Text('Seçili pere taş işle')),
-              OutlinedButton(onPressed: busy || !myTurn || selectedTileIds.length != 1 ? null : () => act('discard', {'tileId': selectedTileIds.first}), child: const Text('Seçili taşı at')),
-              TextButton(onPressed: () => setState(() { selectedTileIds.clear(); draftMelds.clear(); selectedMeldIndex = null; }), child: const Text('Seçimi temizle')),
-              if (draftMelds.isNotEmpty) Text('Hazırlanan perler: ${draftMelds.length}', style: const TextStyle(color: gold, fontSize: 12)),
-            ]),
-            const Divider(color: Colors.white24),
-            const Text('MASADAKİ PERLER', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            if ((state['melds'] as List? ?? []).isEmpty)
-              const Text('Henüz açılmış per yok.', style: TextStyle(color: Colors.white54))
-            else
-              ...List.generate((state['melds'] as List).length, (index) {
-                final meld = Map<String, dynamic>.from((state['melds'] as List)[index] as Map);
-                final tiles = List<dynamic>.from(meld['tiles'] as List? ?? []);
-                final isSelected = selectedMeldIndex == index;
-                return ListTile(
-                  dense: true,
-                  selected: isSelected,
-                  selectedTileColor: gold.withValues(alpha: .14),
-                  onTap: () => setState(() => selectedMeldIndex = index),
-                  leading: Icon(isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: gold),
-                  title: Text('Per ${index + 1}: ${tiles.map((t) => tileLabel(Map.from(t as Map))).join('  ')}'),
-                  subtitle: Text('Oyuncu ${(meld['owner'] as int? ?? 0) + 1}'),
-                );
-              }),
-            const Text('İlk açılışta seçtiğin per en az 101 puan olmalı. Jokerli per açma/işleme için joker yüzü ataması sonraki adımda eklenecek.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-          ]))),
-        ] else
-          const Text('Taşa dokunarak at. Sıra sende değilse hamle yapamazsın.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-      ],
-      if (status == 'finished') Card(color: panel, child: ListTile(leading: const Icon(Icons.emoji_events, color: gold), title: const Text('El sona erdi'), subtitle: Text('Puan: ${state['scores'] ?? {}}'))),
-      if (error != null) Text(error!, style: const TextStyle(color: Colors.redAccent)),
-    ]));
+          )),
+          if (status == 'playing') ...[
+            Container(height: 81, margin: const EdgeInsets.fromLTRB(10, 1, 10, 4), padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [Color(0xFF986B40), Color(0xFF422B1C)]),
+                borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFD9B77C)),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .4), blurRadius: 8, offset: const Offset(0, 3))],
+              ),
+              child: Column(children: [
+                Row(children: [
+                  const Icon(Icons.person_rounded, color: Color(0xFFFFE2A8), size: 12),
+                  const SizedBox(width: 4),
+                  const Text('SENİN ISTAKAN', style: TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                  const Spacer(),
+                  Text('${hand.length} TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8)),
+                  if (widget.mode == GameMode.okey101) Padding(padding: const EdgeInsets.only(left: 10),
+                    child: Text('HAZIR PER: ${draftMelds.length}', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800))),
+                ]),
+                const SizedBox(height: 3),
+                Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: hand.map((raw) {
+                    final tile = Map<String, dynamic>.from(raw as Map);
+                    final id = tile['id'].toString();
+                    final selected = selectedTileIds.contains(id);
+                    return Padding(padding: const EdgeInsets.symmetric(horizontal: 1),
+                      child: _roomTile(tile, tileWidth, selected, !busy && myTurn && state['phase'] == 'discard'
+                        ? () {
+                          if (widget.mode == GameMode.okey101) {
+                            setState(() { if (selected) { selectedTileIds.remove(id); } else { selectedTileIds.add(id); } });
+                          } else {
+                            act('discard', {'tileId': tile['id']});
+                          }
+                        }
+                        : null));
+                  }).toList(),
+                ))),
+              ]),
+            ),
+            if (widget.mode == GameMode.okey101) Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 3),
+              child: Text('SEÇİLİ TAŞ: ${selectedTileIds.length}  •  AÇILIŞ EŞİĞİ: 101',
+                style: const TextStyle(color: Colors.white54, fontSize: 8, fontWeight: FontWeight.w800, letterSpacing: .5)),
+            ),
+          ] else const SizedBox(height: 8),
+          if (busy) const LinearProgressIndicator(minHeight: 2, color: gold, backgroundColor: Colors.white10),
+        ]);
+      })),
+    );
   }
+
 }
 
 
