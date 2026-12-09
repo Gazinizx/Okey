@@ -26,7 +26,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   ClassicRoundState? classic;
   Okey101RoundState? round101;
   final Set<int> selected = {};
-  List<String> rackOrder = [];
+  List<int> rackOrder = [];
   final List<List<OkeyTile>> drafts = [];
   bool busy = false, finished = false;
   String message = 'İlk taşı at.';
@@ -299,7 +299,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     border: Border.all(color: const Color(0xFFC69A5C).withValues(alpha: .8)),
                     boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 4, offset: Offset(0, 2))],
                   ),
-                  SingleChildScrollView(
+                  child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: OkeyDragRack<OkeyTile>(
                       items: sortedHand,
