@@ -599,7 +599,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   Widget rack() => SizedBox(
-    height: 112,
+    height: is101 ? 124 : 112,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 5),
       child: Container(
@@ -657,9 +657,9 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     child: Draggable<int>(
                       data: index,
                       maxSimultaneousDrags: canDiscard && !busy && !draftedTileIds.contains(tile.id) ? 1 : 0,
-                      feedback: Material(color: Colors.transparent, child: face(tile, width: tileWidth, selected: true)),
-                      childWhenDragging: Opacity(opacity: .35, child: face(tile, width: tileWidth, selected: selected.contains(tile.id))),
-                      child: face(tile, width: tileWidth, selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
+                      feedback: Material(color: Colors.transparent, child: face(tile, width: tileWidth, height: is101 ? 45 : 58, selected: true)),
+                      childWhenDragging: Opacity(opacity: .35, child: face(tile, width: tileWidth, height: is101 ? 45 : 58, selected: selected.contains(tile.id))),
+                      child: face(tile, width: tileWidth, height: is101 ? 45 : 58, selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
                     ),
                   ),
                 );
@@ -671,14 +671,14 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     ),
   );
 
-  Widget face(OkeyTile tile, {double width = 38, bool compact = false, bool selected = false}) {
+  Widget face(OkeyTile tile, {double width = 38, double? height, bool compact = false, bool selected = false}) {
     return OkeyTileFace(
       number: tile.number,
       color: tileColor(tile),
       isFalseJoker: tile.isFalseJoker,
       selected: selected,
       width: compact ? 36 : width,
-      height: compact ? 52 : 58,
+      height: compact ? 52 : height ?? 58,
       onTap: () => tapTile(tile),
     );
   }
