@@ -802,7 +802,8 @@ class _RoomScreenState extends State<RoomScreen> {
     final mine = seatNo == widget.session.seat;
     final partner = state['teamGame'] == true && seatNo == (widget.session.seat + 2) % 4;
     final active = state['status'] == 'playing' && state['turn'] == seatNo;
-    final player = players.cast<Map>().where((p) => p['seat'] == seatNo).firstOrNull;
+    final matchingPlayers = players.where((p) => p is Map && p['seat'] == seatNo).toList();
+    final Map? player = matchingPlayers.isEmpty ? null : Map.from(matchingPlayers.first as Map);
     final label = mine ? 'SEN' : partner ? 'EŞİN' : (player?['displayName']?.toString() ?? 'OYUNCU ${seatNo + 1}');
     return AnimatedContainer(
       duration: const Duration(milliseconds: 260),

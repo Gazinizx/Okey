@@ -14,3 +14,5 @@ Fix animated discard and seat-map widget syntax after analyzer feedback.
 Premium welcome/auth flow, animated lobby, game mode cards and player profile navigation.
 
 Premium online room table layout, player compass, animated tile rack and turn HUD.
+
+Final UI polish build trigger after removing collection-only extension.
