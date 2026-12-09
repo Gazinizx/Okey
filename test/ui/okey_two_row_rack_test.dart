@@ -33,6 +33,40 @@ void main() {
     expect(rackSize.height, greaterThanOrEqualTo(120));
   });
 
+  testWidgets('keeps a classic 14-tile hand on one horizontal row', (tester) async {
+    await tester.view.setPhysicalSize(const Size(1000, 700));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: OkeyTwoRowRack<int>(
+            items: List<int>.generate(14, (index) => index),
+            itemKey: (item) => item.toString(),
+            maxPerRow: 14,
+            tileWidth: 40,
+            rowHeight: 62,
+            itemBuilder: (context, item, index) => SizedBox(
+              width: 36,
+              height: 58,
+              child: Center(child: Text('$item')),
+            ),
+            onReorder: (_, __) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final rackSize = tester.getSize(find.byType(OkeyTwoRowRack<int>));
+    expect(rackSize.height, 62);
+    for (var tile = 0; tile < 14; tile++) {
+      expect(find.text('$tile'), findsOneWidget);
+    }
+  });
+
   testWidgets('allows moving a tile from the first row to the second row', (tester) async {
     final items = List<int>.generate(10, (index) => index);
     await tester.pumpWidget(MaterialApp(
