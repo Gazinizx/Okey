@@ -34,3 +34,4 @@ Premium black-gold-emerald bot table, raised ivory tiles, landscape rack and pol
 Premium playable table update: visible clickable center stock, discard stack, indicator and joker display, opponent tile backs and seat status. Source commit 615d8461e6ef645972220085579ee6e270fde237.
 
 Verified latest bot strategy CI passed. Build Android test APK from current main.
+Rack polish + drag discard + center draw animation build
