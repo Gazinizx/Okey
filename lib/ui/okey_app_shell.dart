@@ -1189,7 +1189,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   itemKey: (raw) => (raw as Map)['id'].toString(),
                   maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: is101 ? 52 : 62,
+                  rowHeight: is101 ? 58 : 66,
                   rowGap: 0,
                   onReorder: (from, to) {
                     setState(() {
