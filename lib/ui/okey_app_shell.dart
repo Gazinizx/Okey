@@ -11,7 +11,7 @@ import '../data/supabase_config.dart';
 import '../domain/game_mode.dart';
 import 'local_bot_table_screen.dart';
 import 'widgets/okey_tile_face.dart';
-import 'widgets/okey_drag_rack.dart';
+import 'widgets/okey_two_row_rack.dart';
 
 const gold = Color(0xFFD8B66A);
 const panel = Color(0xFF102A24);
@@ -994,7 +994,7 @@ class _RoomScreenState extends State<RoomScreen> {
       backgroundColor: const Color(0xFF071A15),
       body: SafeArea(child: LayoutBuilder(builder: (context, constraints) {
         final count = hand.length;
-        final tileWidth = count == 0 ? 38.0 : ((constraints.maxWidth - 44 - (count - 1) * 3) / count).clamp(28.0, 43.0).toDouble();
+        final tileWidth = count == 0 ? 38.0 : ((constraints.maxWidth - 54) / 8).clamp(32.0, 43.0).toDouble();
         return Column(children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _roomHeader()),
           if (error != null) Container(width: double.infinity, margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
@@ -1072,11 +1072,15 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           )),
           if (status == 'playing') ...[
-            Container(height: 81, margin: const EdgeInsets.fromLTRB(10, 1, 10, 4), padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
+            Container(
+              height: 145,
+              margin: const EdgeInsets.fromLTRB(10, 1, 10, 4),
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
                   colors: [Color(0xFF986B40), Color(0xFF422B1C)]),
-                borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFD9B77C)),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: const Color(0xFFD9B77C)),
                 boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .4), blurRadius: 8, offset: const Offset(0, 3))],
               ),
               child: Column(children: [
@@ -1086,36 +1090,39 @@ class _RoomScreenState extends State<RoomScreen> {
                   const Text('SENİN ISTAKAN', style: TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
                   const Spacer(),
                   Text('${hand.length} TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8)),
-                  if (widget.mode == GameMode.okey101) Padding(padding: const EdgeInsets.only(left: 10),
-                    child: Text('HAZIR PER: ${draftMelds.length}', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800))),
-                ]),
-                const SizedBox(height: 3),
-                Expanded(child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: OkeyDragRack<dynamic>(
-                    items: hand,
-                    itemKey: (raw) => (raw as Map)['id'].toString(),
-                    onReorder: (from, to) {
-                      setState(() {
-                        final moved = hand.removeAt(from);
-                        hand.insert(to, moved);
-                      });
-                    },
-                    itemBuilder: (context, raw, index) {
-                      final tile = Map<String, dynamic>.from(raw as Map);
-                      final id = tile['id'].toString();
-                      final selected = selectedTileIds.contains(id);
-                      return _roomTile(tile, tileWidth, selected, !busy && myTurn && state['phase'] == 'discard'
-                        ? () {
-                          if (widget.mode == GameMode.okey101) {
-                            setState(() { if (selected) { selectedTileIds.remove(id); } else { selectedTileIds.add(id); } });
-                          } else {
-                            act('discard', {'tileId': tile['id']});
-                          }
-                        }
-                        : null);
-                    },
+                  if (widget.mode == GameMode.okey101) Padding(
+                    padding: const EdgeInsets.only(left: 10),
+                    child: Text('HAZIR PER: ${draftMelds.length}', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800)),
                   ),
+                ]),
+                const SizedBox(height: 2),
+                Expanded(child: OkeyTwoRowRack<dynamic>(
+                  items: hand,
+                  itemKey: (raw) => (raw as Map)['id'].toString(),
+                  maxPerRow: 8,
+                  tileWidth: tileWidth,
+                  rowHeight: 60,
+                  rowGap: 0,
+                  onReorder: (from, to) {
+                    setState(() {
+                      final moved = hand.removeAt(from);
+                      hand.insert(to, moved);
+                    });
+                  },
+                  itemBuilder: (context, raw, index) {
+                    final tile = Map<String, dynamic>.from(raw as Map);
+                    final id = tile['id'].toString();
+                    final isSelected = selectedTileIds.contains(id);
+                    return _roomTile(tile, tileWidth, isSelected, !busy && myTurn && state['phase'] == 'discard'
+                      ? () {
+                        if (widget.mode == GameMode.okey101) {
+                          setState(() { if (isSelected) { selectedTileIds.remove(id); } else { selectedTileIds.add(id); } });
+                        } else {
+                          act('discard', {'tileId': tile['id']});
+                        }
+                      }
+                      : null);
+                  },
                 )),
               ]),
             ),
