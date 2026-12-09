@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Shared two-row Okey rack used by practice bots and online tables.
-/// Drag targets use absolute hand indexes, so tiles can move between rows.
+/// Shared Okey rack used by practice bots and online tables.
+/// Set maxPerRow to 14 for a classic single-row hand or 11 for 101's two rows.
 class OkeyTwoRowRack<T> extends StatefulWidget {
   const OkeyTwoRowRack({
     super.key,
@@ -102,7 +102,9 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
             HapticFeedback.selectionClick();
             setState(() { draggingIndex = index; hoveringIndex = null; });
           },
-          onDraggableCanceled: (_, __) => setState(() { draggingIndex = null; hoveringIndex = null; }),
+          onDraggableCanceled: (_, __) {
+                if (mounted) setState(() { draggingIndex = null; hoveringIndex = null; });
+              },
           onDragEnd: (_) {
             if (mounted) setState(() { draggingIndex = null; hoveringIndex = null; });
           },
