@@ -11,6 +11,7 @@ import '../data/supabase_config.dart';
 import '../domain/game_mode.dart';
 import 'local_bot_table_screen.dart';
 import 'widgets/okey_tile_face.dart';
+import 'widgets/okey_drag_rack.dart';
 
 const gold = Color(0xFFD8B66A);
 const panel = Color(0xFF102A24);
@@ -1089,14 +1090,22 @@ class _RoomScreenState extends State<RoomScreen> {
                     child: Text('HAZIR PER: ${draftMelds.length}', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800))),
                 ]),
                 const SizedBox(height: 3),
-                Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: hand.map((raw) {
-                    final tile = Map<String, dynamic>.from(raw as Map);
-                    final id = tile['id'].toString();
-                    final selected = selectedTileIds.contains(id);
-                    return Padding(padding: const EdgeInsets.symmetric(horizontal: 1),
-                      child: _roomTile(tile, tileWidth, selected, !busy && myTurn && state['phase'] == 'discard'
+                Expanded(child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: OkeyDragRack<dynamic>(
+                    items: hand,
+                    itemKey: (raw) => (raw as Map)['id'].toString(),
+                    onReorder: (from, to) {
+                      setState(() {
+                        final moved = hand.removeAt(from);
+                        hand.insert(to, moved);
+                      });
+                    },
+                    itemBuilder: (context, raw, index) {
+                      final tile = Map<String, dynamic>.from(raw as Map);
+                      final id = tile['id'].toString();
+                      final selected = selectedTileIds.contains(id);
+                      return _roomTile(tile, tileWidth, selected, !busy && myTurn && state['phase'] == 'discard'
                         ? () {
                           if (widget.mode == GameMode.okey101) {
                             setState(() { if (selected) { selectedTileIds.remove(id); } else { selectedTileIds.add(id); } });
@@ -1104,9 +1113,10 @@ class _RoomScreenState extends State<RoomScreen> {
                             act('discard', {'tileId': tile['id']});
                           }
                         }
-                        : null));
-                  }).toList(),
-                ))),
+                        : null);
+                    },
+                  ),
+                )),
               ]),
             ),
             if (widget.mode == GameMode.okey101) Padding(
