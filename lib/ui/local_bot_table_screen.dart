@@ -147,8 +147,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         final value = meldValue(meld);
         final remainingPotential = natural
             .where((tile) => !nextUsed.contains(tile.id))
-            .fold<int>(0, (sum, tile) => sum + tile.number!);
-        if (total + value + remainingPotential < target) continue;
+            .fold<int>(0, (sum, tile) => sum + tile.number!);        if (total + value + remainingPotential < target) continue;
         search(i + 1, nextUsed, [...chosen, meld], total + value);
       }
     }
@@ -297,8 +296,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   List<OkeyTile> get sortedHand {
-    final tiles = hand.toList();
-    tiles.sort((a, b) {
+    final tiles = hand.toList();    tiles.sort((a, b) {
       if (a.isFalseJoker != b.isFalseJoker) return a.isFalseJoker ? 1 : -1;
       final c = (a.color?.index ?? 4).compareTo(b.color?.index ?? 4);
       return c != 0 ? c : (a.number ?? 0).compareTo(b.number ?? 0);
@@ -447,8 +445,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
 
   Widget indicatorTile() => Column(mainAxisSize: MainAxisSize.min, children: [
     IgnorePointer(child: face(deal!.indicator, width: 30, compact: true)),
-    const SizedBox(height: 3),
-    const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 3),    const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w900)),
     Text('OKEY: ${joker.color.name.toUpperCase()} ${joker.number}', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
   ]);
 
@@ -579,7 +576,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   Widget rack() => SizedBox(
-    height: 145,
+    height: 112,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 5),
       child: Container(
@@ -597,8 +594,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
             BoxShadow(color: gold.withValues(alpha: .18), blurRadius: 12, spreadRadius: 1),
             const BoxShadow(color: Color(0x66FFF0C8), blurRadius: 1, spreadRadius: -1, offset: Offset(0, 1)),
           ],
-        ),
-        child: Column(children: [
+        ),        child: Column(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
             child: Row(children: [
@@ -618,7 +614,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                 final tiles = sortedHand;
                 // 101 starts with 22 tiles: keep the full hand visible in two
                 // balanced rows of 11 instead of creating a cramped third row.
-                final tilesPerRow = is101 ? 11 : 8;
+                final tilesPerRow = is101 ? 11 : 14;
                 final tileWidth = ((box.maxWidth - 34) / tilesPerRow)
                     .clamp(is101 ? 27.0 : 34.0, is101 ? 43.0 : 47.0)
                     .toDouble();
@@ -627,7 +623,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                   itemKey: (tile) => tile.id.toString(),
                   maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: is101 ? 55 : 60,
+                  rowHeight: is101 ? 47 : 58,
                   rowGap: 0,
                   onReorder: reorderRack,
                   itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
@@ -665,30 +661,56 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     );
   }
 
-  Widget actions() => Container(height: 48, padding: const EdgeInsets.fromLTRB(10, 4, 10, 6), decoration: BoxDecoration(
-    gradient: const LinearGradient(colors: [Color(0xFF0B2119), Color(0xFF06140F)]),
-    border: Border(top: BorderSide(color: gold.withValues(alpha: .22))),
-    boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 10, offset: Offset(0, -3))],
-  ), child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [
-    actionButton('ORTADAN ÇEK', Icons.layers, canDraw && wall > 0 ? () => draw() : null),
-    const SizedBox(width: 5), actionButton('YERDEN ÇEK', Icons.file_download, canDraw && discards.isNotEmpty ? () => draw(fromDiscard: true) : null, soft: true),
-    if (is101) ...[
-      const SizedBox(width: 5), actionButton('PER EKLE', Icons.add_circle_outline, round101!.phase == Okey101TurnPhase.action && selected.length >= 3 ? addMeld : null, soft: true),
-      const SizedBox(width: 5), actionButton('101 AÇ', Icons.auto_awesome, drafts.isNotEmpty && round101!.phase == Okey101TurnPhase.action ? openMelds : null),
-      if (round101!.openedSeats.contains(0)) ...[
-        const SizedBox(width: 5), actionButton('PERE EKLE', Icons.playlist_add, selectedTableMeldIndex != null && selected.isNotEmpty && canDiscard ? extendSelectedMeld : null, soft: true),
-      ],
-      const SizedBox(width: 5), actionButton('SEÇİLİ TAŞI AT', Icons.north_east, canDiscard && selected.length == 1 ? () => throwTile(hand.firstWhere((t) => t.id == selected.first)) : null, soft: true),
-    ],
-    const SizedBox(width: 8), if (is101 && drafts.isNotEmpty) Text(drafts.length.toString() + ' PER HAZIR', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
-    if (busy) const Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))),
-  ])));
+  Widget actions() {
+    if (!is101) return const SizedBox.shrink();
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF0B2119), Color(0xFF06140F)]),
+        border: Border(top: BorderSide(color: gold.withValues(alpha: .22))),
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        actionButton('PER EKLE', Icons.add_circle_outline,
+          round101!.phase == Okey101TurnPhase.action && selected.length >= 3 ? addMeld : null, soft: true),
+        const SizedBox(width: 8),
+        actionButton('101 AÇ', Icons.auto_awesome,
+          drafts.isNotEmpty && round101!.phase == Okey101TurnPhase.action ? openMelds : null),
+        if (round101!.openedSeats.contains(0)) ...[
+          const SizedBox(width: 8),
+          actionButton('PERE EKLE', Icons.playlist_add,
+            selectedTableMeldIndex != null && selected.isNotEmpty && canDiscard ? extendSelectedMeld : null, soft: true),
+        ],
+        if (drafts.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          Text('${drafts.length} PER HAZIR',
+            style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+        ],
+      ]),
+    );
+  }
 
-  Widget actionButton(String label, IconData icon, VoidCallback? onPressed, {bool soft = false}) => SizedBox(height: 33, child: FilledButton.tonal(
-    onPressed: busy || finished ? null : onPressed,
-    style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10), backgroundColor: soft ? Colors.white.withValues(alpha: .07) : gold, foregroundColor: soft ? Colors.white70 : bg, disabledBackgroundColor: Colors.white.withValues(alpha: .035), disabledForegroundColor: Colors.white24, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: soft ? Colors.white12 : gold))),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 13), const SizedBox(width: 4), Text(label, style: const TextStyle(fontSize: 8, letterSpacing: .3, fontWeight: FontWeight.w900))]),
-  ));
+  Widget actionButton(String label, IconData icon, VoidCallback? onPressed, {bool soft = false}) => SizedBox(
+    height: 33,
+    child: FilledButton.tonal(
+      onPressed: busy || finished ? null : onPressed,
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        backgroundColor: soft ? Colors.white.withValues(alpha: .07) : gold,
+        foregroundColor: soft ? Colors.white70 : bg,
+        disabledBackgroundColor: Colors.white.withValues(alpha: .035),
+        disabledForegroundColor: Colors.white24,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: soft ? Colors.white12 : gold),
+        ),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 13), const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 8, letterSpacing: .3, fontWeight: FontWeight.w900)),
+      ]),
+    ),
+  );
 
   Widget pill(String label, IconData icon) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .045), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white12)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 11, color: gold), const SizedBox(width: 4), Text(label, style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800, letterSpacing: .6))]));
 }
