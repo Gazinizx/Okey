@@ -37,3 +37,5 @@ Verified latest bot strategy CI passed. Build Android test APK from current main
 Rack polish + drag discard + center draw animation build
 
 Build request after verified landscape rack, tactile slots, direct center/discard draw, drag-to-table discard, and center-to-rack practice draw animation. Source: 190f0e7402b89be29f0ca4a1381ba85cecfc1d40.
+
+Build request for verified latest landscape rack selection and premium recessed rack fixes. Source: c52f0b8d2a2340e7c6effc9fe5f17acb5d75f0cd. Requested: 2026-12-10.
