@@ -120,9 +120,15 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     if (!finished && mounted) setState(() => message = 'Sıra sende. Taş çek.');
   }
 
+  Set<int> get draftedTileIds => drafts.expand((meld) => meld).map((tile) => tile.id).toSet();
+
   void tapTile(OkeyTile tile) {
-    if (!myTurn || busy) return;
-    if (!is101 && canDiscard) { throwTile(tile); return; }
+    if (!myTurn || busy || !canDiscard) return;
+    if (draftedTileIds.contains(tile.id)) {
+      setState(() => message = 'Bu taş hazırladığın per içinde.');
+      return;
+    }
+    if (!is101) { throwTile(tile); return; }
     setState(() { if (!selected.add(tile.id)) selected.remove(tile.id); });
   }
 
@@ -357,9 +363,9 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 9)),
                 if (is101 && round101!.tableMelds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: Text('MASADA ${round101!.tableMelds.length} PER', style: const TextStyle(color: Colors.white70, fontSize: 8))),
-                const SizedBox(height: 7), Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 9)),
+                if (is101 && drafts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${drafts.length} PER HAZIR · ${draftedTileIds.length} TAŞ AYRILDI', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w800))),
+                Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 9)),
               ],
             ]),
           ))),
@@ -441,7 +447,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutBack,
                     builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-                    child: face(tile, width: tileWidth, selected: selected.contains(tile.id)),
+                    child: face(tile, width: tileWidth, selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
                   ),
                 );
               }),
