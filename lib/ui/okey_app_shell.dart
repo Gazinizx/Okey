@@ -1055,9 +1055,6 @@ class _RoomScreenState extends State<RoomScreen> {
           'jokerAssignments': {for (final id in selectedTileIds) if (jokerAssignments.containsKey(id)) id: jokerAssignments[id]},
         })),
       const SizedBox(width: 5),
-      _roomButton('SEÇİLİ TAŞI AT', Icons.north_east_rounded,
-        !myTurn || selectedTileIds.length != 1 ? null : () => act('discard', {'tileId': selectedTileIds.first})),
-      const SizedBox(width: 5),
       _roomButton('TEMİZLE', Icons.clear_rounded, () => setState(() { selectedTileIds.clear(); draftMelds.clear(); selectedMeldIndex = null; })),
     ]));
   }
