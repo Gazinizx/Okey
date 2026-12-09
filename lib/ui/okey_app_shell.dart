@@ -387,7 +387,7 @@ class _RoomScreenState extends State<RoomScreen> {
     return Container(height: 142, margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const RadialGradient(colors: [Color(0xFF1B654C), Color(0xFF0A3025)]), border: Border.all(color: gold.withValues(alpha: .4))),
       child: Stack(children: [
-        Positioned.fill(child: Center(child: Container(width: 180, height: 62, decoration: BoxDecoration(color: const Color(0xFF0B3A2B), borderRadius: BorderRadius.circular(40), border: Border.all(color: gold.withValues(alpha: .24))), child: const Center(child: Text('OKEY MASASI', style: TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 10))))),
+        Positioned.fill(child: Center(child: Container(width: 180, height: 62, decoration: BoxDecoration(color: const Color(0xFF0B3A2B), borderRadius: BorderRadius.circular(40), border: Border.all(color: gold.withValues(alpha: .24))), child: const Center(child: Text('OKEY MASASI', style: TextStyle(color: gold, fontWeight: FontWeight.w900, letterSpacing: 2, fontSize: 10)))))),
         Align(alignment: Alignment.topCenter, child: Padding(padding: const EdgeInsets.only(top: 5), child: seat(top))),
         Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 5), child: seat(left))),
         Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(right: 5), child: seat(right))),

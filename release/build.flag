@@ -8,3 +8,5 @@ Build request for verified premium bot-table commit 3e3fd4bc34c5b0ecf191912124af
 rack-premium-2026-12-09
 
 Room seat compass, animated draw/discard tiles, persistent room chat with private partner channel.
+
+Fix animated discard and seat-map widget syntax after analyzer feedback.

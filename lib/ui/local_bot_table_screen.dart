@@ -245,7 +245,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                 child: discards.isEmpty
                     ? const Icon(Icons.layers_rounded, color: Colors.white30, key: ValueKey('empty-discard'))
                     : KeyedSubtree(key: ValueKey(discards.last.id), child: face(discards.last, compact: true)),
-              ))),
+              )))),
               const SizedBox(width: 13),
               _centerStack(
                 'KALAN',
