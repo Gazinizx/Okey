@@ -1074,7 +1074,12 @@ class _RoomScreenState extends State<RoomScreen> {
         final tilesPerRow = is101 ? 11 : 14;
         final tileWidth = count == 0
             ? 38.0
-            : ((constraints.maxWidth - 34) / tilesPerRow).clamp(24.0, 43.0).toDouble();
+            : ((constraints.maxWidth - 10) / tilesPerRow)
+                .clamp(is101 ? 25.0 : 21.0, is101 ? 43.0 : 42.0)
+                .toDouble();
+        final tileHeight = is101
+            ? 50.0
+            : (tileWidth * 1.58).clamp(36.0, 58.0).toDouble();
         return Column(children: [
           Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _roomHeader()),
           if (error != null) Container(width: double.infinity, margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
@@ -1189,7 +1194,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   itemKey: (raw) => (raw as Map)['id'].toString(),
                   maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: is101 ? 58 : 66,
+                  rowHeight: is101 ? 58 : tileHeight + 8,
                   rowGap: 0,
                   onReorder: (from, to) {
                     setState(() {
@@ -1217,7 +1222,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               });
                             }
                           : null,
-                      height: is101 ? 50 : 58,
+                      height: tileHeight,
                     );
                   },
                 )),
