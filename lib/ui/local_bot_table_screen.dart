@@ -241,14 +241,6 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     final color = switch (tile.color) { TileColor.red => 'K', TileColor.blue => 'M', TileColor.black => 'S', TileColor.yellow => 'A', null => '?' };
     return '$color${tile.number ?? ''}';
   }
-
-  Widget _tableMark() => Container(width: 5, height: 5, decoration: BoxDecoration(color: gold.withValues(alpha: .55), shape: BoxShape.circle, boxShadow: [BoxShadow(color: gold.withValues(alpha: .25), blurRadius: 4)]));
-
-  Widget _centerStack(String label, Widget child) => Column(mainAxisSize: MainAxisSize.min, children: [
-    Text(label, style: const TextStyle(color: Colors.white54, fontSize: 7, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
-    const SizedBox(height: 4),
-    child,
-  ]);
   Widget rack() => SizedBox(
     height: 81,
     child: Padding(
