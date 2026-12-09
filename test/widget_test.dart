@@ -26,8 +26,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('OKEY'), findsOneWidget);
-    expect(find.text('E-posta'), findsOneWidget);
+    expect(find.text('E-posta adresi'), findsOneWidget);
     expect(find.text('Şifre'), findsOneWidget);
-    expect(find.text('Giriş yap'), findsOneWidget);
+    expect(find.text('MASAYA GİRİŞ YAP'), findsOneWidget);
   });
 }

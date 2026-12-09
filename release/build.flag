@@ -16,3 +16,5 @@ Premium welcome/auth flow, animated lobby, game mode cards and player profile na
 Premium online room table layout, player compass, animated tile rack and turn HUD.
 
 Final UI polish build trigger after removing collection-only extension.
+
+Update welcome screen widget test labels to match the redesigned sign-in screen.
