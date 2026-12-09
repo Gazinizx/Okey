@@ -28,6 +28,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   final Set<int> selected = {};
   List<int> rackOrder = [];
   final List<Okey101Meld> drafts = [];
+  int? selectedTableMeldIndex;
   bool busy = false, finished = false;
   String message = 'İlk taşı at.';
   int handNo = 1;
@@ -67,7 +68,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       classic = ClassicRoundState.fromDeal(deal!);
       round101 = null;
     }
-    selected.clear(); rackOrder.clear(); drafts.clear(); finished = false; busy = false;
+    selected.clear(); rackOrder.clear(); drafts.clear(); selectedTableMeldIndex = null; finished = false; busy = false;
     message = 'Sen dağıtıcısın. İlk taşı at.';
     setState(() {});
   }
@@ -226,6 +227,33 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       round101 = round101!.layMelds(melds: drafts, joker: joker);
       setState(() { drafts.clear(); selected.clear(); message = 'Perlerin açıldı. Şimdi bir taş at.'; });
     } catch (e) { setState(() => message = e.toString().replaceFirst('ArgumentError: ', '')); }
+  }
+
+  void extendSelectedMeld() {
+    final index = selectedTableMeldIndex;
+    if (!is101 || index == null || selected.isEmpty || busy) return;
+    final additions = hand.where((tile) => selected.contains(tile.id)).toList();
+    final existing = round101!.tableMelds[index];
+    final combined = _buildMeld([...existing.tiles, ...additions]);
+    if (combined == null) {
+      setState(() => message = 'Seçtiğin taşlar bu peri tamamlamıyor.');
+      return;
+    }
+    try {
+      round101 = round101!.extendMeld(
+        meldIndex: index,
+        tiles: additions,
+        joker: joker,
+        jokerAssignments: combined.jokerAssignments,
+      );
+      setState(() {
+        selected.clear();
+        selectedTableMeldIndex = null;
+        message = 'Taşlar masadaki pere eklendi.';
+      });
+    } catch (e) {
+      setState(() => message = e.toString().replaceFirst('ArgumentError: ', ''));
+    }
   }
 
   List<OkeyTile> get sortedHand {
@@ -461,7 +489,30 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                if (is101 && round101!.tableMelds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 5), child: Text('MASADA ${round101!.tableMelds.length} PER', style: const TextStyle(color: Colors.white70, fontSize: 8))),
+                if (is101 && round101!.tableMelds.isNotEmpty)
+                  SizedBox(
+                    height: 35,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      shrinkWrap: true,
+                      children: [
+                        for (var i = 0; i < round101!.tableMelds.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: ChoiceChip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text('PER ${i + 1} · ${round101!.tableMelds[i].tiles.map(tileLabel).join(' ')}'),
+                              selected: selectedTableMeldIndex == i,
+                              onSelected: round101!.openedSeats.contains(0) ? (_) => setState(() => selectedTableMeldIndex = i) : null,
+                              selectedColor: gold.withValues(alpha: .28),
+                              backgroundColor: const Color(0x663A5948),
+                              labelStyle: TextStyle(color: selectedTableMeldIndex == i ? gold : Colors.white70, fontSize: 8, fontWeight: FontWeight.w800),
+                              side: BorderSide(color: selectedTableMeldIndex == i ? gold : Colors.white24),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 if (is101 && drafts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${drafts.length} PER HAZIR · ${draftedTileIds.length} TAŞ AYRILDI', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w800))),
                 Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white60, fontSize: 9)),
               ],
@@ -584,6 +635,9 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     if (is101) ...[
       const SizedBox(width: 5), actionButton('PER EKLE', Icons.add_circle_outline, round101!.phase == Okey101TurnPhase.action && selected.length >= 3 ? addMeld : null, soft: true),
       const SizedBox(width: 5), actionButton('101 AÇ', Icons.auto_awesome, drafts.isNotEmpty && round101!.phase == Okey101TurnPhase.action ? openMelds : null),
+      if (round101!.openedSeats.contains(0)) ...[
+        const SizedBox(width: 5), actionButton('PERE EKLE', Icons.playlist_add, selectedTableMeldIndex != null && selected.isNotEmpty && canDiscard ? extendSelectedMeld : null, soft: true),
+      ],
       const SizedBox(width: 5), actionButton('SEÇİLİ TAŞI AT', Icons.north_east, canDiscard && selected.length == 1 ? () => throwTile(hand.firstWhere((t) => t.id == selected.first)) : null, soft: true),
     ],
     const Spacer(), if (is101 && drafts.isNotEmpty) Text(drafts.length.toString() + ' PER HAZIR', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
