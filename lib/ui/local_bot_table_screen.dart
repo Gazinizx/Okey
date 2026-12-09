@@ -229,8 +229,30 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       setState(() => message = 'Bu taş hazırladığın per içinde.');
       return;
     }
-    if (!is101) { throwTile(tile); return; }
-    setState(() { if (!selected.add(tile.id)) selected.remove(tile.id); });
+    setState(() {
+      if (!selected.add(tile.id)) {
+        selected.remove(tile.id);
+      } else if (!is101) {
+        selected.removeWhere((id) => id != tile.id);
+      }
+      message = selected.contains(tile.id)
+          ? 'Taş seçildi. Atma alanına dokun veya taşı sürükle.'
+          : 'Taş seçimi kaldırıldı.';
+    });
+  }
+
+  void discardSelectedTile() {
+    if (!canDiscard || busy || selected.length != 1) {
+      setState(() => message = 'Atmak için önce tek bir taş seç.');
+      return;
+    }
+    final id = selected.single;
+    final tile = hand.where((item) => item.id == id).firstOrNull;
+    if (tile == null) {
+      setState(() => selected.clear());
+      return;
+    }
+    throwTile(tile);
   }
 
   Okey101Meld? _buildMeld(List<OkeyTile> tiles) {
@@ -598,6 +620,44 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
               ],
             ]),
           ))),
+          if (!is101 && canDiscard)
+            Positioned(
+              right: 18,
+              bottom: 18,
+              child: DragTarget<int>(
+                onWillAcceptWithDetails: (details) =>
+                    details.data >= 0 && details.data < sortedHand.length,
+                onAcceptWithDetails: (details) =>
+                    throwTile(sortedHand[details.data]),
+                builder: (context, candidates, rejected) => GestureDetector(
+                  onTap: selected.length == 1 ? discardSelectedTile : null,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: candidates.isNotEmpty || selected.length == 1
+                          ? const Color(0xFFE5C47B)
+                          : const Color(0xCC071511),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: gold, width: 1.2),
+                      boxShadow: const [
+                        BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 3)),
+                      ],
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.south_east_rounded, size: 15,
+                        color: candidates.isNotEmpty || selected.length == 1 ? bg : gold),
+                      const SizedBox(width: 5),
+                      Text(candidates.isNotEmpty ? 'BIRAK' : 'TAŞI AT',
+                        style: TextStyle(
+                          color: candidates.isNotEmpty || selected.length == 1 ? bg : gold,
+                          fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7,
+                        )),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
           if (busy) const Positioned(right: 16, top: 12, child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: gold))),
           if (finished) Positioned(bottom: 8, left: 0, right: 0, child: Center(child: FilledButton(onPressed: () { handNo++; newHand(); }, child: const Text('YENİ EL')))),
         ]),
@@ -674,12 +734,11 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutBack,
                     builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-                    child: Draggable<int>(
-                      data: index,
-                      maxSimultaneousDrags: canDiscard && !busy && !draftedTileIds.contains(tile.id) ? 1 : 0,
-                      feedback: Material(color: Colors.transparent, child: face(tile, width: tileWidth, height: is101 ? 45 : 58, selected: true)),
-                      childWhenDragging: Opacity(opacity: .35, child: face(tile, width: tileWidth, height: is101 ? 45 : 58, selected: selected.contains(tile.id))),
-                      child: face(tile, width: tileWidth, height: is101 ? 45 : 58, selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
+                    child: face(
+                      tile,
+                      width: tileWidth,
+                      height: is101 ? 45 : 58,
+                      selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id),
                     ),
                   ),
                 );
