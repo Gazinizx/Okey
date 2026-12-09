@@ -598,7 +598,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                     builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
                     child: Draggable<int>(
                       data: index,
-                      maxSimultaneousDrags: canDiscard && !busy ? 1 : 0,
+                      maxSimultaneousDrags: canDiscard && !busy && !draftedTileIds.contains(tile.id) ? 1 : 0,
                       feedback: Material(color: Colors.transparent, child: face(tile, width: tileWidth, selected: true)),
                       childWhenDragging: Opacity(opacity: .35, child: face(tile, width: tileWidth, selected: selected.contains(tile.id))),
                       child: face(tile, width: tileWidth, selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
