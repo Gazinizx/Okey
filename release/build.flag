@@ -32,3 +32,5 @@ Shared two-row rack used by online and bot games, cross-row drag reorder, and dr
 Premium black-gold-emerald bot table, raised ivory tiles, landscape rack and polished controls. Build request for commit 92288620bc11ab3e8d2dd94b8eebfb880e35cf01.
 
 Premium playable table update: visible clickable center stock, discard stack, indicator and joker display, opponent tile backs and seat status. Source commit 615d8461e6ef645972220085579ee6e270fde237.
+
+Verified latest bot strategy CI passed. Build Android test APK from current main.
