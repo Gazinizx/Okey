@@ -127,20 +127,29 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
 
   List<Okey101Meld>? _botOpening(List<OkeyTile> tiles, {required bool alreadyOpened}) {
     final candidates = _botMeldCandidates(tiles);
+    int meldValue(Okey101Meld meld) =>
+        meld.tiles.fold<int>(0, (sum, tile) => sum + tile.number!);
+    candidates.sort((a, b) => meldValue(b).compareTo(meldValue(a)));
+    final natural = tiles.where((tile) => !joker.isJoker(tile) && !tile.isFalseJoker).toList();
+    final target = alreadyOpened ? 1 : 101;
     List<Okey101Meld>? result;
-    var best = -1;
     void search(int index, Set<int> used, List<Okey101Meld> chosen, int total) {
-      if (total >= (alreadyOpened ? 1 : 101)) {
-        if (total > best) { best = total; result = List.of(chosen); }
+      if (total >= target) {
+        result = List.of(chosen);
         return;
       }
-      if (index >= candidates.length || total + 130 < (alreadyOpened ? 1 : 101)) return;
-      for (var i = index; i < candidates.length; i++) {
+      if (index >= candidates.length || result != null) return;
+      for (var i = index; i < candidates.length && result == null; i++) {
         final meld = candidates[i];
         final ids = meld.tiles.map((tile) => tile.id).toSet();
         if (ids.any(used.contains)) continue;
-        final value = meld.tiles.fold<int>(0, (sum, tile) => sum + tile.number!);
-        search(i + 1, {...used, ...ids}, [...chosen, meld], total + value);
+        final nextUsed = {...used, ...ids};
+        final value = meldValue(meld);
+        final remainingPotential = natural
+            .where((tile) => !nextUsed.contains(tile.id))
+            .fold<int>(0, (sum, tile) => sum + tile.number!);
+        if (total + value + remainingPotential < target) continue;
+        search(i + 1, nextUsed, [...chosen, meld], total + value);
       }
     }
     search(0, <int>{}, <Okey101Meld>[], 0);
