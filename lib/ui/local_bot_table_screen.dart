@@ -450,16 +450,11 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     width: width, height: height,
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(5),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFF386B52), Color(0xFF123B2C), Color(0xFF09251C)]),
-      border: Border.all(color: const Color(0xFFD8B66A), width: 1),
+      border: Border.all(color: const Color(0xFFD8B66A), width: .8),
       boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 3))],
     ),
-    child: Container(
-      margin: const EdgeInsets.all(3),
-      decoration: BoxDecoration(border: Border.all(color: gold.withValues(alpha: .65), width: .7), borderRadius: BorderRadius.circular(3)),
-      child: const Center(child: Icon(Icons.diamond_outlined, color: Color(0xFFD8B66A), size: 12)),
-    ),
+    clipBehavior: Clip.antiAlias,
+    child: Image.asset('assets/online_okey/tile_back.png', fit: BoxFit.fill),
   );
 
   Widget stockPile() => GestureDetector(
@@ -635,11 +630,9 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [0, .12, .55, 1],
-            colors: [Color(0xFFE7C98E), Color(0xFF8A6038), Color(0xFF4A2D1D), Color(0xFF21140F)],
+          image: const DecorationImage(
+            image: AssetImage('assets/online_okey/board_wood.png'),
+            repeat: ImageRepeat.repeat,
           ),
           border: Border.all(color: const Color(0xFFE8CB91), width: 1.35),
           boxShadow: [

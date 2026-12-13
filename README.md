@@ -72,3 +72,10 @@ Premium online Okey platform for Android and iOS.
 - 101 round scoring has a configurable domain calculator: winner penalty, unopened-player multiplier and special-finish multiplier are policy settings rather than hard-coded table rules. It calculates penalties from each player's remaining hand and the indicator-derived false-joker value. The 101 round state now invokes this calculator automatically when a player wins by discarding their final tile and exposes the immutable score result. Focused tests cover scoring policies and verify that round completion produces four-player scores. This remains local domain logic; trusted server settlement and persistent score/coin ledgers are not yet implemented.
 - 101 later-turn layoff/extension rule variants, pair-opening variants, full configurable table-rule selection, online matchmaking, authentication and coin transactions remain unimplemented.
 - Android/iOS release builds and device-level multiplayer tests are still outstanding.
+
+
+## Legacy Android Okey reference
+
+- The original [OnlineOkeyAndroid](https://github.com/irmakcan/OnlineOkeyAndroid) source is pinned as a Git submodule at `legacy/OnlineOkeyAndroid` for reference and attribution.
+- Its original Java/AndEngine application is a separate legacy Android client; it is **not** compiled into this Flutter app. Its board, tile-back, tile-face and false-joker artwork is reused by the Flutter practice table.
+- The upstream project is licensed under WTFPL; its license remains in the submodule's `COPYING` file.

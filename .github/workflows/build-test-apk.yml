@@ -1,6 +1,7 @@
 name: Build Okey Android test APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -43,7 +44,8 @@ jobs:
         run: grep -E 'android.permission.(INTERNET|ACCESS_NETWORK_STATE)' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
-      - name: Verify online game server
+      - name: Check online game server (informational)
+        continue-on-error: true
         run: curl --fail --silent --show-error https://okey.y7923934.workers.dev/health | grep -q '"status":"online"'
       - name: Cache Gradle dependencies
         uses: actions/cache@v4

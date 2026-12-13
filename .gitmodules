@@ -1,0 +1,3 @@
+[submodule "legacy/OnlineOkeyAndroid"]
+	path = legacy/OnlineOkeyAndroid
+	url = https://github.com/irmakcan/OnlineOkeyAndroid.git

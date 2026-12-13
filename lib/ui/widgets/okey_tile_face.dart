@@ -35,11 +35,9 @@ class OkeyTileFace extends StatelessWidget {
         margin: EdgeInsets.only(bottom: selected ? 7 : 0),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            stops: [0, .12, .48, .84, 1],
-            colors: [Color(0xFFFFFFFF), Color(0xFFFFFDF6), Color(0xFFF5F0E4), Color(0xFFE7DECE), Color(0xFFCFC2AE)],
+          image: const DecorationImage(
+            image: AssetImage('assets/online_okey/tile.png'),
+            fit: BoxFit.fill,
           ),
           border: Border.all(
             color: selected ? const Color(0xFFFFD875) : const Color(0xFF9D907C),
@@ -69,7 +67,7 @@ class OkeyTileFace extends StatelessWidget {
               ),
               Center(
                 child: isFalseJoker
-                    ? Text('★', style: TextStyle(color: const Color(0xFF29252F), fontSize: height * .48, fontWeight: FontWeight.w900, shadows: const [Shadow(color: Colors.white, blurRadius: 2)]))
+                    ? Image.asset('assets/online_okey/fake_joker.png', width: width * .78, height: height * .78, fit: BoxFit.contain)
                     : FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
