@@ -42,7 +42,7 @@ class LocalPracticeHome extends StatelessWidget {
         gradient: RadialGradient(
           center: Alignment.topCenter,
           radius: 1.25,
-          colors: [Color(0xFF1A4935), Color(0xFF081D16), Color(0xFF050F0C)],
+          colors: [Color(0xFF16718A), Color(0xFF092E49), Color(0xFF061526)],
         ),
       ),
       child: SafeArea(
@@ -229,11 +229,11 @@ class _AuthScreenState extends State<AuthScreen> {
         const Positioned.fill(child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF0B2C23), Color(0xFF061713), Color(0xFF081D19)]),
+              colors: [Color(0xFF0B4662), Color(0xFF082A45), Color(0xFF061526)]),
           ),
         )),
-        Positioned(top: -90, right: -70, child: _glow(250, const Color(0xFF287957).withValues(alpha: .16))),
-        Positioned(bottom: -110, left: -90, child: _glow(270, gold.withValues(alpha: .08))),
+        Positioned(top: -90, right: -70, child: _glow(250, const Color(0xFF36A9C7).withValues(alpha: .20))),
+        Positioned(bottom: -110, left: -90, child: _glow(270, const Color(0xFF43B8D0).withValues(alpha: .10))),
         SafeArea(child: Center(child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
           child: ConstrainedBox(
@@ -257,7 +257,7 @@ class _AuthScreenState extends State<AuthScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xE6102923),
+                  color: const Color(0xE60A2940),
                   borderRadius: BorderRadius.circular(26),
                   border: Border.all(color: gold.withValues(alpha: .28)),
                   boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .28), blurRadius: 28, offset: const Offset(0, 15))],
