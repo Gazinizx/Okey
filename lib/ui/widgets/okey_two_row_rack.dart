@@ -143,12 +143,14 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
             BoxShadow(color: Color(0x44F5D9A3), blurRadius: 1, offset: Offset(0, 1)),
           ],
         ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: indexes.map(_tile).toList(),
+        child: Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: indexes.map(_tile).toList(),
+            ),
           ),
         ),
       ));
