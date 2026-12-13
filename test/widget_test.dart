@@ -29,5 +29,6 @@ void main() {
     expect(find.text('E-posta adresi'), findsOneWidget);
     expect(find.text('Şifre'), findsOneWidget);
     expect(find.text('MASAYA GİRİŞ YAP'), findsOneWidget);
+    expect(find.text('ROBOTLARLA ANTRENMAN YAP'), findsOneWidget);
   });
 }
