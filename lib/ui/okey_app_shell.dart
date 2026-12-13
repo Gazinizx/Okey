@@ -21,7 +21,7 @@ class OkeyAppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!OkeySupabaseConfig.isConfigured) {
-      return const Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(28), child: Text('OKEY\n\nHesap ve çevrimiçi masa sistemini etkinleştirmek için Supabase Project URL ve Publishable key gerekiyor.', textAlign: TextAlign.center, style: TextStyle(fontSize: 18)))));
+      return const LocalPracticeHome();
     }
     return StreamBuilder<AuthState>(
       stream: OkeyAuthService().authChanges,
@@ -29,6 +29,134 @@ class OkeyAppShell extends StatelessWidget {
       builder: (context, snapshot) => snapshot.data?.session == null ? const AuthScreen() : const LobbyScreen(),
     );
   }
+}
+
+
+class LocalPracticeHome extends StatelessWidget {
+  const LocalPracticeHome({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: RadialGradient(
+          center: Alignment.topCenter,
+          radius: 1.25,
+          colors: [Color(0xFF1A4935), Color(0xFF081D16), Color(0xFF050F0C)],
+        ),
+      ),
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.workspace_premium_rounded, color: gold, size: 48),
+                  const SizedBox(height: 12),
+                  const Text('OKEY', textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFFFFE7B0), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 7)),
+                  const SizedBox(height: 7),
+                  const Text('ROBOTLARLA ANTRENMAN', textAlign: TextAlign.center,
+                    style: TextStyle(color: gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                  const SizedBox(height: 12),
+                  const Text('Çevrimiçi bağlantı gerektirmeden masaya otur ve oyunu dene.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5)),
+                  const SizedBox(height: 28),
+                  _PracticeModeCard(
+                    title: '101 OKEY',
+                    subtitle: '22 taş • 101 açılış • Per işleme',
+                    icon: Icons.auto_awesome_rounded,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const LocalBotTableScreen(mode: GameMode.okey101),
+                    )),
+                  ),
+                  const SizedBox(height: 13),
+                  _PracticeModeCard(
+                    title: 'KLASİK OKEY',
+                    subtitle: '14 taş • Gösterge • Okey ile bitiş',
+                    icon: Icons.grid_view_rounded,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const LocalBotTableScreen(mode: GameMode.classic),
+                    )),
+                  ),
+                  const SizedBox(height: 20),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.smart_toy_outlined, color: gold, size: 15),
+                      SizedBox(width: 7),
+                      Text('3 robot rakip • Ücretsiz antrenman', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Çevrimiçi hesap ve arkadaş masaları bağlantı ayarları tamamlandığında açılacak.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.5)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PracticeModeCard extends StatelessWidget {
+  const _PracticeModeCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: const Color(0xCC102A20),
+    borderRadius: BorderRadius.circular(18),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 19),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: gold.withValues(alpha: .55)),
+          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 15, offset: Offset(0, 7))],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 48, height: 48,
+              decoration: BoxDecoration(
+                color: gold.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: gold.withValues(alpha: .35)),
+              ),
+              child: Icon(icon, color: gold, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(color: Color(0xFFFFE7B0), fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                const SizedBox(height: 5),
+                Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              ],
+            )),
+            const Icon(Icons.arrow_forward_ios_rounded, color: gold, size: 16),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class AuthScreen extends StatefulWidget {
