@@ -335,7 +335,22 @@ class _AuthScreenState extends State<AuthScreen> {
                     textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 10)),
                 ]),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const LocalPracticeHome(),
+                )),
+                icon: const Icon(Icons.smart_toy_outlined, size: 17),
+                label: const Text('ROBOTLARLA ANTRENMAN YAP'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFFFE4AC),
+                  side: BorderSide(color: gold.withValues(alpha: .55)),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .7),
+                ),
+              ),
+              const SizedBox(height: 12),
               const Text('ÜCRETSİZ OYNA  ·  SANAL ÇİPLER  ·  DOSTLUK MASASI',
                 textAlign: TextAlign.center, style: TextStyle(color: Colors.white30, fontSize: 9, letterSpacing: 1)),
               if (size.height < 680) const SizedBox(height: 6),
