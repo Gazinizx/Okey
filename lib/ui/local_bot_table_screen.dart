@@ -714,23 +714,24 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
               padding: const EdgeInsets.fromLTRB(6, 1, 6, 4),
               child: LayoutBuilder(builder: (context, box) {
                 final tiles = sortedHand;
-                // 101 starts with 22 tiles: keep the full hand visible in two
-                // balanced rows of 11 instead of creating a cramped third row.
-                final tilesPerRow = is101 ? 11 : 14;
-                // Fit all 14 classic tiles into one visible row on narrow
-                // landscape phones; 101 keeps its two rows of eleven.
+                // Keep the 101 hand in exactly two rows, including the
+                // temporary 23rd tile after drawing. Split the rows evenly.
+                final tilesPerRow = is101
+                    ? (tiles.length > 22 ? (tiles.length / 2).ceil() : 11)
+                    : 14;
+                // Fit every tile in the available landscape width.
                 final tileWidth = ((box.maxWidth - 10) / tilesPerRow)
                     .clamp(is101 ? 25.0 : 21.0, is101 ? 43.0 : 42.0)
                     .toDouble();
                 final tileHeight = is101
-                    ? 45.0
+                    ? 43.0
                     : (tileWidth * 1.58).clamp(36.0, 58.0).toDouble();
                 return OkeyTwoRowRack<OkeyTile>(
                   items: tiles,
                   itemKey: (tile) => tile.id.toString(),
                   maxPerRow: tilesPerRow,
                   tileWidth: tileWidth,
-                  rowHeight: is101 ? 54 : tileHeight + 8,
+                  rowHeight: is101 ? 50 : tileHeight + 8,
                   rowGap: 1,
                   onReorder: reorderRack,
                   itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
