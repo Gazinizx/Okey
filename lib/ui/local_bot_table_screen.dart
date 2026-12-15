@@ -350,7 +350,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     return Scaffold(backgroundColor: bg, body: SafeArea(child: Container(
       decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.2, colors: [Color(0xFF183B2F), bg])),
       child: Stack(children: [
-        Column(children: [header(), opponents(), Expanded(child: table()), rack(), actions()]),
+        Column(children: [header(), Expanded(child: table()), rack(), actions()]),
         Positioned.fill(
           child: IgnorePointer(
             child: AnimatedAlign(
@@ -462,29 +462,28 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     child: Opacity(
       opacity: canDraw && wall > 0 ? 1 : .58,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(width: 58, height: 66, child: Stack(clipBehavior: Clip.none, children: [
-          Positioned(left: 4, top: 8, child: tileBack(width: 38, height: 48)),
-          Positioned(left: 8, top: 5, child: tileBack(width: 38, height: 48)),
-          Positioned(left: 12, top: 2, child: tileBack(width: 38, height: 48)),
+        SizedBox(width: 50, height: 49, child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(left: 3, top: 7, child: tileBack(width: 30, height: 38)),
+          Positioned(left: 7, top: 4, child: tileBack(width: 30, height: 38)),
+          Positioned(left: 11, top: 1, child: tileBack(width: 30, height: 38)),
           AnimatedPositioned(
             duration: const Duration(milliseconds: 420),
             curve: Curves.easeInOutCubic,
-            left: 14,
-            top: animatingDraw ? 48 : 7,
+            left: 13,
+            top: animatingDraw ? 39 : 5,
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 360),
               opacity: animatingDraw ? 1 : 0,
               child: Transform.rotate(
                 angle: animatingDraw ? .10 : 0,
-                child: tileBack(width: 30, height: 43),
+                child: tileBack(width: 25, height: 34),
               ),
             ),
           ),
         ])),
-        const SizedBox(height: 3),
-        const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
-        Text('$wall taş', style: const TextStyle(color: Colors.white60, fontSize: 8)),
-        if (canDraw) const Text('TAŞA DOKUN', style: TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 2),
+        const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .5)),
+        Text('$wall taş', style: const TextStyle(color: Colors.white60, fontSize: 7)),
       ]),
     ),
   );
@@ -492,23 +491,31 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   Widget discardStack() => GestureDetector(
     onTap: canDraw && discards.isNotEmpty && !busy ? () => draw(fromDiscard: true) : null,
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(width: 48, height: 58, child: Stack(alignment: Alignment.center, children: [
-        if (discards.length > 1) Transform.rotate(angle: -.12, child: tileBack(width: 34, height: 48)),
+      SizedBox(width: 40, height: 43, child: Stack(alignment: Alignment.center, children: [
+        if (discards.length > 1)
+          Transform.rotate(angle: -.12, child: tileBack(width: 27, height: 38)),
         if (discards.isNotEmpty)
-          IgnorePointer(child: Transform.rotate(angle: .08, child: face(discards.last, width: 32, compact: true))),
-        if (discards.isEmpty) tileBack(width: 34, height: 48),
+          IgnorePointer(child: Transform.rotate(
+            angle: .08,
+            child: face(discards.last, width: 25, height: 36),
+          )),
+        if (discards.isEmpty) tileBack(width: 27, height: 38),
       ])),
-      const SizedBox(height: 3),
-      const Text('ATILAN TAŞ', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 8, fontWeight: FontWeight.w900)),
-      Text(discards.isEmpty ? 'Boş' : 'Yerden al', style: const TextStyle(color: Colors.white60, fontSize: 8)),
+      const SizedBox(height: 2),
+      const Text('ATILAN TAŞ', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 7, fontWeight: FontWeight.w900)),
+      Text(discards.isEmpty ? 'Boş' : 'Yerden al',
+        style: const TextStyle(color: Colors.white60, fontSize: 7)),
     ]),
   );
 
   Widget indicatorTile() => Column(mainAxisSize: MainAxisSize.min, children: [
-    IgnorePointer(child: face(deal!.indicator, width: 30, compact: true)),
-    const SizedBox(height: 3),    const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w900)),
-    Text('OKEY: ${joker.color.name.toUpperCase()} ${joker.number}', style: const TextStyle(color: gold, fontSize: 8, fontWeight: FontWeight.w900)),
+    IgnorePointer(child: face(deal!.indicator, width: 25, height: 36)),
+    const SizedBox(height: 2),
+    const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 7, fontWeight: FontWeight.w900)),
+    Text('OKEY: ${joker.color.name.toUpperCase()} ${joker.number}',
+      style: const TextStyle(color: gold, fontSize: 7, fontWeight: FontWeight.w900)),
   ]);
+
   Widget seat(String name, int index) {
     final active = turn == index && !finished;
     final count = is101 ? round101!.hands[index].length : classic!.hands[index].length;
@@ -573,7 +580,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                 builder: (context, candidates, rejected) => AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   width: constraints.maxWidth * .62,
-                  height: constraints.maxHeight * .70,
+                  height: constraints.maxHeight * .78,
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                   decoration: BoxDecoration(
                     color: candidates.isNotEmpty
