@@ -553,7 +553,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
                             ),
                           ),
                       ])),
-                    else
+                    if (round101!.tableMelds.isEmpty)
                       Padding(padding: const EdgeInsets.only(top: 3), child: Text(message,
                         maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Color(0xFFD8E9D9), fontSize: 7))),
