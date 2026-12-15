@@ -36,7 +36,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   bool get is101 => widget.mode == GameMode.okey101;
   int get turn => is101 ? round101!.activeSeat : classic!.activeSeat;
   List<OkeyTile> get hand => is101 ? round101!.hands[0] : classic!.hands[0];
-  List<OkeyTile> get discards => is101 ? round101!.discardPile : classic!.discardPile;
+  List<OkeyTile> get discards => is101 ? round101!.availableDiscards : classic!.discardPile;
   int get wall => is101 ? round101!.drawPile.length : classic!.drawPile.length;
   bool get myTurn => !finished && turn == 0;
   bool get canDraw => myTurn && (is101 ? round101!.phase == Okey101TurnPhase.draw : classic!.phase == ClassicTurnPhase.draw);
@@ -398,34 +398,27 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   Widget topBar(bool compact) => Container(
-    height: compact ? 48 : 56,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [Color(0xFF090A12), Color(0xFF21172A), Color(0xFF090A12)]),
-      border: Border(bottom: BorderSide(color: const Color(0xFFE7B95B).withValues(alpha: .65))),
-      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 4))]),
+    height: compact ? 42 : 48,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(colors: [Color(0xFF160D08), Color(0xFF3A2415), Color(0xFF160D08)]),
+      border: Border(bottom: BorderSide(color: Color(0xFFD8AD68), width: 1)),
+      boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 9, offset: Offset(0, 3))],
+    ),
     child: Row(children: [
-      playerBadge('MELİS', 1, compact), const Spacer(),
+      const Icon(Icons.casino_rounded, color: Color(0xFFE8C78A), size: 18),
+      const SizedBox(width: 7),
+      const Text('OKEY 101', style: TextStyle(color: Color(0xFFFFE8BE), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+      const Spacer(),
       Container(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 18, vertical: 5),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF70431D), Color(0xFF2C1A16), Color(0xFF70431D)]),
-          borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFFFD77A), width: 1.1),
-          boxShadow: const [BoxShadow(color: Color(0x88E9A83E), blurRadius: 12, spreadRadius: 1)]),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD36B), size: 17),
-          const SizedBox(width: 6),
-          Text(finished ? 'EL TAMAMLANDI' : (myTurn ? 'SIRA SİZDE' : 'SIRA ROBOTTA'),
-            style: const TextStyle(color: Color(0xFFFFE8B2), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
-          const SizedBox(width: 7),
-          Container(width: 25, height: 25, alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF130F16),
-              border: Border.all(color: const Color(0xFFFFD77A), width: 1.2)),
-            child: Text(finished ? '✓' : (myTurn ? '30' : '…'),
-              style: const TextStyle(color: Color(0xFFFFD77A), fontSize: 10, fontWeight: FontWeight.w900))),
-        ]),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        decoration: BoxDecoration(color: const Color(0xFF102D21), borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE4C17E), width: .9)),
+        child: Text(finished ? 'EL TAMAMLANDI' : (myTurn ? 'SIRA SİZDE' : 'SIRA ROBOTTA'),
+          style: const TextStyle(color: Color(0xFFFFE5AE), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
       ),
-      const Spacer(), playerBadge('EMRE', 2, compact),
+      const Spacer(),
+      Text('EL $handNo', style: const TextStyle(color: Color(0xFFD7B77D), fontSize: 9, fontWeight: FontWeight.w800)),
     ]),
   );
 
@@ -481,98 +474,124 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   Widget table(bool compact) => Padding(
-    padding: EdgeInsets.fromLTRB(compact ? 5 : 9, 3, compact ? 5 : 9, 3),
+    padding: EdgeInsets.fromLTRB(compact ? 5 : 10, 3, compact ? 5 : 10, 3),
     child: Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Color(0xFFFFD18A), Color(0xFF80502B), Color(0xFF2D170E), Color(0xFFB77A3F)]),
-        borderRadius: BorderRadius.circular(compact ? 18 : 25),
-        border: Border.all(color: const Color(0xFFFFE0A0), width: 1.5),
-        boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 18, offset: Offset(0, 7)),
-          BoxShadow(color: Color(0x55FFCB70), blurRadius: 8, spreadRadius: 1)]),
-      padding: EdgeInsets.all(compact ? 4 : 7),
+        image: const DecorationImage(image: AssetImage('assets/online_okey/board_wood.png'), fit: BoxFit.fill),
+        gradient: const LinearGradient(colors: [Color(0xFFD5A16B), Color(0xFF4C2816), Color(0xFF9A6338)]),
+        borderRadius: BorderRadius.circular(compact ? 17 : 24),
+        border: Border.all(color: const Color(0xFFFFE1A5), width: 1.5),
+        boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      padding: EdgeInsets.all(compact ? 5 : 8),
       child: Container(
         decoration: BoxDecoration(
-          gradient: const RadialGradient(center: Alignment(0, -.15), radius: 1.2,
-            colors: [Color(0xFF168052), Color(0xFF07583B), Color(0xFF043522)]),
-          borderRadius: BorderRadius.circular(compact ? 15 : 21),
+          gradient: const RadialGradient(center: Alignment(0, -.15), radius: 1.15,
+            colors: [Color(0xFF176B49), Color(0xFF0B4A34), Color(0xFF073322)]),
+          borderRadius: BorderRadius.circular(compact ? 13 : 19),
           border: Border.all(color: const Color(0xFFB9D8A2), width: .8),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 3))]),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(0, 3))],
+        ),
         child: LayoutBuilder(builder: (context, bounds) => Stack(children: [
           Positioned.fill(child: CustomPaint(painter: _VelvetTablePainter())),
-          Positioned(top: compact ? 5 : 10, left: compact ? 8 : 16, child: sidePlayer('SENA', 3)),
-          Positioned(right: compact ? 8 : 16, top: compact ? 5 : 10,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              decoration: BoxDecoration(color: const Color(0xAA10251B), borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: const Color(0x66E9D29B))),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('101 OKEY', style: TextStyle(color: Color(0x55F2E0A8), fontSize: 9,
-                  fontWeight: FontWeight.w900, letterSpacing: 2)),
-                Text('EL $handNo  •  ' + round101!.openedSeats.length.toString() + '/4 AÇTI',
-                  style: const TextStyle(color: Color(0xFFD5E7C9), fontSize: 7, fontWeight: FontWeight.w800)),
-              ]))),
+          Positioned(top: 3, left: 0, right: 0, child: Center(child: playerBadge('EMRE', 2, compact))),
+          Positioned(left: 5, top: bounds.maxHeight * .35, child: sidePlayer('SENA', 3)),
+          Positioned(right: 5, top: bounds.maxHeight * .35, child: sidePlayer('MELİS', 1)),
+          Positioned(left: 8, top: 8, child: discardLane(2, 'ÜST ATMA ALANI', compact)),
+          Positioned(left: 8, bottom: 8, child: discardLane(3, 'SOL ATMA ALANI', compact)),
+          Positioned(right: 8, bottom: 8, child: discardLane(1, 'SAĞ ATMA ALANI', compact)),
+          Positioned(right: 8, top: 8, child: discardLane(0, 'SANA GELEN', compact)),
           Center(child: DragTarget<int>(
             onWillAcceptWithDetails: (details) => canDiscard && !busy && details.data >= 0 && details.data < sortedHand.length,
             onAcceptWithDetails: (details) => throwTile(sortedHand[details.data]),
             builder: (context, candidates, rejected) => AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              width: bounds.maxWidth * (compact ? .68 : .61), height: bounds.maxHeight * .76,
-              padding: EdgeInsets.all(compact ? 5 : 10),
+              width: bounds.maxWidth * (compact ? .43 : .40),
+              height: bounds.maxHeight * .62,
+              padding: EdgeInsets.all(compact ? 5 : 9),
               decoration: BoxDecoration(
-                color: candidates.isNotEmpty ? const Color(0x5537B879) : const Color(0x1C00180F),
-                borderRadius: BorderRadius.circular(20),
+                color: candidates.isNotEmpty ? const Color(0x5537B879) : const Color(0x1700180F),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: candidates.isNotEmpty ? const Color(0xFFFFD36B) : const Color(0x339AD6A9),
-                  width: candidates.isNotEmpty ? 1.6 : .7),
-                boxShadow: candidates.isNotEmpty ? const [BoxShadow(color: Color(0x88F2C86B), blurRadius: 15)] : const []),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (candidates.isNotEmpty) const Text('TAŞI ATMA ALANINA BIRAK',
-                  style: TextStyle(color: Color(0xFFFFE6A6), fontSize: 9, fontWeight: FontWeight.w900)),
-                if (finished) ...[
-                  const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD36B), size: 28),
-                  Text(round101!.winnerSeat == 0 ? 'KAZANDIN!' : 'EL BİTTİ',
-                    style: const TextStyle(color: Color(0xFFFFE6A6), fontSize: 15, fontWeight: FontWeight.w900)),
-                  Text(message, style: const TextStyle(color: Colors.white70, fontSize: 9)),
-                  TextButton(onPressed: () { handNo++; newHand(); }, child: const Text('YENİ EL')),
-                ] else ...[
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [stockPile(), discardStack(), indicatorTile()]),
-                  if (round101!.tableMelds.isNotEmpty) ...[
-                    SizedBox(height: compact ? 3 : 7),
-                    Expanded(child: ListView(
-                      scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 2),
-                      children: [
+                  width: candidates.isNotEmpty ? 1.5 : .7),
+              ),
+              child: finished
+                ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD36B), size: 26),
+                    Text(round101!.winnerSeat == 0 ? 'KAZANDIN!' : 'EL BİTTİ',
+                      style: const TextStyle(color: Color(0xFFFFE6A6), fontSize: 14, fontWeight: FontWeight.w900)),
+                    Text(message, style: const TextStyle(color: Colors.white70, fontSize: 8)),
+                    TextButton(onPressed: () { handNo++; newHand(); }, child: const Text('YENİ EL')),
+                  ])
+                : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      stockPile(),
+                      SizedBox(width: compact ? 14 : 24),
+                      indicatorTile(),
+                    ]),
+                    const SizedBox(height: 5),
+                    Text('EL $handNo  •  ${round101!.openedSeats.length}/4 AÇTI',
+                      style: const TextStyle(color: Color(0xFFD5E7C9), fontSize: 8, fontWeight: FontWeight.w800)),
+                    if (round101!.tableMelds.isNotEmpty)
+                      Expanded(child: ListView(scrollDirection: Axis.horizontal, children: [
                         for (var i = 0; i < round101!.tableMelds.length; i++)
-                          Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 2), padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: selectedTableMeldIndex == i ? const Color(0x995D4824) : const Color(0x66301E17),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: selectedTableMeldIndex == i
-                                ? const Color(0xFFFFD36B) : const Color(0x668BC69A))),
-                            child: InkWell(
-                              onTap: round101!.openedSeats.contains(0) ? () => setState(() => selectedTableMeldIndex = i) : null,
+                          GestureDetector(
+                            onTap: round101!.openedSeats.contains(0) ? () => setState(() => selectedTableMeldIndex = i) : null,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: selectedTableMeldIndex == i ? const Color(0x995D4824) : const Color(0x66301E17),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(color: selectedTableMeldIndex == i ? gold : const Color(0x668BC69A)),
+                              ),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [
                                 for (final tile in round101!.tableMelds[i].tiles)
                                   Padding(padding: const EdgeInsets.symmetric(horizontal: 1),
-                                    child: IgnorePointer(child: face(tile, width: compact ? 19 : 23, height: compact ? 29 : 34))),
-                              ]))),
-                      ],
-                    )),
-                  ] else
-                    Padding(padding: const EdgeInsets.only(top: 7),
-                      child: Text(message, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFFD8E9D9), fontSize: 8))),
-                ],
-              ]),
+                                    child: IgnorePointer(child: face(tile, width: compact ? 16 : 20, height: compact ? 24 : 29))),
+                              ]),
+                            ),
+                          ),
+                      ])),
+                    else
+                      Padding(padding: const EdgeInsets.only(top: 3), child: Text(message,
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFFD8E9D9), fontSize: 7))),
+                  ]),
             ),
           )),
           if (busy) const Positioned(right: 12, bottom: 10,
-            child: SizedBox(width: 15, height: 15,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFFD36B)))),
+            child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFFD36B)))),
         ])),
       ),
     ),
   );
+
+  Widget discardLane(int receiverSeat, String label, bool compact) {
+    final lane = round101!.discardLanes[receiverSeat];
+    final latest = lane.isEmpty ? null : lane.last;
+    return Container(
+      width: compact ? 60 : 76,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: const Color(0xAA10251B), borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0x88D9BD82), width: .8)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Color(0xFFFFE4A5), fontSize: 6, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        if (latest == null)
+          Container(width: compact ? 21 : 25, height: compact ? 29 : 34,
+            decoration: BoxDecoration(color: const Color(0x335F765F), borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: const Color(0x668FC19B))))
+        else
+          GestureDetector(
+            onTap: receiverSeat == turn && canDraw && !busy ? () => draw(fromDiscard: true) : null,
+            child: face(latest, width: compact ? 21 : 25, height: compact ? 29 : 34),
+          ),
+        Text('${lane.length} taş', style: const TextStyle(color: Colors.white70, fontSize: 6)),
+      ]),
+    );
+  }
 
   Widget tileBack({double width = 31, double height = 43}) => Container(
     width: width, height: height,
