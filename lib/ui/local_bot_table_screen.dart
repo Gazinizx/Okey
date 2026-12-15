@@ -60,6 +60,14 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
 
   void newHand() {
     final deck = OkeyTile.createSet().toList()..shuffle(rng);
+    // The indicator must be a real numbered tile; false jokers cannot be indicators.
+    final indicatorIndex = deck.indexWhere(
+      (tile) => !tile.isFalseJoker && tile.color != null && tile.number != null,
+    );
+    if (indicatorIndex > 0) {
+      final indicator = deck.removeAt(indicatorIndex);
+      deck.insert(0, indicator);
+    }
     deal = OkeyDeal.create(mode: widget.mode, dealerSeat: 0, shuffledTiles: deck);
     if (is101) {
       round101 = Okey101RoundState.fromDeal(deal: deal!, joker: deal!.joker);
