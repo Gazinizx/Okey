@@ -580,7 +580,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
               radius: 1.2,
               colors: [Color(0xFF16765A), Color(0xFF0B503D), Color(0xFF073426)],
             ),
-            borderRadius: BorderRadius.circular(19),
+            borderRadius: BorderRadius.circular(44),
             border: Border.all(color: const Color(0xFF6DAA87), width: 1),
             boxShadow: const [
               BoxShadow(color: Colors.black45, blurRadius: 9, offset: Offset(0, 3)),
@@ -852,13 +852,13 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         actionButton('TAŞI AT', Icons.north_east_rounded,
           canDiscard && selected.length == 1 ? discardSelectedTile : null),
         const SizedBox(width: 5),
-        actionButton('SIRALA', Icons.sort_rounded,
+        actionButton('DİZ', Icons.sort_rounded,
           busy || finished ? null : () => setState(() {
             rackOrder.clear();
             message = 'Taşlar renge ve sayıya göre sıralandı.';
           }), soft: true),
         const SizedBox(width: 5),
-        actionButton('ÇİFT DİZ', Icons.filter_2_rounded,
+        actionButton('ÇİFT DİZİ', Icons.filter_2_rounded,
           busy || finished ? null : sortPairs, soft: true),
       ]),
     );
