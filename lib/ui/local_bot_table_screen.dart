@@ -385,7 +385,7 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         return Container(
           decoration: const BoxDecoration(gradient: RadialGradient(
             center: Alignment.topCenter, radius: 1.35,
-            colors: [Color(0xFF28203A), Color(0xFF100F1C), Color(0xFF070910)])),
+            colors: [Color(0xFF332013), Color(0xFF160E09), Color(0xFF080604)])),
           child: Column(children: [
             topBar(compact),
             Expanded(child: table(compact)),
@@ -614,19 +614,6 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE5A7), fontSize: 8, fontWeight: FontWeight.w900)),
         Text('$wall taş', style: const TextStyle(color: Colors.white70, fontSize: 7)),
       ])),
-  );
-
-  Widget discardStack() => GestureDetector(
-    onTap: canDraw && discards.isNotEmpty && !busy ? () => draw(fromDiscard: true) : null,
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(width: 38, height: 44, child: Stack(alignment: Alignment.center, children: [
-        if (discards.length > 1) Transform.rotate(angle: -.1, child: tileBack(width: 27, height: 38)),
-        if (discards.isNotEmpty) IgnorePointer(child: Transform.rotate(angle: .06, child: face(discards.last, width: 26, height: 38))),
-        if (discards.isEmpty) tileBack(width: 27, height: 38),
-      ])),
-      const Text('YERDEN AL', style: TextStyle(color: Color(0xFFFFE5A7), fontSize: 8, fontWeight: FontWeight.w900)),
-      Text(discards.isEmpty ? 'Boş' : 'Atılan taş', style: const TextStyle(color: Colors.white70, fontSize: 7)),
-    ]),
   );
 
   Widget indicatorTile() => Column(mainAxisSize: MainAxisSize.min, children: [
