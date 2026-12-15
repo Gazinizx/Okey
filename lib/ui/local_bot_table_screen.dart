@@ -404,48 +404,6 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     ]),
   );
 
-  Widget opponents() => SizedBox(
-    height: 34,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        _opponentMini('MERT', 1),
-        _opponentMini('SENA', 2),
-        _opponentMini('EMRE', 3),
-      ]),
-    ),
-  );
-
-  Widget _opponentMini(String name, int seatIndex) {
-    final active = turn == seatIndex && !finished;
-    final count = is101 ? round101!.hands[seatIndex].length : classic!.hands[seatIndex].length;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: active ? gold.withValues(alpha: .15) : const Color(0x77202D27),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: active ? gold : Colors.white12),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.smart_toy_rounded, color: gold, size: 12),
-        const SizedBox(width: 5),
-        Text(name, style: TextStyle(color: active ? gold : Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
-        const SizedBox(width: 5),
-        Text('$count taş', style: const TextStyle(color: muted, fontSize: 8)),
-        const SizedBox(width: 5),
-        ...List.generate(3, (i) => Container(
-          width: 7, height: 11, margin: const EdgeInsets.only(left: 1),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(2),
-            gradient: const LinearGradient(colors: [Color(0xFF315E4B), Color(0xFF102D22)]),
-            border: Border.all(color: gold.withValues(alpha: .55), width: .5),
-          ),
-        )),
-      ]),
-    );
-  }
-
   Widget tileBack({double width = 30, double height = 44}) => Container(
     width: width, height: height,
     decoration: BoxDecoration(
@@ -564,13 +522,13 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
           child: Stack(children: [
             Positioned.fill(child: CustomPaint(painter: _ReferenceBoardGridPainter())),
             Positioned(top: 7, left: 12, child: seat('MERT', 1)),
-            Positioned(left: 7, top: 0, bottom: 0, child: Center(
+            Positioned(left: 7, top: 0, bottom: 0, width: 34, child: Center(
               child: RotatedBox(quarterTurns: 3, child: seat('SENA', 2)),
             )),
-            Positioned(right: 7, top: 0, bottom: 0, child: Center(
+            Positioned(right: 7, top: 0, bottom: 0, width: 34, child: Center(
               child: RotatedBox(quarterTurns: 1, child: seat('EMRE', 3)),
             )),
-            Positioned(bottom: 7, left: 0, right: 0, child: Center(child: seat('SEN', 0))),
+            Positioned(bottom: 7, right: 12, child: seat('SEN', 0)),
             Align(
               alignment: Alignment.center,
               child: DragTarget<int>(
@@ -672,24 +630,6 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         ),
       );
     }),
-  );
-
-  Widget _verticalTableButton(String label, IconData icon, VoidCallback onTap) => GestureDetector(
-    onTap: onTap,
-    child: Container(
-      width: 43,
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF173F5B), Color(0xFF071C30)]),
-        border: Border.all(color: const Color(0xFF4B8CA3), width: 1),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(icon, color: const Color(0xFFFFE2A4), size: 16),
-        const SizedBox(height: 5),
-        RotatedBox(quarterTurns: 3, child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7))),
-      ]),
-    ),
   );
 
   String tileLabel(OkeyTile tile) {
