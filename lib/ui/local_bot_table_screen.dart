@@ -354,6 +354,28 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
 
+  void sortPairs() {
+    final tiles = hand.toList()
+      ..sort((a, b) {
+        if (a.isFalseJoker != b.isFalseJoker) return a.isFalseJoker ? 1 : -1;
+        final numberOrder = (a.number ?? 99).compareTo(b.number ?? 99);
+        if (numberOrder != 0) return numberOrder;
+        return (a.color?.index ?? 4).compareTo(b.color?.index ?? 4);
+      });
+    setState(() {
+      rackOrder = tiles.map((tile) => tile.id).toList();
+      message = 'Aynı sayıdaki taşlar yan yana dizildi.';
+    });
+  }
+
+  void reorderRack(int from, int to) {
+    final ids = sortedHand.map((tile) => tile.id).toList();
+    if (from < 0 || to < 0 || from >= ids.length || to >= ids.length) return;
+    final moved = ids.removeAt(from);
+    ids.insert(to, moved);
+    setState(() => rackOrder = ids);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
