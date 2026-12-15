@@ -15,7 +15,7 @@ class Okey101RoundState {
     required this.phase,
     required List<List<OkeyTile>> hands,
     required List<OkeyTile> drawPile,
-    required List<OkeyTile> discardPile,
+    required List<List<OkeyTile>> discardLanes,
     required Set<int> openedSeats,
     required List<Okey101Meld> tableMelds,
     required this.winnerSeat,
@@ -27,7 +27,7 @@ class Okey101RoundState {
           hands.map((hand) => List<OkeyTile>.unmodifiable(hand)),
         ),
         drawPile = List.unmodifiable(drawPile),
-        discardPile = List.unmodifiable(discardPile),
+        discardLanes = List.unmodifiable(discardLanes.map((lane) => List<OkeyTile>.unmodifiable(lane))),
         openedSeats = Set.unmodifiable(openedSeats),
         tableMelds = List.unmodifiable(tableMelds);
 
@@ -51,7 +51,7 @@ class Okey101RoundState {
       phase: Okey101TurnPhase.discard,
       hands: deal.hands,
       drawPile: deal.drawPile,
-      discardPile: const [],
+      discardLanes: List.generate(4, (_) => const <OkeyTile>[]),
       openedSeats: const {},
       tableMelds: const [],
       winnerSeat: null,
@@ -65,7 +65,9 @@ class Okey101RoundState {
   final Okey101TurnPhase phase;
   final List<List<OkeyTile>> hands;
   final List<OkeyTile> drawPile;
-  final List<OkeyTile> discardPile;
+  final List<List<OkeyTile>> discardLanes;
+  List<OkeyTile> get discardPile => List.unmodifiable(discardLanes.expand((lane) => lane));
+  List<OkeyTile> get availableDiscards => discardLanes[activeSeat];
   final Set<int> openedSeats;
   final List<Okey101Meld> tableMelds;
   final int? winnerSeat;
@@ -88,13 +90,14 @@ class Okey101RoundState {
 
   Okey101RoundState drawFromDiscard() {
     _requirePhase(Okey101TurnPhase.draw);
-    if (discardPile.isEmpty) throw StateError('Yerde atılmış taş yok.');
+    if (discardLanes[activeSeat].isEmpty) throw StateError('Sağındaki oyuncudan henüz taş gelmedi.');
     final nextHands = _copyHands();
-    nextHands[activeSeat].add(discardPile.last);
+    final lane = discardLanes.map((items) => items.toList()).toList();
+    nextHands[activeSeat].add(lane[activeSeat].removeLast());
     return _next(
       phase: Okey101TurnPhase.action,
       hands: nextHands,
-      discardPile: discardPile.sublist(0, discardPile.length - 1),
+      discardLanes: lane,
     );
   }
 
@@ -224,7 +227,7 @@ class Okey101RoundState {
       return _next(
         phase: Okey101TurnPhase.finished,
         hands: nextHands,
-        discardPile: [...discardPile, discarded],
+        discardLanes: _appendToReceiverLane(discarded),
         winnerSeat: activeSeat,
         scoreResult: scores,
       );
@@ -233,7 +236,7 @@ class Okey101RoundState {
       activeSeat: (activeSeat + 1) % 4,
       phase: Okey101TurnPhase.draw,
       hands: nextHands,
-      discardPile: [...discardPile, discarded],
+      discardLanes: _appendToReceiverLane(discarded),
     );
   }
 
@@ -246,12 +249,18 @@ class Okey101RoundState {
   List<List<OkeyTile>> _copyHands() =>
       hands.map((hand) => hand.toList()).toList();
 
+  List<List<OkeyTile>> _appendToReceiverLane(OkeyTile tile) {
+    final lanes = discardLanes.map((lane) => lane.toList()).toList();
+    lanes[(activeSeat + 1) % 4].add(tile);
+    return lanes;
+  }
+
   Okey101RoundState _next({
     int? activeSeat,
     required Okey101TurnPhase phase,
     required List<List<OkeyTile>> hands,
     List<OkeyTile>? drawPile,
-    List<OkeyTile>? discardPile,
+    List<List<OkeyTile>>? discardLanes,
     Set<int>? openedSeats,
     List<Okey101Meld>? tableMelds,
     int? winnerSeat,
@@ -262,7 +271,7 @@ class Okey101RoundState {
         phase: phase,
         hands: hands,
         drawPile: drawPile ?? this.drawPile,
-        discardPile: discardPile ?? this.discardPile,
+        discardLanes: discardLanes ?? this.discardLanes,
         openedSeats: openedSeats ?? this.openedSeats,
         tableMelds: tableMelds ?? this.tableMelds,
         winnerSeat: winnerSeat,
