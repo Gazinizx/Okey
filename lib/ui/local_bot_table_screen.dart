@@ -502,54 +502,36 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     final count = is101 ? round101!.hands[index].length : classic!.hands[index].length;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: active
-              ? [const Color(0xFF674A22), const Color(0xFF2C1B10)]
-              : [const Color(0xE51B211B), const Color(0xE50B130F)],
-        ),
-        borderRadius: BorderRadius.circular(15),
+        color: active ? const Color(0xCC5A4224) : const Color(0x990B1712),
+        borderRadius: BorderRadius.circular(11),
         border: Border.all(
-          color: active ? const Color(0xFFFFD778) : gold.withValues(alpha: .45),
-          width: active ? 1.5 : .8,
+          color: active ? const Color(0xFFFFD778) : const Color(0x668FAD98),
+          width: active ? 1.3 : .7,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: active ? gold.withValues(alpha: .24) : Colors.black45,
-            blurRadius: active ? 12 : 6,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: active ? gold : const Color(0xFFB08A50), width: 1.2),
-          ),
-          child: CircleAvatar(
-            radius: 12,
-            backgroundColor: active ? const Color(0xFF8B672F) : const Color(0xFF29483C),
-            child: Icon(
-              index == 0 ? Icons.person_rounded : Icons.smart_toy_rounded,
-              size: 13,
-              color: active ? const Color(0xFFFFF0C9) : muted,
-            ),
+        CircleAvatar(
+          radius: 10,
+          backgroundColor: active ? const Color(0xFF8B672F) : const Color(0xFF35483C),
+          child: Icon(
+            index == 0 ? Icons.person_rounded : Icons.smart_toy_rounded,
+            size: 11,
+            color: active ? const Color(0xFFFFF0C9) : const Color(0xFFD0D8CF),
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 5),
         Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(name, style: TextStyle(
             color: active ? const Color(0xFFFFE7B0) : Colors.white,
-            fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5,
+            fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .3,
           )),
-          Text('$count TAŞ', style: const TextStyle(color: muted, fontSize: 7, fontWeight: FontWeight.w700)),
+          Text('$count TAŞ', style: const TextStyle(color: muted, fontSize: 6, fontWeight: FontWeight.w700)),
         ]),
         if (active) ...[
-          const SizedBox(width: 5),
-          const Icon(Icons.circle, color: Color(0xFFFFD778), size: 6),
+          const SizedBox(width: 4),
+          const Icon(Icons.circle, color: Color(0xFFFFD778), size: 5),
         ],
       ]),
     );
@@ -849,16 +831,13 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
           ],
         ],
         const SizedBox(width: 5),
-        actionButton('TAŞI AT', Icons.north_east_rounded,
-          canDiscard && selected.length == 1 ? discardSelectedTile : null),
-        const SizedBox(width: 5),
-        actionButton('DİZ', Icons.sort_rounded,
+        actionButton('SERİ DİZ', Icons.sort_rounded,
           busy || finished ? null : () => setState(() {
             rackOrder.clear();
-            message = 'Taşlar renge ve sayıya göre sıralandı.';
+            message = 'Taşlar renge ve sayıya göre seri sıralandı.';
           }), soft: true),
         const SizedBox(width: 5),
-        actionButton('ÇİFT DİZİ', Icons.filter_2_rounded,
+        actionButton('ÇİFT DİZ', Icons.filter_2_rounded,
           busy || finished ? null : sortPairs, soft: true),
       ]),
     );
