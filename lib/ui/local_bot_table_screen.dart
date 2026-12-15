@@ -222,6 +222,14 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   Set<int> get draftedTileIds => drafts.expand((meld) => meld.tiles).map((tile) => tile.id).toSet();
+  
+  int get draftOpeningValue => drafts.fold<int>(
+    0,
+    (total, meld) => total + meld.tiles.fold<int>(
+      0,
+      (sum, tile) => sum + (meld.jokerAssignments[tile.id]?.number ?? tile.number ?? 0),
+    ),
+  );
 
   void tapTile(OkeyTile tile) {
     if (!myTurn || busy || !canDiscard) return;
@@ -671,7 +679,14 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
               const SizedBox(width: 7),
               Text('${hand.length} TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8)),
               const Spacer(),
-              if (is101) Text(round101!.openedSeats.contains(0) ? 'AÇTIN' : 'AÇILIŞ 101', style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800)),
+              if (is101) Text(
+                round101!.openedSeats.contains(0)
+                    ? 'AÇTIN'
+                    : drafts.isEmpty
+                        ? 'AÇILIŞ 101'
+                        : 'HAZIR $draftOpeningValue / 101',
+                style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800),
+              ),
             ]),
           ),
           Expanded(
