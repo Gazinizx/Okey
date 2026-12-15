@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import 'data/supabase_config.dart';
-import 'ui/okey_app_shell.dart';
+import 'domain/game_mode.dart';
+import 'ui/local_bot_table_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await OkeySupabaseConfig.initializeIfConfigured();
+  await SystemChrome.setPreferredOrientations(const [
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(const OkeyApp());
 }
 
@@ -19,41 +24,15 @@ class OkeyApp extends StatelessWidget {
       title: 'Okey',
       theme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF081D19),
+        scaffoldBackgroundColor: const Color(0xFF080B16),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFD8B66A),
+          seedColor: const Color(0xFFE5B95F),
           brightness: Brightness.dark,
-          surface: const Color(0xFF102A24),
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF081D19),
-          foregroundColor: Colors.white,
-          elevation: 0,
-          centerTitle: false,
-        ),
-        cardTheme: CardThemeData(
-          color: const Color(0xFF102A24),
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: const Color(0xFF0B211B),
-          labelStyle: const TextStyle(color: Colors.white60, fontSize: 12),
-          prefixIconColor: const Color(0xFFD8B66A),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
-            borderSide: const BorderSide(color: Colors.white12),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
-            borderSide: const BorderSide(color: Color(0xFFD8B66A), width: 1.3),
-          ),
+          surface: const Color(0xFF17101A),
         ),
         useMaterial3: true,
       ),
-      home: const OkeyAppShell(),
+      home: const LocalBotTableScreen(mode: GameMode.okey101),
     );
   }
 }
