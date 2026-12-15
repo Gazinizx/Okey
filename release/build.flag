@@ -55,3 +55,7 @@ Build request for approved four-player table polish: remove player-side card bac
 - Entry point: launch directly into landscape 101 Okey bot table
 - UI: replace previous table presentation with the approved luxury green-felt / gold-wood reference composition
 - Keep authentication, lobby and other menu routes out of the startup flow
+
+## Build retry — corrected rack handlers
+- Source commit: 4fa1bf5dee34efaa6ec261de1bdd8fe1013e682c
+- Retry includes restored 101 rack reorder and pair-sort handlers.
