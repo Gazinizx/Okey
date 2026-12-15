@@ -382,11 +382,16 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   }
 
   Widget header() => Container(
-    height: 48,
+    height: 54,
     padding: const EdgeInsets.symmetric(horizontal: 8),
     decoration: BoxDecoration(
-      color: const Color(0x9905120E),
-      border: Border(bottom: BorderSide(color: gold.withValues(alpha: .18))),
+      gradient: const LinearGradient(
+        colors: [Color(0xFF160F0B), Color(0xFF28180F), Color(0xFF100C09)],
+      ),
+      border: Border(bottom: BorderSide(color: gold.withValues(alpha: .48))),
+      boxShadow: const [
+        BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 3)),
+      ],
     ),
     child: Row(children: [
       IconButton(
@@ -394,19 +399,29 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
         onPressed: () => Navigator.pop(context),
         icon: const Icon(Icons.close_rounded, size: 19, color: muted),
       ),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF2B6048), Color(0xFF123B2D)]),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: gold.withValues(alpha: .5)),
-        ),
-        child: Text(is101 ? '101 OKEY' : 'KLASİK OKEY',
-          style: const TextStyle(color: Color(0xFFFFE7B0), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
-      ),
       const Spacer(),
-      pill('BOT ANTRENMANI', Icons.smart_toy_outlined),
-      const SizedBox(width: 8),
+      Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.workspace_premium_rounded, color: gold, size: 15),
+          const SizedBox(width: 5),
+          const Text('OKEY',
+            style: TextStyle(
+              color: Color(0xFFFFE7B0), fontSize: 19,
+              fontWeight: FontWeight.w900, letterSpacing: 3,
+              shadows: [Shadow(color: Color(0x99E5B95F), blurRadius: 10)],
+            )),
+          const SizedBox(width: 5),
+          const Icon(Icons.workspace_premium_rounded, color: gold, size: 15),
+        ]),
+        Text(is101 ? '101 MASASI' : 'KLASİK MASA',
+          style: const TextStyle(
+            color: Color(0xFFCEB17B), fontSize: 7,
+            fontWeight: FontWeight.w900, letterSpacing: 2,
+          )),
+      ]),
+      const Spacer(),
+      pill('BOT MASASI', Icons.smart_toy_outlined),
+      const SizedBox(width: 7),
       pill('EL $handNo', Icons.layers_outlined),
       const SizedBox(width: 5),
     ]),
@@ -485,13 +500,57 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
   Widget seat(String name, int index) {
     final active = turn == index && !finished;
     final count = is101 ? round101!.hands[index].length : classic!.hands[index].length;
-    return AnimatedContainer(duration: const Duration(milliseconds: 220), padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-      decoration: BoxDecoration(color: active ? gold.withValues(alpha: .16) : Colors.white.withValues(alpha: .035), borderRadius: BorderRadius.circular(24), border: Border.all(color: active ? gold : Colors.white12)),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: active
+              ? [const Color(0xFF674A22), const Color(0xFF2C1B10)]
+              : [const Color(0xE51B211B), const Color(0xE50B130F)],
+        ),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: active ? const Color(0xFFFFD778) : gold.withValues(alpha: .45),
+          width: active ? 1.5 : .8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: active ? gold.withValues(alpha: .24) : Colors.black45,
+            blurRadius: active ? 12 : 6,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        CircleAvatar(radius: 12, backgroundColor: active ? gold : const Color(0xFF29483C), child: Icon(index == 0 ? Icons.person_rounded : Icons.smart_toy_rounded, size: 13, color: active ? bg : muted)),
-        const SizedBox(width: 6), Text(name, style: TextStyle(color: active ? gold : Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
-        const SizedBox(width: 6), Text(count.toString(), style: const TextStyle(color: muted, fontSize: 9)),
-        if (active) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.circle, color: gold, size: 6)),
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: active ? gold : const Color(0xFFB08A50), width: 1.2),
+          ),
+          child: CircleAvatar(
+            radius: 12,
+            backgroundColor: active ? const Color(0xFF8B672F) : const Color(0xFF29483C),
+            child: Icon(
+              index == 0 ? Icons.person_rounded : Icons.smart_toy_rounded,
+              size: 13,
+              color: active ? const Color(0xFFFFF0C9) : muted,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: TextStyle(
+            color: active ? const Color(0xFFFFE7B0) : Colors.white,
+            fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5,
+          )),
+          Text('$count TAŞ', style: const TextStyle(color: muted, fontSize: 7, fontWeight: FontWeight.w700)),
+        ]),
+        if (active) ...[
+          const SizedBox(width: 5),
+          const Icon(Icons.circle, color: Color(0xFFFFD778), size: 6),
+        ],
       ]),
     );
   }
@@ -645,6 +704,20 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     final color = switch (tile.color) { TileColor.red => 'K', TileColor.blue => 'M', TileColor.black => 'S', TileColor.yellow => 'A', null => '?' };
     return '$color${tile.number ?? ''}';
   }
+  void sortPairs() {
+    final tiles = hand.toList()
+      ..sort((a, b) {
+        if (a.isFalseJoker != b.isFalseJoker) return a.isFalseJoker ? 1 : -1;
+        final numberOrder = (a.number ?? 99).compareTo(b.number ?? 99);
+        if (numberOrder != 0) return numberOrder;
+        return (a.color?.index ?? 4).compareTo(b.color?.index ?? 4);
+      });
+    setState(() {
+      rackOrder = tiles.map((tile) => tile.id).toList();
+      message = 'Aynı sayıdaki taşlar yan yana dizildi.';
+    });
+  }
+
   void reorderRack(int from, int to) {
     final ids = sortedHand.map((tile) => tile.id).toList();
     if (from < 0 || to < 0 || from >= ids.length || to >= ids.length) return;
@@ -784,6 +857,9 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
             rackOrder.clear();
             message = 'Taşlar renge ve sayıya göre sıralandı.';
           }), soft: true),
+        const SizedBox(width: 5),
+        actionButton('ÇİFT DİZ', Icons.filter_2_rounded,
+          busy || finished ? null : sortPairs, soft: true),
       ]),
     );
   }
