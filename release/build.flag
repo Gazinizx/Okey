@@ -59,3 +59,6 @@ Build request for approved four-player table polish: remove player-side card bac
 ## Build retry — corrected rack handlers
 - Source commit: 4fa1bf5dee34efaa6ec261de1bdd8fe1013e682c
 - Retry includes restored 101 rack reorder and pair-sort handlers.
+
+
+Build request for approved walnut-and-emerald 101 table, two-row premium rack, and four right-hand discard lanes. Source: bd13f8681984ef8670a16bbd0bcc2508d2a92baa. Requested: 2026-12-15.
