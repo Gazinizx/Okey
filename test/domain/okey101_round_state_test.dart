@@ -115,6 +115,24 @@ void main() {
       expect(afterDraw.drawPile, hasLength(19));
     });
 
+    test('discard is routed to the right-hand seat and only that lane can be drawn', () {
+      final d = dealForSeatOne(const []);
+      final state = Okey101RoundState.fromDeal(deal: d, joker: d.joker);
+      final discarded = state.hands[0].first;
+      final afterDiscard = state.discard(discarded);
+
+      expect(afterDiscard.activeSeat, 1);
+      expect(afterDiscard.discardLanes[1], [discarded]);
+      expect(afterDiscard.discardLanes[0], isEmpty);
+      expect(afterDiscard.discardLanes[2], isEmpty);
+      expect(afterDiscard.discardLanes[3], isEmpty);
+      expect(afterDiscard.availableDiscards, [discarded]);
+
+      final afterTake = afterDiscard.drawFromDiscard();
+      expect(afterTake.hands[1], contains(discarded));
+      expect(afterTake.discardLanes[1], isEmpty);
+    });
+
     test('first opening requires 101 and removes meld tiles from hand', () {
       final d = dealForSeatOne(const [
         70, 72, 74, 18, 44, 96, 20, 22, 24, 46, 48, 50,
