@@ -353,562 +353,372 @@ class _LocalBotTableScreenState extends State<LocalBotTableScreen> {
     };
   }
 
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(backgroundColor: bg, body: SafeArea(child: Container(
-      decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -.2), radius: 1.2, colors: [Color(0xFF183B2F), bg])),
-      child: Stack(children: [
-        Column(children: [header(), Expanded(child: table()), rack(), actions()]),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedAlign(
-              duration: const Duration(milliseconds: 420),
-              curve: Curves.easeInOutCubic,
-              alignment: animatingDraw ? const Alignment(0, .82) : Alignment.center,
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOut,
-                opacity: animatingDraw ? 1 : 0,
-                child: Transform.rotate(
-                  angle: animatingDraw ? .10 : 0,
-                  child: tileBack(width: 32, height: 45),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ]),
-    )));
+    return Scaffold(
+      backgroundColor: const Color(0xFF080B16),
+      body: SafeArea(child: LayoutBuilder(builder: (context, viewport) {
+        final compact = viewport.maxHeight < 520;
+        return Container(
+          decoration: const BoxDecoration(gradient: RadialGradient(
+            center: Alignment.topCenter, radius: 1.35,
+            colors: [Color(0xFF28203A), Color(0xFF100F1C), Color(0xFF070910)])),
+          child: Column(children: [
+            topBar(compact),
+            Expanded(child: table(compact)),
+            rack(compact),
+            bottomBar(compact),
+          ]),
+        );
+      })),
+    );
   }
 
-  Widget header() => Container(
-    height: 54,
-    padding: const EdgeInsets.symmetric(horizontal: 8),
+  Widget topBar(bool compact) => Container(
+    height: compact ? 48 : 56,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFF160F0B), Color(0xFF28180F), Color(0xFF100C09)],
-      ),
-      border: Border(bottom: BorderSide(color: gold.withValues(alpha: .48))),
-      boxShadow: const [
-        BoxShadow(color: Colors.black45, blurRadius: 8, offset: Offset(0, 3)),
-      ],
-    ),
+      gradient: const LinearGradient(colors: [Color(0xFF090A12), Color(0xFF21172A), Color(0xFF090A12)]),
+      border: Border(bottom: BorderSide(color: const Color(0xFFE7B95B).withValues(alpha: .65))),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 4))]),
     child: Row(children: [
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        onPressed: () => Navigator.pop(context),
-        icon: const Icon(Icons.close_rounded, size: 19, color: muted),
-      ),
-      const Spacer(),
-      Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.workspace_premium_rounded, color: gold, size: 15),
-          const SizedBox(width: 5),
-          const Text('OKEY',
-            style: TextStyle(
-              color: Color(0xFFFFE7B0), fontSize: 19,
-              fontWeight: FontWeight.w900, letterSpacing: 3,
-              shadows: [Shadow(color: Color(0x99E5B95F), blurRadius: 10)],
-            )),
-          const SizedBox(width: 5),
-          const Icon(Icons.workspace_premium_rounded, color: gold, size: 15),
+      playerBadge('MELİS', 1, compact), const Spacer(),
+      Container(
+        padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 18, vertical: 5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF70431D), Color(0xFF2C1A16), Color(0xFF70431D)]),
+          borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFFFD77A), width: 1.1),
+          boxShadow: const [BoxShadow(color: Color(0x88E9A83E), blurRadius: 12, spreadRadius: 1)]),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD36B), size: 17),
+          const SizedBox(width: 6),
+          Text(finished ? 'EL TAMAMLANDI' : (myTurn ? 'SIRA SİZDE' : 'SIRA ROBOTTA'),
+            style: const TextStyle(color: Color(0xFFFFE8B2), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+          const SizedBox(width: 7),
+          Container(width: 25, height: 25, alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF130F16),
+              border: Border.all(color: const Color(0xFFFFD77A), width: 1.2)),
+            child: Text(finished ? '✓' : (myTurn ? '30' : '…'),
+              style: const TextStyle(color: Color(0xFFFFD77A), fontSize: 10, fontWeight: FontWeight.w900))),
         ]),
-        Text(is101 ? '101 MASASI' : 'KLASİK MASA',
-          style: const TextStyle(
-            color: Color(0xFFCEB17B), fontSize: 7,
-            fontWeight: FontWeight.w900, letterSpacing: 2,
-          )),
-      ]),
-      const Spacer(),
-      pill('BOT MASASI', Icons.smart_toy_outlined),
-      const SizedBox(width: 7),
-      pill('EL $handNo', Icons.layers_outlined),
-      const SizedBox(width: 5),
+      ),
+      const Spacer(), playerBadge('EMRE', 2, compact),
     ]),
   );
 
-  Widget tileBack({double width = 30, double height = 44}) => Container(
-    width: width, height: height,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(5),
-      border: Border.all(color: const Color(0xFFD8B66A), width: .8),
-      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 3))],
+  Widget playerBadge(String name, int seatIndex, bool compact) {
+    final active = turn == seatIndex && !finished;
+    final score = seatIndex == 1 ? '125.750' : '98.420';
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10, vertical: 4),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: active ? [const Color(0xFF65451F), const Color(0xFF211713)]
+          : [const Color(0xFF211B2B), const Color(0xFF100E18)]),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: active ? const Color(0xFFFFD46C) : const Color(0xFF8B6B46), width: active ? 1.4 : .8),
+        boxShadow: active ? const [BoxShadow(color: Color(0x77E8B34F), blurRadius: 10)]
+          : const [BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 2))]),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        CircleAvatar(radius: compact ? 14 : 17, backgroundColor: const Color(0xFF4A3445),
+          child: Text(name.substring(0, 1), style: const TextStyle(color: Color(0xFFFFE4AD), fontSize: 14, fontWeight: FontWeight.w900))),
+        const SizedBox(width: 6),
+        Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.star_rounded, color: Color(0xFFFFC94D), size: 10),
+            Text(' $score', style: const TextStyle(color: Color(0xFFFFD982), fontSize: 8, fontWeight: FontWeight.w800)),
+            Text('  ·  ' + round101!.hands[seatIndex].length.toString() + ' taş',
+              style: const TextStyle(color: Colors.white54, fontSize: 7)),
+          ]),
+        ]),
+        if (active) const Padding(padding: EdgeInsets.only(left: 5),
+          child: Icon(Icons.circle, color: Color(0xFFFFD36B), size: 6)),
+      ]),
+    );
+  }
+
+  Widget sidePlayer(String name, int seatIndex) {
+    final active = turn == seatIndex && !finished;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+      decoration: BoxDecoration(color: const Color(0xE8100D16), borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: active ? const Color(0xFFFFD36B) : const Color(0xFF9C7445), width: active ? 1.5 : .8),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 9, offset: Offset(2, 3))]),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        CircleAvatar(radius: 14, backgroundColor: const Color(0xFF443144),
+          child: Text(name.substring(0, 1), style: const TextStyle(color: Color(0xFFFFE4AD), fontWeight: FontWeight.w900, fontSize: 12))),
+        const SizedBox(height: 3),
+        Text(name, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
+        Text(round101!.hands[seatIndex].length.toString() + ' taş',
+          style: const TextStyle(color: Color(0xFFFFD982), fontSize: 7)),
+      ]),
+    );
+  }
+
+  Widget table(bool compact) => Padding(
+    padding: EdgeInsets.fromLTRB(compact ? 5 : 9, 3, compact ? 5 : 9, 3),
+    child: Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0xFFFFD18A), Color(0xFF80502B), Color(0xFF2D170E), Color(0xFFB77A3F)]),
+        borderRadius: BorderRadius.circular(compact ? 18 : 25),
+        border: Border.all(color: const Color(0xFFFFE0A0), width: 1.5),
+        boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 18, offset: Offset(0, 7)),
+          BoxShadow(color: Color(0x55FFCB70), blurRadius: 8, spreadRadius: 1)]),
+      padding: EdgeInsets.all(compact ? 4 : 7),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const RadialGradient(center: Alignment(0, -.15), radius: 1.2,
+            colors: [Color(0xFF168052), Color(0xFF07583B), Color(0xFF043522)]),
+          borderRadius: BorderRadius.circular(compact ? 15 : 21),
+          border: Border.all(color: const Color(0xFFB9D8A2), width: .8),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 3))]),
+        child: LayoutBuilder(builder: (context, bounds) => Stack(children: [
+          Positioned.fill(child: CustomPaint(painter: _VelvetTablePainter())),
+          Positioned(top: compact ? 5 : 10, left: compact ? 8 : 16, child: sidePlayer('SENA', 3)),
+          Positioned(right: compact ? 8 : 16, top: compact ? 5 : 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(color: const Color(0xAA10251B), borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: const Color(0x66E9D29B))),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('101 OKEY', style: TextStyle(color: Color(0x55F2E0A8), fontSize: 9,
+                  fontWeight: FontWeight.w900, letterSpacing: 2)),
+                Text('EL $handNo  •  ' + round101!.openedSeats.length.toString() + '/4 AÇTI',
+                  style: const TextStyle(color: Color(0xFFD5E7C9), fontSize: 7, fontWeight: FontWeight.w800)),
+              ]))),
+          Center(child: DragTarget<int>(
+            onWillAcceptWithDetails: (details) => canDiscard && !busy && details.data >= 0 && details.data < sortedHand.length,
+            onAcceptWithDetails: (details) => throwTile(sortedHand[details.data]),
+            builder: (context, candidates, rejected) => AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: bounds.maxWidth * (compact ? .68 : .61), height: bounds.maxHeight * .76,
+              padding: EdgeInsets.all(compact ? 5 : 10),
+              decoration: BoxDecoration(
+                color: candidates.isNotEmpty ? const Color(0x5537B879) : const Color(0x1C00180F),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: candidates.isNotEmpty ? const Color(0xFFFFD36B) : const Color(0x339AD6A9),
+                  width: candidates.isNotEmpty ? 1.6 : .7),
+                boxShadow: candidates.isNotEmpty ? const [BoxShadow(color: Color(0x88F2C86B), blurRadius: 15)] : const []),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (candidates.isNotEmpty) const Text('TAŞI ATMA ALANINA BIRAK',
+                  style: TextStyle(color: Color(0xFFFFE6A6), fontSize: 9, fontWeight: FontWeight.w900)),
+                if (finished) ...[
+                  const Icon(Icons.emoji_events_rounded, color: Color(0xFFFFD36B), size: 28),
+                  Text(round101!.winnerSeat == 0 ? 'KAZANDIN!' : 'EL BİTTİ',
+                    style: const TextStyle(color: Color(0xFFFFE6A6), fontSize: 15, fontWeight: FontWeight.w900)),
+                  Text(message, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+                  TextButton(onPressed: () { handNo++; newHand(); }, child: const Text('YENİ EL')),
+                ] else ...[
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [stockPile(), discardStack(), indicatorTile()]),
+                  if (round101!.tableMelds.isNotEmpty) ...[
+                    SizedBox(height: compact ? 3 : 7),
+                    Expanded(child: ListView(
+                      scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 2),
+                      children: [
+                        for (var i = 0; i < round101!.tableMelds.length; i++)
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 2), padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: selectedTableMeldIndex == i ? const Color(0x995D4824) : const Color(0x66301E17),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: selectedTableMeldIndex == i
+                                ? const Color(0xFFFFD36B) : const Color(0x668BC69A))),
+                            child: InkWell(
+                              onTap: round101!.openedSeats.contains(0) ? () => setState(() => selectedTableMeldIndex = i) : null,
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                for (final tile in round101!.tableMelds[i].tiles)
+                                  Padding(padding: const EdgeInsets.symmetric(horizontal: 1),
+                                    child: IgnorePointer(child: face(tile, width: compact ? 19 : 23, height: compact ? 29 : 34))),
+                              ]))),
+                      ],
+                    )),
+                  ] else
+                    Padding(padding: const EdgeInsets.only(top: 7),
+                      child: Text(message, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFFD8E9D9), fontSize: 8))),
+                ],
+              ]),
+            ),
+          )),
+          if (busy) const Positioned(right: 12, bottom: 10,
+            child: SizedBox(width: 15, height: 15,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFFD36B)))),
+        ])),
+      ),
     ),
+  );
+
+  Widget tileBack({double width = 31, double height = 43}) => Container(
+    width: width, height: height,
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(5),
+      border: Border.all(color: const Color(0xFFFFD47A), width: .8),
+      boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 3))]),
     clipBehavior: Clip.antiAlias,
     child: Image.asset('assets/online_okey/tile_back.png', fit: BoxFit.fill),
   );
 
   Widget stockPile() => GestureDetector(
     onTap: canDraw && wall > 0 && !busy ? () => draw() : null,
-    child: Opacity(
-      opacity: canDraw && wall > 0 ? 1 : .58,
+    child: Opacity(opacity: canDraw && wall > 0 ? 1 : .62,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(width: 50, height: 49, child: Stack(clipBehavior: Clip.none, children: [
-          Positioned(left: 3, top: 7, child: tileBack(width: 30, height: 38)),
-          Positioned(left: 7, top: 4, child: tileBack(width: 30, height: 38)),
-          Positioned(left: 11, top: 1, child: tileBack(width: 30, height: 38)),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 420),
-            curve: Curves.easeInOutCubic,
-            left: 13,
-            top: animatingDraw ? 39 : 5,
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 360),
-              opacity: animatingDraw ? 1 : 0,
-              child: Transform.rotate(
-                angle: animatingDraw ? .10 : 0,
-                child: tileBack(width: 25, height: 34),
-              ),
-            ),
-          ),
+        SizedBox(width: 49, height: 46, child: Stack(children: [
+          Positioned(left: 1, top: 6, child: tileBack(width: 30, height: 38)),
+          Positioned(left: 6, top: 3, child: tileBack(width: 30, height: 38)),
+          Positioned(left: 11, top: 0, child: tileBack(width: 30, height: 38)),
         ])),
-        const SizedBox(height: 2),
-        const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .5)),
-        Text('$wall taş', style: const TextStyle(color: Colors.white60, fontSize: 7)),
-      ]),
-    ),
+        const Text('ORTA DESTE', style: TextStyle(color: Color(0xFFFFE5A7), fontSize: 8, fontWeight: FontWeight.w900)),
+        Text('$wall taş', style: const TextStyle(color: Colors.white70, fontSize: 7)),
+      ])),
   );
 
   Widget discardStack() => GestureDetector(
     onTap: canDraw && discards.isNotEmpty && !busy ? () => draw(fromDiscard: true) : null,
     child: Column(mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(width: 40, height: 43, child: Stack(alignment: Alignment.center, children: [
-        if (discards.length > 1)
-          Transform.rotate(angle: -.12, child: tileBack(width: 27, height: 38)),
-        if (discards.isNotEmpty)
-          IgnorePointer(child: Transform.rotate(
-            angle: .08,
-            child: face(discards.last, width: 25, height: 36),
-          )),
+      SizedBox(width: 38, height: 44, child: Stack(alignment: Alignment.center, children: [
+        if (discards.length > 1) Transform.rotate(angle: -.1, child: tileBack(width: 27, height: 38)),
+        if (discards.isNotEmpty) IgnorePointer(child: Transform.rotate(angle: .06, child: face(discards.last, width: 26, height: 38))),
         if (discards.isEmpty) tileBack(width: 27, height: 38),
       ])),
-      const SizedBox(height: 2),
-      const Text('ATILAN TAŞ', style: TextStyle(color: Color(0xFFFFE4AC), fontSize: 7, fontWeight: FontWeight.w900)),
-      Text(discards.isEmpty ? 'Boş' : 'Yerden al',
-        style: const TextStyle(color: Colors.white60, fontSize: 7)),
+      const Text('YERDEN AL', style: TextStyle(color: Color(0xFFFFE5A7), fontSize: 8, fontWeight: FontWeight.w900)),
+      Text(discards.isEmpty ? 'Boş' : 'Atılan taş', style: const TextStyle(color: Colors.white70, fontSize: 7)),
     ]),
   );
 
   Widget indicatorTile() => Column(mainAxisSize: MainAxisSize.min, children: [
-    IgnorePointer(child: face(deal!.indicator, width: 25, height: 36)),
-    const SizedBox(height: 2),
-    const Text('GÖSTERGE', style: TextStyle(color: Colors.white70, fontSize: 7, fontWeight: FontWeight.w900)),
-    Text('OKEY: ${joker.color.name.toUpperCase()} ${joker.number}',
-      style: const TextStyle(color: gold, fontSize: 7, fontWeight: FontWeight.w900)),
+    IgnorePointer(child: face(deal!.indicator, width: 27, height: 39)),
+    const Text('GÖSTERGE', style: TextStyle(color: Color(0xFFFFE5A7), fontSize: 8, fontWeight: FontWeight.w900)),
+    Text('OKEY ' + joker.number.toString(), style: const TextStyle(color: Colors.white70, fontSize: 7)),
   ]);
 
-  Widget seat(String name, int index) {
-    final active = turn == index && !finished;
-    final count = is101 ? round101!.hands[index].length : classic!.hands[index].length;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xCC5A4224) : const Color(0x990B1712),
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: active ? const Color(0xFFFFD778) : const Color(0x668FAD98),
-          width: active ? 1.3 : .7,
-        ),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        CircleAvatar(
-          radius: 10,
-          backgroundColor: active ? const Color(0xFF8B672F) : const Color(0xFF35483C),
-          child: Icon(
-            index == 0 ? Icons.person_rounded : Icons.smart_toy_rounded,
-            size: 11,
-            color: active ? const Color(0xFFFFF0C9) : const Color(0xFFD0D8CF),
-          ),
-        ),
+  Widget rack(bool compact) => Container(
+    height: compact ? 126 : 148,
+    margin: EdgeInsets.fromLTRB(compact ? 5 : 9, 1, compact ? 5 : 9, 2),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+        colors: [Color(0xFFFFD99A), Color(0xFF9B5D2F), Color(0xFF32190E), Color(0xFFB67A3E)]),
+      borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFFFE5AD), width: 1.4),
+      boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 13, offset: Offset(0, 4)),
+        BoxShadow(color: Color(0x66F9D58D), blurRadius: 4)]),
+    padding: const EdgeInsets.fromLTRB(8, 4, 8, 5),
+    child: Column(children: [
+      Row(children: [
+        const CircleAvatar(radius: 9, backgroundColor: Color(0xFF52331E),
+          child: Icon(Icons.person_rounded, color: Color(0xFFFFE0A0), size: 12)),
         const SizedBox(width: 5),
-        Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name, style: TextStyle(
-            color: active ? const Color(0xFFFFE7B0) : Colors.white,
-            fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .3,
-          )),
-          Text('$count TAŞ', style: const TextStyle(color: muted, fontSize: 6, fontWeight: FontWeight.w700)),
-        ]),
-        if (active) ...[
-          const SizedBox(width: 4),
-          const Icon(Icons.circle, color: Color(0xFFFFD778), size: 5),
+        const Text('GAZİ', style: TextStyle(color: Color(0xFFFFF0CC), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)),
+        const SizedBox(width: 7),
+        Text(hand.length.toString() + ' TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
+        const Spacer(),
+        Text(round101!.openedSeats.contains(0) ? 'AÇTIN' : (drafts.isEmpty ? '101 AÇILIŞ' : '$draftOpeningValue / 101'),
+          style: const TextStyle(color: Color(0xFFFFE6A9), fontSize: 8, fontWeight: FontWeight.w900)),
+        if (round101!.phase == Okey101TurnPhase.action && selected.length >= 3 && !round101!.openedSeats.contains(0)) ...[
+          const SizedBox(width: 7), smallRackButton('PER EKLE', addMeld),
+        ],
+        if (drafts.isNotEmpty && round101!.phase == Okey101TurnPhase.action) ...[
+          const SizedBox(width: 5), smallRackButton('101 AÇ', openMelds, primary: true),
+        ],
+        if (round101!.openedSeats.contains(0) && selectedTableMeldIndex != null && selected.isNotEmpty && canDiscard) ...[
+          const SizedBox(width: 5), smallRackButton('PERE İŞLE', extendSelectedMeld, primary: true),
         ],
       ]),
-    );
-  }
-
-  Widget table() => Padding(
-    padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
-    child: LayoutBuilder(builder: (context, constraints) {
-      return Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF9A7044), Color(0xFF4C2E1B), Color(0xFF24170F)],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFFE6C58A), width: 1.4),
-          boxShadow: const [
-            BoxShadow(color: Colors.black54, blurRadius: 16, offset: Offset(0, 7)),
-            BoxShadow(color: Color(0x55F8DDA8), blurRadius: 2, spreadRadius: 1),
-          ],
-        ),
-        padding: const EdgeInsets.all(6),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: const RadialGradient(
-              center: Alignment(0, -.15),
-              radius: 1.2,
-              colors: [Color(0xFF16765A), Color(0xFF0B503D), Color(0xFF073426)],
-            ),
-            borderRadius: BorderRadius.circular(44),
-            border: Border.all(color: const Color(0xFF6DAA87), width: 1),
-            boxShadow: const [
-              BoxShadow(color: Colors.black45, blurRadius: 9, offset: Offset(0, 3)),
-            ],
-          ),
-          child: Stack(children: [
-            Positioned.fill(child: CustomPaint(painter: _ReferenceBoardGridPainter())),
-            Positioned(top: 7, left: 12, child: seat('MERT', 1)),
-            Positioned(left: 7, top: 0, bottom: 0, width: 34, child: Center(
-              child: RotatedBox(quarterTurns: 3, child: seat('SENA', 2)),
-            )),
-            Positioned(right: 7, top: 0, bottom: 0, width: 34, child: Center(
-              child: RotatedBox(quarterTurns: 1, child: seat('EMRE', 3)),
-            )),
-            Positioned(bottom: 7, right: 12, child: seat('SEN', 0)),
-            Align(
-              alignment: Alignment.center,
-              child: DragTarget<int>(
-                onWillAcceptWithDetails: (details) =>
-                    canDiscard && !busy && details.data >= 0 && details.data < sortedHand.length,
-                onAcceptWithDetails: (details) => throwTile(sortedHand[details.data]),
-                builder: (context, candidates, rejected) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: constraints.maxWidth * .62,
-                  height: constraints.maxHeight * .78,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: candidates.isNotEmpty
-                        ? const Color(0xCC164E3D)
-                        : const Color(0x66305243),
-                    border: Border.all(
-                      color: candidates.isNotEmpty ? gold : const Color(0x668CC5A4),
-                      width: candidates.isNotEmpty ? 1.6 : .8,
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 9, offset: Offset(0, 3)),
-                      BoxShadow(color: Color(0x227FE0AC), blurRadius: 16, spreadRadius: 1),
-                    ],
-                  ),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (candidates.isNotEmpty)
-                      const Text('TAŞI BURAYA BIRAK',
-                        style: TextStyle(color: gold, fontWeight: FontWeight.w900, fontSize: 9)),
-                    if (finished) ...[
-                      const Icon(Icons.emoji_events_rounded, color: gold, size: 24),
-                      Text((is101 ? round101!.winnerSeat : classic!.winnerSeat) == 0
-                          ? 'EL SENİN!' : 'ROBOT KAZANDI',
-                        style: const TextStyle(color: Color(0xFFFFE8B7), fontWeight: FontWeight.w900, fontSize: 12)),
-                      Text(message, style: const TextStyle(color: Colors.white70, fontSize: 9)),
-                      TextButton(
-                        onPressed: () { handNo++; newHand(); },
-                        child: const Text('YENİ EL'),
-                      ),
-                    ] else ...[
-                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(myTurn ? Icons.touch_app_rounded : Icons.hourglass_top_rounded,
-                          color: gold, size: 12),
-                        const SizedBox(width: 5),
-                        Flexible(child: Text(
-                          myTurn ? 'SIRA SENDE' : 'SIRA: ${turn + 1}. OYUNCUDA',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFFFFE8B7), fontSize: 10,
-                            fontWeight: FontWeight.w900, letterSpacing: .8,
-                          ),
-                        )),
-                      ]),
-                      const SizedBox(height: 5),
-                      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                        stockPile(),
-                        discardStack(),
-                        indicatorTile(),
-                      ]),
-                      if (is101 && round101!.tableMelds.isNotEmpty)
-                        Expanded(child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.only(top: 3),
-                          children: [
-                            for (var i = 0; i < round101!.tableMelds.length; i++)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 3),
-                                child: ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text('PER ${i + 1} · ${round101!.tableMelds[i].tiles.map(tileLabel).join(' ')}'),
-                                  selected: selectedTableMeldIndex == i,
-                                  onSelected: round101!.openedSeats.contains(0)
-                                      ? (_) => setState(() => selectedTableMeldIndex = i) : null,
-                                  selectedColor: gold.withValues(alpha: .28),
-                                  backgroundColor: const Color(0x663A5948),
-                                  labelStyle: const TextStyle(color: Colors.white70, fontSize: 8),
-                                ),
-                              ),
-                          ],
-                        ))
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(top: 3),
-                          child: Text(message, textAlign: TextAlign.center,
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 8)),
-                        ),
-                    ],
-                  ]),
-                ),
-              ),
-            ),
-            if (busy)
-              const Positioned(right: 12, top: 10,
-                child: SizedBox(width: 14, height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: gold))),
-          ]),
-        ),
-      );
-    }),
+      const SizedBox(height: 3),
+      Expanded(child: LayoutBuilder(builder: (context, box) {
+        final tiles = sortedHand;
+        final perRow = tiles.length > 22 ? (tiles.length / 2).ceil() : 11;
+        final tileWidth = ((box.maxWidth - 18) / perRow).clamp(24.0, compact ? 37.0 : 45.0).toDouble();
+        return OkeyTwoRowRack<OkeyTile>(
+          items: tiles, itemKey: (tile) => tile.id.toString(), maxPerRow: perRow,
+          tileWidth: tileWidth, rowHeight: compact ? 47 : 55, rowGap: 1, spacing: 1,
+          onReorder: reorderRack,
+          itemBuilder: (context, tile, index) => face(tile, width: tileWidth, height: compact ? 43 : 51,
+            selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id)),
+        );
+      })),
+    ]),
   );
 
-  String tileLabel(OkeyTile tile) {
-    if (tile.isFalseJoker) return '★';
-    final color = switch (tile.color) { TileColor.red => 'K', TileColor.blue => 'M', TileColor.black => 'S', TileColor.yellow => 'A', null => '?' };
-    return '$color${tile.number ?? ''}';
-  }
-  void sortPairs() {
-    final tiles = hand.toList()
-      ..sort((a, b) {
-        if (a.isFalseJoker != b.isFalseJoker) return a.isFalseJoker ? 1 : -1;
-        final numberOrder = (a.number ?? 99).compareTo(b.number ?? 99);
-        if (numberOrder != 0) return numberOrder;
-        return (a.color?.index ?? 4).compareTo(b.color?.index ?? 4);
-      });
-    setState(() {
-      rackOrder = tiles.map((tile) => tile.id).toList();
-      message = 'Aynı sayıdaki taşlar yan yana dizildi.';
-    });
-  }
-
-  void reorderRack(int from, int to) {
-    final ids = sortedHand.map((tile) => tile.id).toList();
-    if (from < 0 || to < 0 || from >= ids.length || to >= ids.length) return;
-    final moved = ids.removeAt(from);
-    ids.insert(to, moved);
-    setState(() => rackOrder = ids);
-  }
-
-  Widget rack() => SizedBox(
-    height: is101 ? 132 : 112,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 5),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          image: const DecorationImage(
-            image: AssetImage('assets/online_okey/board_wood.png'),
-            repeat: ImageRepeat.repeat,
-          ),
-          border: Border.all(color: const Color(0xFFE8CB91), width: 1.35),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: .62), blurRadius: 16, offset: const Offset(0, 7)),
-            BoxShadow(color: gold.withValues(alpha: .18), blurRadius: 12, spreadRadius: 1),
-            const BoxShadow(color: Color(0x66FFF0C8), blurRadius: 1, spreadRadius: -1, offset: Offset(0, 1)),
-          ],
-        ),        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
-            child: Row(children: [              const Icon(Icons.person, color: Color(0xFFFFD98E), size: 13),
-              const SizedBox(width: 4),
-              const Text('SENİN ISTAKAN', style: TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-              const SizedBox(width: 7),
-              Text('${hand.length} TAŞ', style: const TextStyle(color: Colors.white70, fontSize: 8)),
-              const Spacer(),
-              if (is101) Text(
-                round101!.openedSeats.contains(0)
-                    ? 'AÇTIN'
-                    : drafts.isEmpty
-                        ? 'AÇILIŞ 101'
-                        : 'HAZIR $draftOpeningValue / 101',
-                style: const TextStyle(color: Color(0xFFFFE2A8), fontSize: 8, fontWeight: FontWeight.w800),
-              ),
-            ]),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 1, 6, 4),
-              child: LayoutBuilder(builder: (context, box) {
-                final tiles = sortedHand;
-                // Keep the 101 hand in exactly two rows, including the
-                // temporary 23rd tile after drawing. Split the rows evenly.
-                final tilesPerRow = is101
-                    ? (tiles.length > 22 ? (tiles.length / 2).ceil() : 11)
-                    : 14;
-                // Fit every tile in the available landscape width.
-                final tileWidth = ((box.maxWidth - 10) / tilesPerRow)
-                    .clamp(is101 ? 25.0 : 21.0, is101 ? 43.0 : 42.0)
-                    .toDouble();
-                final tileHeight = is101
-                    ? 43.0
-                    : (tileWidth * 1.58).clamp(36.0, 58.0).toDouble();
-                return OkeyTwoRowRack<OkeyTile>(
-                  items: tiles,
-                  itemKey: (tile) => tile.id.toString(),
-                  maxPerRow: tilesPerRow,
-                  tileWidth: tileWidth,
-                  rowHeight: is101 ? 50 : tileHeight + 8,
-                  rowGap: 1,
-                  onReorder: reorderRack,
-                  itemBuilder: (context, tile, index) => TweenAnimationBuilder<double>(
-                    key: ValueKey(tile.id),
-                    tween: Tween(begin: .96, end: 1),
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutBack,
-                    builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-                    child: face(
-                      tile,
-                      width: tileWidth,
-                      height: tileHeight,
-                      selected: selected.contains(tile.id) || draftedTileIds.contains(tile.id),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-        ]),
-      ),
+  Widget smallRackButton(String label, VoidCallback action, {bool primary = false}) => SizedBox(
+    height: 22,
+    child: FilledButton(
+      onPressed: busy || finished ? null : action,
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        backgroundColor: primary ? const Color(0xFFFFD36B) : const Color(0xFF50311C),
+        foregroundColor: primary ? const Color(0xFF27160D) : const Color(0xFFFFE6B2),
+        minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6),
+          side: const BorderSide(color: Color(0xFFFFD36B), width: .7))),
+      child: Text(label, style: const TextStyle(fontSize: 7, fontWeight: FontWeight.w900)),
     ),
   );
 
-  Widget face(OkeyTile tile, {double width = 38, double? height, bool compact = false, bool selected = false}) {
-    return OkeyTileFace(
-      number: tile.number,
-      color: tileColor(tile),
-      isFalseJoker: tile.isFalseJoker,
-      selected: selected,
-      width: compact ? 36 : width,
-      height: compact ? 52 : height ?? 58,
+  Widget face(OkeyTile tile, {double width = 38, double? height, bool compact = false, bool selected = false}) =>
+    OkeyTileFace(
+      number: tile.number, color: tileColor(tile), isFalseJoker: tile.isFalseJoker,
+      selected: selected, width: compact ? 36 : width, height: compact ? 52 : height ?? 58,
       onTap: () => tapTile(tile),
     );
-  }
 
-  Widget actions() {
-    final canOpen = is101 && drafts.isNotEmpty &&
-        round101!.phase == Okey101TurnPhase.action;
-    final canLayoff = is101 && round101!.openedSeats.contains(0) &&
-        selectedTableMeldIndex != null && selected.isNotEmpty && canDiscard;
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF102A22), Color(0xFF06140F)],
-        ),
-        border: Border(top: BorderSide(color: gold.withValues(alpha: .28))),
-      ),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        if (is101) ...[
-          actionButton('PER EKLE', Icons.add_circle_outline,
-            round101!.phase == Okey101TurnPhase.action && selected.length >= 3 ? addMeld : null,
-            soft: true),
-          const SizedBox(width: 5),
-          actionButton('101 AÇ', Icons.auto_awesome, canOpen ? openMelds : null),
-          if (round101!.openedSeats.contains(0)) ...[
-            const SizedBox(width: 5),
-            actionButton('PERE EKLE', Icons.playlist_add,
-              canLayoff ? extendSelectedMeld : null, soft: true),
-          ],
-        ],
-        const SizedBox(width: 5),
-        actionButton('SERİ DİZ', Icons.sort_rounded,
-          busy || finished ? null : () => setState(() {
-            rackOrder.clear();
-            message = 'Taşlar renge ve sayıya göre seri sıralandı.';
-          }), soft: true),
-        const SizedBox(width: 5),
-        actionButton('ÇİFT DİZ', Icons.filter_2_rounded,
-          busy || finished ? null : sortPairs, soft: true),
-      ]),
-    );
-  }
+  Widget bottomBar(bool compact) => Container(
+    height: compact ? 37 : 43,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF17101A), Color(0xFF080910)]),
+      border: Border(top: BorderSide(color: const Color(0xFFE2B45A).withValues(alpha: .65)))),
+    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      sortButton('SERİ DİZ', Icons.sort_rounded, () => setState(() {
+        rackOrder.clear(); message = 'Taşlar renge ve sayıya göre sıralandı.';
+      })),
+      const SizedBox(width: 9),
+      sortButton('ÇİFT DİZ', Icons.filter_2_rounded, sortPairs),
+      if (finished) ...[
+        const SizedBox(width: 9), sortButton('YENİ EL', Icons.refresh_rounded, () { handNo++; newHand(); }),
+      ],
+    ]),
+  );
 
-  Widget actionButton(String label, IconData icon, VoidCallback? onPressed, {bool soft = false}) => SizedBox(
-    height: 33,
-    child: FilledButton.tonal(
-      onPressed: busy || finished ? null : onPressed,
+  Widget sortButton(String label, IconData icon, VoidCallback onPressed) => SizedBox(
+    height: 31,
+    child: FilledButton(
+      onPressed: busy || (finished && label != 'YENİ EL') ? null : onPressed,
       style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        backgroundColor: soft ? Colors.white.withValues(alpha: .07) : gold,
-        foregroundColor: soft ? Colors.white70 : bg,
-        disabledBackgroundColor: Colors.white.withValues(alpha: .035),
-        disabledForegroundColor: Colors.white24,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: soft ? Colors.white12 : gold),
-        ),
-      ),
+        padding: const EdgeInsets.symmetric(horizontal: 17),
+        backgroundColor: const Color(0xFF211722), foregroundColor: const Color(0xFFFFE0A0),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: Color(0xFFD5A34F), width: .9)), elevation: 3),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 13), const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 8, letterSpacing: .3, fontWeight: FontWeight.w900)),
+        Icon(icon, size: 14), const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)),
       ]),
     ),
   );
-
-  Widget pill(String label, IconData icon) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .045), borderRadius: BorderRadius.circular(18), border: Border.all(color: Colors.white12)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 11, color: gold), const SizedBox(width: 4), Text(label, style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800, letterSpacing: .6))]));
 }
-class _ReferenceBoardGridPainter extends CustomPainter {
+
+class _VelvetTablePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final ring = Paint()
-      ..color = const Color(0xFFB5E4C8).withValues(alpha: .075)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (final factor in [.48, .68, .88]) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: center,
-          width: size.width * factor,
-          height: size.height * factor,
-        ),
-        ring,
-      );
+    final ring = Paint()..color = const Color(0xFFD4E8B8).withValues(alpha: .075)
+      ..style = PaintingStyle.stroke..strokeWidth = 1;
+    for (final factor in [.54, .76, .94]) {
+      canvas.drawOval(Rect.fromCenter(center: center, width: size.width * factor, height: size.height * factor), ring);
     }
-    final dots = Paint()..color = const Color(0xFFB5E4C8).withValues(alpha: .12);
-    for (double x = 18; x < size.width; x += 30) {
-      for (double y = 14; y < size.height; y += 26) {
-        canvas.drawCircle(Offset(x, y), .7, dots);
+    final dots = Paint()..color = const Color(0xFFD8E9C6).withValues(alpha: .10);
+    for (double x = 15; x < size.width; x += 26) {
+      for (double y = 12; y < size.height; y += 22) {
+        canvas.drawCircle(Offset(x, y), .65, dots);
       }
     }
-    final watermark = TextPainter(
-      text: const TextSpan(
-        text: '101',
-        style: TextStyle(
-          color: Color(0x16D7F2DF),
-          fontSize: 42,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 8,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
+    final title = TextPainter(
+      text: const TextSpan(text: '101\nOKEY', style: TextStyle(color: Color(0x24DCEFCF),
+        fontSize: 35, height: .9, fontWeight: FontWeight.w900, letterSpacing: 2, fontStyle: FontStyle.italic)),
+      textDirection: TextDirection.ltr, textAlign: TextAlign.center,
     )..layout();
-    watermark.paint(canvas, Offset(
-      (size.width - watermark.width) / 2,
-      (size.height - watermark.height) / 2,
-    ));
+    title.paint(canvas, Offset(center.dx - title.width / 2, center.dy - title.height / 2));
   }
-
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _VelvetTablePainter oldDelegate) => false;
 }
