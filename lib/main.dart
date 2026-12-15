@@ -24,11 +24,11 @@ class OkeyApp extends StatelessWidget {
       title: 'Okey',
       theme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF080B16),
+        scaffoldBackgroundColor: const Color(0xFF100A06),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFE5B95F),
           brightness: Brightness.dark,
-          surface: const Color(0xFF17101A),
+          surface: const Color(0xFF21150E),
         ),
         useMaterial3: true,
       ),
