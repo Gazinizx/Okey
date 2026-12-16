@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081c18"><title>Okey 101 — Masa</title>
+<style>
+:root{color-scheme:dark;--gold:#d7b66b;--felt:#12634b;--felt2:#0b4938;--ink:#f5f0df;--muted:#a9b8aa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#1b3b32,#071512 72%);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;min-height:100vh}
+button{font:inherit;cursor:pointer;border:1px solid #ffffff22;color:var(--ink);background:#ffffff0c;border-radius:12px;padding:10px 15px}button:hover{border-color:var(--gold);background:#ffffff18}button:disabled{opacity:.35;cursor:not-allowed}
+header{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid #ffffff12;background:#071411cc}
+.brand{font-weight:900;letter-spacing:.16em}.brand span{color:var(--gold)}.topmeta{display:flex;gap:12px;align-items:center;color:var(--muted);font-size:13px}
+.pill{border:1px solid #d7b66b55;color:var(--gold);padding:6px 10px;border-radius:99px}
+main{max-width:1200px;margin:auto;padding:18px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:12px}.toolbar h1{font-size:20px;margin:0}.toolbar small{color:var(--muted)}
+.table{position:relative;min-height:500px;border:9px solid #38281a;border-radius:42px;background:radial-gradient(ellipse at center,#1c805e 0%,#126047 56%,#0b3e31 100%);box-shadow:inset 0 0 0 2px #d5b36b55,inset 0 0 70px #031c14,0 24px 60px #0008;overflow:hidden}
+.table:before{content:"";position:absolute;inset:14px;border:1px solid #e5d19a33;border-radius:30px;pointer-events:none}
+.seat{position:absolute;z-index:2;display:flex;align-items:center;gap:9px;background:#092a22d9;border:1px solid #ffffff24;padding:8px 12px;border-radius:15px;box-shadow:0 8px 18px #00140f55;min-width:130px}
+.seat.top{top:22px;left:50%;transform:translateX(-50%);flex-direction:column;gap:4px}.seat.left{left:22px;top:50%;transform:translateY(-50%);flex-direction:column}.seat.right{right:22px;top:50%;transform:translateY(-50%);flex-direction:column}.seat.bottom{bottom:14px;left:50%;transform:translateX(-50%);background:#0b3027;border-color:#d7b66b66}
+.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(140deg,#d7b66b,#805b2b);color:#17231c;font-weight:900}.seat b{font-size:13px}.seat small{font-size:11px;color:#b9c8bb}
+.optiles{display:flex;gap:3px}.back{width:15px;height:23px;border-radius:4px;background:repeating-linear-gradient(45deg,#d8c28b,#d8c28b 2px,#9a7847 2px,#9a7847 4px);border:1px solid #f2e4ba}
+.center{position:absolute;left:50%;top:49%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:26px}
+.pile{text-align:center;color:#d4dfd5;font-size:11px}.pile .stack{width:52px;height:70px;border:1px solid #d7b66b99;border-radius:7px;background:linear-gradient(145deg,#f8f0d9,#c7b995);box-shadow:4px 5px 0 #715d3a,8px 9px 0 #3e4b3b;display:grid;place-items:center;color:#294536;font-weight:900;font-size:22px;margin:auto auto 7px}
+.indicator{width:48px;height:68px;border-radius:7px;background:#f7f0dd;color:#bd3438;display:grid;place-items:center;font-size:25px;font-weight:900;box-shadow:0 5px 0 #b4a783}.discard{min-width:58px;height:74px;border:1px dashed #ffffff55;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:24px}
+.centerlabel{position:absolute;top:calc(49% + 63px);left:50%;transform:translateX(-50%);font-size:11px;color:#d1dfd3;white-space:nowrap;letter-spacing:.1em}
+.rackwrap{margin-top:16px;padding:14px;border:1px solid #ffffff1c;border-radius:18px;background:linear-gradient(180deg,#13251f,#0a1714)}
+.rackhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.rackhead b{font-size:13px;letter-spacing:.1em}.rackhead span{color:var(--muted);font-size:12px}
+.rack{display:flex;gap:5px;overflow-x:auto;padding:5px 2px 12px;min-height:82px;scrollbar-color:#92794d #18251f}
+.tile{flex:0 0 43px;height:66px;border-radius:7px;background:linear-gradient(145deg,#fffdf3,#ded6c1);color:#222;display:flex;flex-direction:column;justify-content:center;align-items:center;box-shadow:0 3px 0 #aaa18c,0 5px 8px #0005;border:1px solid #fff;position:relative;font-weight:900;font-size:24px;user-select:none}
+.tile small{font-size:8px;color:#776d5b;letter-spacing:.04em}.tile.selected{transform:translateY(-9px);outline:2px solid var(--gold);box-shadow:0 4px 0 #aa8744,0 0 14px #e6c77a88}
+.red{color:#c9343d}.blue{color:#2675c6}.black{color:#222}.yellow{color:#bd8b19}.joker{outline:2px solid #d7b66b}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}.primary{background:linear-gradient(135deg,#d9bd79,#a77e38);color:#1d2118;border:0;font-weight:800}.danger{border-color:#9e4a48;color:#ffb1a8}.hint{color:var(--muted);font-size:12px;margin-left:auto}
+.status{margin-top:10px;min-height:20px;color:#e4d3a4;font-size:13px}
+@media(max-width:680px){header{padding:0 13px}.topmeta .hide{display:none}main{padding:12px}.table{min-height:410px;border-width:6px;border-radius:28px}.table:before{inset:9px}.seat{min-width:auto;padding:6px 8px}.seat.left{left:9px}.seat.right{right:9px}.seat.top{top:12px}.seat.bottom{bottom:8px}.seat small{font-size:9px}.center{gap:13px;top:48%}.centerlabel{top:calc(48% + 59px)}.rackwrap{padding:10px}.tile{flex-basis:39px;height:61px}.hint{width:100%;margin:0}.toolbar{align-items:flex-start;flex-direction:column}}
+</style></head>
+<body>
+<header><div class="brand">OKEY<span>101</span></div><div class="topmeta"><span class="pill">BOTLU DENEME</span><span class="hide">Klasik masa · 4 oyuncu</span><b>● 1. El</b></div></header>
+<main><div class="toolbar"><div><h1>101 Okey Masası</h1><small>Taşlarını seç · çek · aç · taş at</small></div><button id="newGame">↻ Yeni el</button></div>
+<section class="table" aria-label="Okey oyun masası">
+<div class="seat top"><div class="avatar">M</div><b>Mert · Bot</b><small id="score1">0 ceza</small><div class="optiles" id="backs1"></div></div>
+<div class="seat left"><div class="avatar">A</div><b>Ayşe · Bot</b><small id="score2">0 ceza</small><div class="optiles" id="backs2"></div></div>
+<div class="seat right"><div class="avatar">K</div><b>Kerem · Bot</b><small id="score3">0 ceza</small><div class="optiles" id="backs3"></div></div>
+<div class="seat bottom"><div class="avatar">G</div><div><b>Sen</b><small id="youState">Sıra sende</small></div></div>
+<div class="center"><div class="pile"><div class="stack" id="wallCount">●</div>ORTA</div><div><div class="indicator" id="indicator">?</div><div style="text-align:center;font-size:10px;margin-top:6px">GÖSTERGE</div></div><div class="pile"><div class="discard" id="discard">—</div>SON ATILAN</div></div>
+<div class="centerlabel" id="jokerLabel">OKEY TAŞI · —</div>
+</section>
+<section class="rackwrap"><div class="rackhead"><b>ISTAKAN <span id="tileCount">21</span></b><span id="opening">Açılış: 101 puan veya 5 çift</span></div><div class="rack" id="rack"></div>
+<div class="actions"><button class="primary" id="draw">Taş çek</button><button id="open">101 aç</button><button id="pairs">Çift aç</button><button class="danger" id="discardBtn" disabled>Taş at</button><span class="hint" id="turnHint">Önce ortadan taş çek.</span></div><div class="status" id="status" role="status">Hoş geldin! İlk hamle için ortadan taş çek.</div></section>
+</main>
+<script>
+const colors=['red','blue','black','yellow'],symbols={red:'K',blue:'M',black:'S',yellow:'Y'};
+let wall=[],hand=[],indicator=null,joker=null,discarded=null,selected=null,phase='draw',opened=false,finished=false,turn=0;
+const $=id=>document.getElementById(id);
+function makeDeck(){let d=[];for(const c of colors)for(let n=1;n<=13;n++)for(let copy=0;copy<2;copy++)d.push({id:c+n+'-'+copy,c,n,false});d.push({id:'f1',c:'black',n:0,falseJoker:true},{id:'f2',c:'black',n:0,falseJoker:true});return d}
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function val(t){if(t.falseJoker)return indicator.n;if(t.n===0)return 0;return t.n}
+function isJ(t){return !t.falseJoker&&t.c===joker.c&&t.n===joker.n}
+function newGame(){wall=shuffle(makeDeck());indicator=wall.pop();joker={c:indicator.c,n:indicator.n===13?1:indicator.n+1};discarded=null;hand=wall.splice(0,22);opened=false;phase='draw';finished=false;selected=null;turn=0;render();msg('Yeni el dağıtıldı. Sen dağıtıcısın ve ilk taşı atacaksın.');}
+function msg(s){$('status').textContent=s}
+function render(){ $('indicator').textContent=indicator?symbols[indicator.c]+indicator.n:'?';$('indicator').style.color=indicator?.c==='red'?'#c9343d':indicator?.c==='blue'?'#2675c6':indicator?.c==='yellow'?'#bd8b19':'#222';$('jokerLabel').textContent='OKEY TAŞI · '+symbols[joker.c]+joker.n;$('wallCount').textContent=wall.length;$('discard').textContent=discarded?symbols[discarded.c]+(discarded.n||'★'):'—';$('tileCount').textContent=hand.length;$('youState').textContent=opened?'Açtın · sıra sende':'Sıra sende';$('opening').textContent=opened?'Elini açtın':'Açılış: 101 puan veya 5 çift';$('rack').innerHTML='';hand.forEach((t,i)=>{let e=document.createElement('button');e.className='tile '+(t.falseJoker?'joker':t.c)+(selected===i?' selected':'');e.innerHTML=t.falseJoker?'★<small>SAHTE</small>':symbols[t.c]+t.n+'<small>'+t.c.toUpperCase()+'</small>';e.onclick=()=>{selected=selected===i?null:i;render()};$('rack').append(e)});['backs1','backs2','backs3'].forEach((id,i)=>{$(id).innerHTML='';for(let k=0;k<([21,21,21][i]);k++){let b=document.createElement('i');b.className='back';$(id).append(b)}});$('draw').disabled=phase!=='draw'||finished;$('discardBtn').disabled=phase!=='discard'||selected===null||finished;$('open').disabled=opened||phase!=='discard';$('pairs').disabled=opened||phase!=='discard';$('turnHint').textContent=phase==='draw'?'Önce ortadan taş çek.':'Bir taş seçip at.'}
+function draw(){if(phase!=='draw'||finished)return;if(!wall.length){msg('Orta taşlar bitti. El sona erdi.');finished=true;render();return}hand.push(wall.pop());phase='discard';selected=null;render();msg('Taş çektin. Açabilir veya bir taş atabilirsin.')}
+function discard(){if(phase!=='discard'||selected===null)return;discarded=hand.splice(selected,1)[0];selected=null;phase='draw';turn++;render();msg('Taş attın. Botlar oynuyor…');setTimeout(botTurn,650)}
+function meldsFor(h){let out=[];for(let i=0;i<h.length;i++)for(let j=i+1;j<h.length;j++)for(let k=j+1;k<h.length;k++){let a=[h[i],h[j],h[k]];if(validMeld(a))out.push(a)}return out}
+function validMeld(a){let wild=a.filter(t=>isJ(t)||t.falseJoker).length,normal=a.filter(t=>!isJ(t)&&!t.falseJoker);if(normal.length<2)return false;let same=normal.every(t=>t.n===normal[0].n)&&new Set(normal.map(t=>t.c)).size===normal.length;if(same&&a.length<=4)return true;let c=normal[0].c;if(normal.every(t=>t.c===c)){let ns=normal.map(t=>t.n).sort((x,y)=>x-y);if(new Set(ns).size===ns.length){for(let start=1;start<=13-a.length+1;start++){let missing=0;for(let n=start;n<start+a.length;n++)if(!ns.includes(n))missing++;if(missing===wild)return true}}}return false}
+function openingScore(){let candidates=meldsFor(hand);let best=0;function walk(left,sum,depth){if(sum>=101){best=Math.max(best,sum);return}if(depth>6)return;for(let m of candidates){if(m.every(t=>left.includes(t))){let next=left.filter(t=>!m.includes(t));walk(next,sum+m.reduce((s,t)=>s+(isJ(t)?joker.n:val(t)),0),depth+1)}}}walk(hand,0,0);return best}
+function openHand(){if(phase!=='discard'||opened)return;let s=openingScore();if(s>=101){opened=true;render();msg('Açılış onaylandı · '+s+' puan. Sonraki turlarda masaya taş işleyebilirsin.')}else msg('Geçerli perlerle 101 puana ulaşamadın. Bulunan en iyi açılış: '+s)}
+function openPairs(){let counts={};hand.forEach(t=>{let k=t.c+':'+t.n;if(!t.falseJoker&&!isJ(t))counts[k]=(counts[k]||0)+1});let pairs=Object.values(counts).filter(n=>n>=2).length;if(pairs>=5){opened=true;render();msg('Çift açılışı: '+pairs+' çift.')}else msg('Çift açmak için en az 5 çift gerekiyor. Şu an '+pairs+' çiftin var.')}
+function botTurn(){if(finished)return;let bot=turn%3;let t=wall.pop();if(!t){finished=true;msg('Orta taşlar bitti. El sona erdi.');return}discarded=t;turn++;render();msg(['Mert','Ayşe','Kerem'][bot]+' oynadı. Sıra sende.');}
+$('draw').onclick=draw;$('discardBtn').onclick=discard;$('open').onclick=openHand;$('pairs').onclick=openPairs;$('newGame').onclick=newGame;newGame();
+</script></body></html>
