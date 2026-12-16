@@ -144,68 +144,20 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
   }
 
   Widget _rackRow(List<int> indexes) {
-    return Container(
+    return SizedBox(
       height: widget.rowHeight,
-      padding: const EdgeInsets.fromLTRB(4, 3, 4, 1),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: [0, .12, .48, .86, 1],
-          colors: [
-            Color(0xFFB98B55),
-            Color(0xFF382317),
-            Color(0xFF170E09),
-            Color(0xFF28170E),
-            Color(0xFF6F4728),
-          ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 3, 10, 1),
+        child: Center(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: indexes.map((index) => _tile(index, indexes.first)).toList(),
+            ),
+          ),
         ),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFD7B17A), width: 1),
-        boxShadow: const [
-          BoxShadow(color: Color(0xAA000000), blurRadius: 7, offset: Offset(0, 3)),
-          BoxShadow(color: Color(0x66F5D9A3), blurRadius: 2, offset: Offset(0, 1)),
-          BoxShadow(color: Color(0x77000000), blurRadius: 2, offset: Offset(0, -1)),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 2, right: 2, top: 1, height: 2,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                gradient: LinearGradient(colors: [
-                  const Color(0xFFFFE5B1).withValues(alpha: .05),
-                  const Color(0xFFFFE5B1).withValues(alpha: .72),
-                  const Color(0xFFFFE5B1).withValues(alpha: .05),
-                ]),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 2, right: 2, bottom: 0, height: 3,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
-                gradient: LinearGradient(colors: [
-                  const Color(0xFF090604).withValues(alpha: .1),
-                  const Color(0xFF090604).withValues(alpha: .72),
-                ]),
-              ),
-            ),
-          ),
-          Center(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: indexes.map((index) => _tile(index, indexes.first)).toList(),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -220,6 +172,140 @@ class _OkeyTwoRowRackState<T> extends State<OkeyTwoRowRack<T>> {
       if (end < widget.items.length) rows.add(SizedBox(height: widget.rowGap));
     }
     if (rows.isEmpty) rows.add(SizedBox(height: widget.rowHeight));
-    return Column(mainAxisSize: MainAxisSize.min, children: rows);
+    return CustomPaint(
+      painter: const _PhysicalRackPainter(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(3, 7, 3, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              rows[i],
+              if (i < rows.length - 1)
+                SizedBox(height: widget.rowGap + 3),
+            ],
+          ],
+        ),
+      ),
+    );
   }
+}
+
+
+/// One continuous, double-channel wooden 101 rack. The tray is painted as a
+/// single solid object: sloped front fascia, raised side walls, two recessed
+/// tile channels and a rear retaining lip. Tiles remain real Flutter widgets
+/// above the painted body so hit-testing, drag/drop and accessibility work.
+class _PhysicalRackPainter extends CustomPainter {
+  const _PhysicalRackPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final body = Path()
+      ..moveTo(5, 5)
+      ..quadraticBezierTo(5, 1, 12, 1)
+      ..lineTo(w - 12, 1)
+      ..quadraticBezierTo(w - 5, 1, w - 5, 7)
+      ..lineTo(w - 1, h - 13)
+      ..quadraticBezierTo(w, h - 4, w - 10, h - 3)
+      ..lineTo(10, h - 3)
+      ..quadraticBezierTo(0, h - 4, 1, h - 13)
+      ..close();
+
+    canvas.drawShadow(body, const Color(0xCC000000), 9, true);
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFFFFE0A0),
+            Color(0xFFB8793F),
+            Color(0xFF593019),
+            Color(0xFF28150C),
+            Color(0xFF9A5D30),
+          ],
+          stops: [0, .12, .45, .82, 1],
+        ).createShader(Offset.zero & size),
+    );
+
+    final inner = RRect.fromRectAndRadius(
+      Rect.fromLTRB(8, 8, w - 8, h - 10),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(inner, Paint()..color = const Color(0xFF321A0D));
+    canvas.drawRRect(
+      inner,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = const Color(0xFFE5B878),
+    );
+
+    final channelPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF120A06), Color(0xFF241108), Color(0xFF422313)],
+      ).createShader(Offset.zero & size);
+    final channelLeft = 13.0;
+    final channelRight = w - 13.0;
+    final channelHeight = (h - 29) / 2;
+    for (var row = 0; row < 2; row++) {
+      final top = 12 + row * (channelHeight + 4);
+      final channel = RRect.fromRectAndRadius(
+        Rect.fromLTRB(channelLeft, top, channelRight, top + channelHeight),
+        const Radius.circular(5),
+      );
+      canvas.drawRRect(channel, channelPaint);
+      canvas.drawRRect(
+        channel,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = const Color(0xFF100804),
+      );
+      canvas.drawLine(
+        Offset(channelLeft + 4, top + 2),
+        Offset(channelRight - 4, top + 2),
+        Paint()
+          ..color = const Color(0x66FFE2AE)
+          ..strokeWidth = 1,
+      );
+      canvas.drawLine(
+        Offset(channelLeft + 3, top + channelHeight - 2),
+        Offset(channelRight - 3, top + channelHeight - 2),
+        Paint()
+          ..color = const Color(0xAA090503)
+          ..strokeWidth = 2,
+      );
+    }
+
+    final fascia = Path()
+      ..moveTo(3, h - 13)
+      ..lineTo(w - 3, h - 13)
+      ..lineTo(w - 10, h - 3)
+      ..lineTo(10, h - 3)
+      ..close();
+    canvas.drawPath(
+      fascia,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFF6B3D20), Color(0xFF2A160C), Color(0xFF9B6337)],
+        ).createShader(Offset(0, h - 14) & Size(w, 12)),
+    );
+    canvas.drawLine(
+      const Offset(12, 4),
+      Offset(w - 12, 4),
+      Paint()
+        ..color = const Color(0xFFFFE9BD)
+        ..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PhysicalRackPainter oldDelegate) => false;
 }
