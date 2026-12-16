@@ -133,7 +133,7 @@
     if (scene3d) return scene3d;
     scene3d = new window.OkeyScene3D($('canvasHost'), {
       onDraw: (source) => handleDraw(source),
-      onQuickDiscard: (tile) => handleDiscard(tile, false),
+      onQuickDiscard: (tile, finishClassic) => handleDiscard(tile, finishClassic),
       onLayoff: (meldId, tileId) => handleLayoff(meldId, tileId),
       onSelectionChanged: (tile) => {
         selectedTile = tile;
@@ -205,7 +205,7 @@
       el.classList.toggle('active-turn', isTurn);
       const openBadge =
         activeRoom.mode === 'okey101' && seat.opened ? ' <span class="open-tag">Açtı</span>' : '';
-      el.innerHTML = `<span>${escapeHtml(seat.username)}${openBadge}</span><small>${seat.tileCount} taş</small>`;
+      el.innerHTML = `<span>${escapeHtml(seat.username)}${openBadge}</span><small>${seat.tileCount} taş</small><div class="turn-bar-track"><div class="turn-bar-fill"></div></div>`;
     }
 
     update101LiveBadge();
@@ -221,7 +221,8 @@
     const mySeat = activeRoom.seats[activeRoom.mySeat];
     if (!mySeat) return;
 
-    const analysis = Rules.analyzeIstakaMelds(scene3d.getSlots(), activeRoom.okeyDef);
+    const allowWrap = activeRoom.mode === 'classic';
+    const analysis = Rules.analyzeIstakaMelds(scene3d.getSlots(), activeRoom.okeyDef, allowWrap);
     el.style.display = 'inline-flex';
     if (!mySeat.opened) {
       const reqPts =
@@ -260,8 +261,11 @@
     const leftSeat = activeRoom.seats[leftIdx];
     const hasLeftDiscard = leftSeat && leftSeat.discards && leftSeat.discards.length > 0;
 
+    const mySeat = activeRoom.seats[activeRoom.mySeat];
+    const allowDrawLeft = activeRoom.mode !== 'okey101' || (mySeat && mySeat.opened);
+
     $('btnDrawDeck').style.display = isDraw ? 'inline-flex' : 'none';
-    $('btnDrawLeft').style.display = isDraw && hasLeftDiscard ? 'inline-flex' : 'none';
+    $('btnDrawLeft').style.display = isDraw && hasLeftDiscard && allowDrawLeft ? 'inline-flex' : 'none';
 
     $('btnDiscardTile').style.display = isDiscard && selectedTile ? 'inline-flex' : 'none';
     $('btnFinishClassic').style.display =
@@ -269,7 +273,15 @@
     $('btnOpen101').style.display =
       isDiscard && activeRoom.mode === 'okey101' ? 'inline-flex' : 'none';
 
-    const mySeat = activeRoom.seats[activeRoom.mySeat];
+    const playableMeld =
+      isDiscard &&
+      activeRoom.mode === 'okey101' &&
+      mySeat &&
+      mySeat.opened &&
+      selectedTile &&
+      (activeRoom.tableMelds || []).find((m) => Rules.canLayoffTile(m, selectedTile, activeRoom.okeyDef));
+    $('btnLayoff101').style.display = playableMeld ? 'inline-flex' : 'none';
+
     if (mySeat) {
       $('btnOpen101').textContent = mySeat.opened ? 'Ek Per Aç' : 'El Aç (101)';
     }
@@ -304,7 +316,8 @@
   async function handleOpen101() {
     if (!activeRoom || !scene3d) return;
     const mySeat = activeRoom.seats[activeRoom.mySeat];
-    const analysis = Rules.analyzeIstakaMelds(scene3d.getSlots(), activeRoom.okeyDef);
+    const allowWrap = activeRoom.mode === 'classic';
+    const analysis = Rules.analyzeIstakaMelds(scene3d.getSlots(), activeRoom.okeyDef, allowWrap);
 
     let groupsToSubmit = [];
     if (!mySeat.opened) {
@@ -364,6 +377,7 @@
       )
       .join('');
 
+    $('btnReplayBot').style.display = activeRoom && activeRoom.isBotMatch ? 'inline-flex' : 'none';
     $('finishModal').classList.add('visible');
   }
 
@@ -448,14 +462,30 @@
         $('hudTimer').textContent = '--';
         return;
       }
-      const leftSec = Math.max(0, Math.ceil((activeRoom.turnDeadline - Date.now()) / 1000));
+      const leftMs = Math.max(0, activeRoom.turnDeadline - Date.now());
+      const leftSec = Math.ceil(leftMs / 1000);
       $('hudTimer').textContent = `${leftSec}s`;
+      const pct = Math.max(0, Math.min(100, (leftMs / 35000) * 100));
+      document.querySelectorAll('.seat-badge.active-turn .turn-bar-fill').forEach((bar) => {
+        bar.style.width = `${pct}%`;
+        bar.style.background =
+          leftSec <= 8 ? '#ef4444' : 'linear-gradient(90deg, #10b981, #eab308)';
+      });
     }, 500);
 
     // Server URL input
     $('serverUrlInput').value = Net.getServerUrl();
     $('btnToggleServerBox').addEventListener('click', () => {
       $('serverConfigBox').classList.toggle('open');
+    });
+    $('btnTestServerUrl').addEventListener('click', async () => {
+      Net.setServerUrl($('serverUrlInput').value);
+      try {
+        await Net.api('/api/health');
+        showToast('Sunucu bağlantısı başarılı!', 'success');
+      } catch (err) {
+        showToast('Sunucuya ulaşılamadı: ' + err.message, 'error');
+      }
     });
     $('btnSaveServerUrl').addEventListener('click', () => {
       Net.setServerUrl($('serverUrlInput').value);
@@ -565,6 +595,25 @@
     });
     $('btnWaitLeave').addEventListener('click', () => $('btnLeaveRoom').click());
     $('btnFinishToLobby').addEventListener('click', () => $('btnLeaveRoom').click());
+    $('btnReplayBot').addEventListener('click', async () => {
+      if (!activeRoom) return;
+      const prev = activeRoom;
+      $('finishModal').classList.remove('visible');
+      try {
+        await Net.emitAck('room:leave');
+        const res = await Net.emitAck('room:create', {
+          isBotMatch: true,
+          mode: prev.mode,
+          tierId: prev.tier.id,
+          katlamali: prev.katlamali,
+          partnerMode: prev.partnerMode
+        });
+        enterRoomView(res.room);
+      } catch (err) {
+        showToast(err.message, 'error');
+        showScreen('lobbyScreen');
+      }
+    });
 
     $('btnCameraToggle').addEventListener('click', () => {
       if (!scene3d) return;
@@ -582,7 +631,7 @@
     $('btnSortRuns').addEventListener('click', () => {
       if (!scene3d || !activeRoom) return;
       const hand = scene3d.getSlots().filter(Boolean);
-      const sorted = Rules.smartSortRunsSets(hand, activeRoom.okeyDef);
+      const sorted = Rules.smartSortRunsSets(hand, activeRoom.okeyDef, activeRoom.mode === 'classic');
       scene3d.applyCustomSlots(sorted);
       if (window.SoundFX) window.SoundFX.playTileClack(1.05);
     });
@@ -600,6 +649,13 @@
     $('btnDiscardTile').addEventListener('click', () => selectedTile && handleDiscard(selectedTile, false));
     $('btnFinishClassic').addEventListener('click', () => selectedTile && handleDiscard(selectedTile, true));
     $('btnOpen101').addEventListener('click', handleOpen101);
+    $('btnLayoff101').addEventListener('click', () => {
+      if (!activeRoom || !selectedTile) return;
+      const m = (activeRoom.tableMelds || []).find((x) =>
+        Rules.canLayoffTile(x, selectedTile, activeRoom.okeyDef)
+      );
+      if (m) handleLayoff(m.id, selectedTile.id);
+    });
 
     // Chat
     $('chatSendBtn').addEventListener('click', () => {
@@ -717,7 +773,8 @@
     });
 
     Net.on('game:finished', (res) => {
-      showFinishModal(res);
+      if (scene3d) scene3d.triggerWinCelebration();
+      setTimeout(() => showFinishModal(res), 1200);
     });
   }
 

@@ -115,14 +115,13 @@ function findDisjointMelds(hand, okeyDef) {
     if (!numMap.has(c.number)) numMap.set(c.number, c.tile);
   }
   for (const [, numMap] of byCol.entries()) {
-    for (let start = 1; start <= 12; start++) {
+    for (let start = 1; start <= 11; start++) {
       const seqTiles = [];
       let pts = 0;
-      for (let n = start; n <= 14; n++) {
-        const val = n === 14 ? 1 : n;
-        if (!numMap.has(val)) break;
-        seqTiles.push(numMap.get(val));
-        pts += val;
+      for (let n = start; n <= 13; n++) {
+        if (!numMap.has(n)) break;
+        seqTiles.push(numMap.get(n));
+        pts += n;
         if (seqTiles.length >= 3) {
           candidates.push({ type: 'run', tiles: [...seqTiles], points: pts });
         }
@@ -134,12 +133,12 @@ function findDisjointMelds(hand, okeyDef) {
   if (wilds.length > 0) {
     for (const [, numMap] of byCol.entries()) {
       for (let len = 3; len <= 5; len++) {
-        for (let start = 1; start <= 14 - len + 1; start++) {
+        for (let start = 1; start <= 13 - len + 1; start++) {
           const runTiles = [];
           let missing = 0;
           let pts = 0;
           for (let k = 0; k < len; k++) {
-            const v = start + k === 14 ? 1 : start + k;
+            const v = start + k;
             pts += v;
             if (numMap.has(v)) {
               runTiles.push(numMap.get(v));

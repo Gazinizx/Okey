@@ -77,7 +77,7 @@ function evaluateSetGroup(tiles, okeyDef) {
   };
 }
 
-function buildRunInterval(concretes, wildCount, totalLen) {
+function buildRunInterval(concretes, wildCount, totalLen, allowWrap = false) {
   if (totalLen < 3 || totalLen > 13) return null;
   if (concretes.length === 0) return null;
   const color = concretes[0].color;
@@ -87,8 +87,8 @@ function buildRunInterval(concretes, wildCount, totalLen) {
   const nums = concretes.map((c) => c.number);
   if (new Set(nums).size !== nums.length) return null;
 
-  // Try all valid starting numbers: 1..14-totalLen, plus wrap ending at 14 (12-13-1)
-  const maxStart = 14 - totalLen + 1; // e.g., len=3 -> maxStart=12 (12,13,14 where 14 is 1)
+  // In Classic Okey 12-13-1 wrap is valid; in 101 Okey Plus runs end at 13
+  const maxStart = allowWrap ? 14 - totalLen + 1 : 13 - totalLen + 1;
   for (let start = 1; start <= maxStart; start++) {
     const seq = [];
     for (let k = 0; k < totalLen; k++) {
@@ -100,9 +100,6 @@ function buildRunInterval(concretes, wildCount, totalLen) {
       // Check that wildCount matches missing slots
       if (seq.length - concretes.length === wildCount) {
         const concreteByNum = new Map(concretes.map((c) => [c.number, c.tile]));
-        const orderedTiles = [];
-        const wildTiles = [];
-        // Keep wildcard references
         return {
           seq,
           color,
@@ -115,12 +112,12 @@ function buildRunInterval(concretes, wildCount, totalLen) {
   return null;
 }
 
-function evaluateRunGroup(tiles, okeyDef) {
+function evaluateRunGroup(tiles, okeyDef, allowWrap = false) {
   if (!Array.isArray(tiles) || tiles.length < 3 || tiles.length > 13) return null;
   const eff = tiles.map((t) => toEffectiveTile(t, okeyDef));
   const wilds = eff.filter((e) => e.wildcard).map((e) => e.tile);
   const concretes = eff.filter((e) => !e.wildcard);
-  const match = buildRunInterval(concretes, wilds.length, tiles.length);
+  const match = buildRunInterval(concretes, wilds.length, tiles.length, allowWrap);
   if (!match) return null;
 
   const ordered = [];
@@ -141,8 +138,8 @@ function evaluateRunGroup(tiles, okeyDef) {
   };
 }
 
-function evaluateMeld(tiles, okeyDef) {
-  return evaluateSetGroup(tiles, okeyDef) || evaluateRunGroup(tiles, okeyDef);
+function evaluateMeld(tiles, okeyDef, allowWrap = false) {
+  return evaluateSetGroup(tiles, okeyDef) || evaluateRunGroup(tiles, okeyDef, allowWrap);
 }
 
 function evaluatePair(tiles, okeyDef) {

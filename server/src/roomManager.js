@@ -511,6 +511,9 @@ class RoomManager {
     if (room.turnPhase !== 'draw') throw new Error('Önce taş atmalısınız.');
 
     if (source === 'discard') {
+      if (room.mode === 'okey101' && !seat.opened) {
+        throw new Error('101 Okey\'de soldaki taşı almak için önce elinizi açmalısınız.');
+      }
       const leftIdx = (seat.seatIndex + 3) % 4;
       const leftPile = room.seats[leftIdx].discards;
       if (leftPile.length === 0) {
