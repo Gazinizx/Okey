@@ -32,6 +32,14 @@
         Çip yüklemeleri sadece yetkili <b>Admin</b> hesabından yapılır. Yetersiz çip ile masalara giriş yapılamaz.
       </div>
 
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:7px;">
+        <div style="font-size:12px;color:var(--muted);text-align:center;">Sunucu kurmadan oyunu denemek için (Çipsiz):</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="btnPracticeClassic" type="button" class="btn btn-primary btn-sm">🤖 Klasik Okey Test</button>
+          <button id="btnPractice101" type="button" class="btn btn-primary btn-sm">🤖 101 Okey Test</button>
+        </div>
+      </div>
+
       <button id="btnToggleServerBox" type="button" class="link-btn">Sunucu Adresini Ayarla</button>
       <div id="serverConfigBox" class="server-box">
         <input id="serverUrlInput" type="url" placeholder="https://sunucunuz.onrender.com" style="flex:1;" />
@@ -240,6 +248,7 @@
   <script src="js/sound.js"></script>
   <script src="js/okeyClientRules.js"></script>
   <script src="js/scene3d.js"></script>
+  <script src="js/localEngine.js"></script>
   <script src="js/network.js"></script>
   <script src="js/app.js"></script>
 </body>

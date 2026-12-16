@@ -492,6 +492,15 @@
       showToast('Sunucu adresi kaydedildi.', 'success');
     });
 
+    $('btnPracticeClassic').addEventListener('click', () => {
+      const room = Net.startLocalPractice('classic');
+      enterRoomView(room);
+    });
+    $('btnPractice101').addEventListener('click', () => {
+      const room = Net.startLocalPractice('okey101');
+      enterRoomView(room);
+    });
+
     // Auth tabs & forms
     let authMode = 'login';
     $('tabLogin').addEventListener('click', () => {
@@ -586,12 +595,14 @@
 
     // Game Controls
     $('btnLeaveRoom').addEventListener('click', async () => {
+      const wasPractice = Net.localMode;
       try {
         await Net.emitAck('room:leave');
       } catch (_) {}
+      Net.stopLocalPractice();
       activeRoom = null;
       $('finishModal').classList.remove('visible');
-      showScreen('lobbyScreen');
+      showScreen(wasPractice ? 'authScreen' : 'lobbyScreen');
     });
     $('btnWaitLeave').addEventListener('click', () => $('btnLeaveRoom').click());
     $('btnFinishToLobby').addEventListener('click', () => $('btnLeaveRoom').click());
@@ -599,6 +610,11 @@
       if (!activeRoom) return;
       const prev = activeRoom;
       $('finishModal').classList.remove('visible');
+      if (Net.localMode) {
+        const room = Net.startLocalPractice(prev.mode);
+        enterRoomView(room);
+        return;
+      }
       try {
         await Net.emitAck('room:leave');
         const res = await Net.emitAck('room:create', {

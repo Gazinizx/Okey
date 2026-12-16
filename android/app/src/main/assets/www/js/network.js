@@ -19,6 +19,21 @@
       this.token = localStorage.getItem(TOKEN_KEY) || '';
       this.socket = null;
       this.handlers = {};
+      this.localMode = false;
+      this.localEngine = null;
+    }
+
+    startLocalPractice(mode) {
+      this.localMode = true;
+      if (!this.localEngine) {
+        this.localEngine = new window.LocalOkeyEngine((ev, data) => this._trigger(ev, data));
+      }
+      return this.localEngine.startPractice(mode);
+    }
+
+    stopLocalPractice() {
+      this.localMode = false;
+      if (this.localEngine) this.localEngine.stop();
     }
 
     setServerUrl(url) {
@@ -104,6 +119,16 @@
     }
 
     emitAck(event, payload = {}) {
+      if (this.localMode && this.localEngine) {
+        return new Promise((resolve, reject) => {
+          try {
+            const res = this.localEngine.handleAction(event, payload);
+            resolve(res);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
       return new Promise((resolve, reject) => {
         if (!this.socket || !this.socket.connected) {
           return reject(new Error('Sunucu bağlantısı aktif değil.'));
