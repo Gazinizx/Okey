@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: okey3d-server
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        generateValue: false
+        value: OkeyAdmin2026!
+      - key: JWT_SECRET
+        generateValue: true

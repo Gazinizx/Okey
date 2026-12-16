@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Okey 3D &amp; 101 Okey</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="toastBox"></div>
+
+  <!-- 1. AUTH SCREEN -->
+  <section id="authScreen" class="screen active">
+    <div class="auth-card">
+      <div class="brand-header">
+        <h1>OKEY 3D SALON</h1>
+        <p>Klasik Okey &amp; 101 Okey · Gerçekçi 3D Masa</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tabLogin" type="button" class="auth-tab active">Giriş Yap</button>
+        <button id="tabRegister" type="button" class="auth-tab">Kayıt Ol</button>
+      </div>
+
+      <form id="authForm" class="stack">
+        <input id="authUsername" type="text" placeholder="Kullanıcı Adı" required minlength="3" maxlength="20" />
+        <input id="authPassword" type="password" placeholder="Şifre" required minlength="4" />
+        <button id="btnAuthSubmit" type="submit" class="btn btn-gold">Giriş Yap</button>
+      </form>
+
+      <div class="notice-box">
+        Çip yüklemeleri sadece yetkili <b>Admin</b> hesabından yapılır. Yetersiz çip ile masalara giriş yapılamaz.
+      </div>
+
+      <button id="btnToggleServerBox" type="button" class="link-btn">Sunucu Adresini Ayarla</button>
+      <div id="serverConfigBox" class="server-box">
+        <input id="serverUrlInput" type="url" placeholder="https://sunucunuz.onrender.com" style="flex:1;" />
+        <button id="btnSaveServerUrl" type="button" class="btn btn-sm btn-primary">Kaydet</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. LOBBY SCREEN -->
+  <section id="lobbyScreen" class="screen">
+    <header class="topbar">
+      <div class="topbar-left">
+        <strong id="lobbyUsername" style="font-size:16px;">Oyuncu</strong>
+        <span id="lobbyRoleBadge" class="admin-badge" style="display:none;">ADMIN</span>
+        <span class="chip-badge">🪙 <span id="lobbyChips">0</span> Çip</span>
+        <span id="lobbyFeeBadge" class="hud-pill">Masa Komisyonu: %10</span>
+      </div>
+      <div class="topbar-right">
+        <button id="btnOpenAdmin" class="btn btn-gold btn-sm" style="display:none;">Admin Paneli</button>
+        <button id="btnRefreshLobby" class="btn btn-sm">Yenile</button>
+        <button id="btnLogout" class="btn btn-danger btn-sm">Çıkış</button>
+      </div>
+    </header>
+
+    <div class="lobby-grid">
+      <div class="stack">
+        <!-- Bot Mode Card -->
+        <div class="panel">
+          <h2>🤖 Botlara Karşı Oyna</h2>
+          <label style="font-size:12px;color:var(--muted);">Oyun Modu</label>
+          <select id="botModeSelect">
+            <option value="classic">Klasik Okey</option>
+            <option value="okey101">101 Okey</option>
+          </select>
+          <div id="bot101Options" class="row-checks" style="display:none;">
+            <label class="chk"><input id="botKatlamali" type="checkbox" /> Katlamalı</label>
+            <label class="chk"><input id="botPartner" type="checkbox" /> Eşli (2v2)</label>
+          </div>
+          <label style="font-size:12px;color:var(--muted);">Masa Limiti (Min Çip / Bahis)</label>
+          <select id="botTierSelect"></select>
+          <button id="btnStartBot" class="btn btn-primary">Botlara Karşı Başlat</button>
+        </div>
+
+        <!-- Create Multiplayer Room Card -->
+        <div class="panel">
+          <h2>🌐 Çok Oyunculu Masa Kur</h2>
+          <input id="mpRoomTitle" type="text" placeholder="Masa Adı (isteğe bağlı)" maxlength="36" />
+          <select id="mpModeSelect">
+            <option value="classic">Klasik Okey</option>
+            <option value="okey101">101 Okey</option>
+          </select>
+          <div id="mp101Options" class="row-checks" style="display:none;">
+            <label class="chk"><input id="mpKatlamali" type="checkbox" /> Katlamalı</label>
+            <label class="chk"><input id="mpPartner" type="checkbox" /> Eşli (2v2)</label>
+          </div>
+          <select id="mpTierSelect"></select>
+          <button id="btnCreateMpRoom" class="btn btn-gold">Masa Oluştur (4 Kişilik)</button>
+          <small style="color:var(--muted);font-size:11.5px;">Not: Çok oyunculu masalarda 4 oyuncu dolmadan oyun başlamaz.</small>
+        </div>
+      </div>
+
+      <!-- Active Multiplayer Rooms -->
+      <div class="panel">
+        <h2>Açık Çok Oyunculu Masalar</h2>
+        <div id="roomsList" class="stack"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. ADMIN PANEL SCREEN -->
+  <section id="adminScreen" class="screen">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="admin-badge">YETKİLİ ADMİN PANELİ</span>
+        <strong>Çip &amp; Masa Yönetimi</strong>
+      </div>
+      <div class="topbar-right">
+        <button id="btnAdminBack" class="btn btn-sm">Lobiye Dön</button>
+      </div>
+    </header>
+
+    <div class="admin-stats">
+      <div class="stat-card"><small>Toplam Oyuncu</small><strong id="adminStatUsers">0</strong></div>
+      <div class="stat-card"><small>Aktif Masa</small><strong id="adminStatRooms">0</strong></div>
+      <div class="stat-card"><small>Kasa (Komisyon)</small><strong id="adminStatTreasury">0 Çip</strong></div>
+    </div>
+
+    <div class="lobby-grid">
+      <div class="panel">
+        <h2>🪙 Kullanıcıya Çip Yükle / Düzenle</h2>
+        <input id="adminTargetUserId" type="hidden" />
+        <div id="adminTargetUserLabel" style="font-size:12.5px;color:var(--gold-soft);">Sağdaki listeden bir oyuncu seçin</div>
+        <div class="quick-chips">
+          <button type="button" class="btn btn-sm" data-chip-quick="1000">+1.000</button>
+          <button type="button" class="btn btn-sm" data-chip-quick="5000">+5.000</button>
+          <button type="button" class="btn btn-sm" data-chip-quick="25000">+25.000</button>
+          <button type="button" class="btn btn-sm" data-chip-quick="100000">+100.000</button>
+          <button type="button" class="btn btn-sm btn-danger" data-chip-quick="-1000">-1.000</button>
+        </div>
+        <input id="adminChipAmount" type="number" value="5000" placeholder="Miktar (+ yükle / - düş)" />
+        <input id="adminChipNote" type="text" placeholder="Açıklama (isteğe bağlı)" />
+        <button id="btnAdminLoadChips" class="btn btn-gold">Çip İşlemini Uygula</button>
+
+        <h2 style="margin-top:8px;">⚙ Masa Ücreti (%) &amp; Limitler</h2>
+        <label style="font-size:12px;color:var(--muted);">Masa Komisyon Oranı (%0 - %50)</label>
+        <input id="adminFeeInput" type="number" min="0" max="50" step="0.5" value="10" />
+        <label class="chk"><input id="adminBotToggle" type="checkbox" checked /> Bot Masaları Aktif</label>
+        <div style="font-size:12px;color:var(--muted);">Masa Seviyeleri (Ad / Min Çip / Bahis):</div>
+        <div id="adminTiersEditor" class="stack"></div>
+        <button id="btnAdminSaveSettings" class="btn btn-primary">Ayarları Kaydet</button>
+      </div>
+
+      <div class="panel">
+        <h2>👥 Oyuncular &amp; Son İşlemler</h2>
+        <input id="adminUserSearch" type="search" placeholder="Kullanıcı adı ara..." />
+        <div id="adminUsersList" style="max-height:240px;overflow-y:auto;"></div>
+        <h2 style="margin-top:6px;">📜 Çip Hareket Geçmişi</h2>
+        <div id="adminTxLog" style="max-height:200px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 3D GAME SCREEN -->
+  <section id="gameScreen" class="screen">
+    <div id="canvasHost"></div>
+
+    <div class="hud-top">
+      <div class="hud-group">
+        <span id="hudModeTitle" class="hud-pill gold">Klasik Okey</span>
+        <span id="hudPot" class="hud-pill">Pot: 0</span>
+        <span id="hudOkeyInfo" class="hud-pill gold" style="display:none;">Okey: --</span>
+        <span id="hudDeckCount" class="hud-pill">Deste: 0</span>
+        <span id="hud101Preview" class="hud-pill" style="display:none;">101: 0 / 101</span>
+      </div>
+      <div class="hud-group">
+        <span id="hudTimer" class="hud-pill gold">--</span>
+        <button id="btnCameraToggle" class="btn btn-sm">Üst Açı</button>
+        <button id="btnSoundToggle" class="btn btn-sm">🔊</button>
+        <button id="btnLeaveRoom" class="btn btn-danger btn-sm">Masadan Kalk</button>
+      </div>
+    </div>
+
+    <div id="seatBadgeTop" class="seat-badge"></div>
+    <div id="seatBadgeLeft" class="seat-badge"></div>
+    <div id="seatBadgeRight" class="seat-badge"></div>
+    <div id="seatBadgeBottom" class="seat-badge"></div>
+
+    <div class="chat-box">
+      <div id="chatMessages" class="chat-messages"></div>
+      <div class="chat-input-row">
+        <input id="chatInput" type="text" placeholder="Mesaj..." maxlength="140" />
+        <button id="chatSendBtn" class="btn btn-sm btn-primary">Gönder</button>
+      </div>
+    </div>
+
+    <div id="actionBar" class="action-bar" style="display:none;">
+      <div class="action-cluster">
+        <button id="btnSortRuns" class="btn btn-sm">Seri Diz</button>
+        <button id="btnSortPairs" class="btn btn-sm">Çift Diz</button>
+      </div>
+      <div class="action-cluster">
+        <button id="btnDrawDeck" class="btn btn-primary" style="display:none;">Yerden Çek</button>
+        <button id="btnDrawLeft" class="btn btn-gold" style="display:none;">Yandan Al</button>
+        <button id="btnOpen101" class="btn btn-primary" style="display:none;">El Aç (101)</button>
+        <button id="btnDiscardTile" class="btn btn-gold" style="display:none;">Taş At</button>
+        <button id="btnFinishClassic" class="btn btn-primary" style="display:none;">Bitir!</button>
+      </div>
+    </div>
+
+    <!-- Waiting Room Modal (Strict 4-player rule) -->
+    <div id="waitingOverlay" class="overlay-modal">
+      <div class="modal-card">
+        <h2 style="color:var(--gold-soft);">Oyuncular Bekleniyor</h2>
+        <p id="waitingCountLabel" style="font-size:13px;color:var(--muted);">1/4 Oyuncu</p>
+        <div id="waitingSeatsGrid" class="seats-grid"></div>
+        <button id="btnWaitLeave" class="btn btn-danger">Masadan Ayrıl</button>
+      </div>
+    </div>
+
+    <!-- Match Finish Modal -->
+    <div id="finishModal" class="overlay-modal">
+      <div class="modal-card">
+        <h2 id="finishReason" style="color:var(--gold-soft);">El Bitti</h2>
+        <div id="finishWinners" style="font-size:16px;font-weight:700;"></div>
+        <div id="finishPotInfo" style="font-size:12.5px;color:var(--muted);"></div>
+        <table class="score-table">
+          <thead>
+            <tr><th>Oyuncu</th><th>Ceza / Kalan</th><th>Kazanç</th></tr>
+          </thead>
+          <tbody id="finishScoresBody"></tbody>
+        </table>
+        <button id="btnFinishToLobby" class="btn btn-gold">Lobiye Dön</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Libraries (bundled offline in APK via GitHub Actions, with CDN fallback for local preview) -->
+  <script src="lib/three.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://unpkg.com/three@0.149.0/build/three.min.js';document.head.appendChild(s);"></script>
+  <script src="lib/socket.io.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.socket.io/4.7.5/socket.io.min.js';document.head.appendChild(s);"></script>
+
+  <script src="js/sound.js"></script>
+  <script src="js/okeyClientRules.js"></script>
+  <script src="js/scene3d.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
