@@ -45,6 +45,20 @@ void main() {
     expect(g.wins(List.generate(14, (i) => i)), true);
     expect(g.wins([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 26, 28, 30]), true);
   });
+  test('101 penalties at stock exhaustion', () {
+    final s = deal(false, Random(2))..['indicator'] = 102;
+    s['deck'].clear();
+    s['opened'] = [1, 2, 0, 1];
+    s['hands'] = [
+      [0, 4],
+      [2, 4],
+      [2],
+      [78, 2]
+    ];
+    expect(Rules(s).play(0, 'at', [4]), isNull);
+    expect(s['scores'], [1, 10, 202, 103]);
+    expect(s['winner'], 0);
+  });
   test('left pickup and five pairs', () {
     final s = deal(false, Random(1))..['indicator'] = 102;
     final g = Rules(s);
@@ -81,6 +95,22 @@ void main() {
       await tester.tap(find.text('Oyuna başla'));
       await tester.pumpAndSettle();
       expect(find.byType(Draggable<int>), findsNWidgets(15));
+      final tiles = find.byType(Draggable<int>);
+      final first = tester.widget<Draggable<int>>(tiles.first).data;
+      await tester.drag(tiles.first,
+          tester.getCenter(tiles.at(1)) - tester.getCenter(tiles.first));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Draggable<int>>(tiles.at(1)).data, first);
+      await tester.drag(tiles.first,
+          tester.getCenter(find.text('At →')) - tester.getCenter(tiles.first));
+      await tester.pump();
+      expect(tiles, findsNWidgets(14));
+      for (int i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 600));
+      }
+      await tester.tap(find.textContaining('Çek  •'));
+      await tester.pumpAndSettle();
+      expect(tiles, findsNWidgets(15));
       expect(tester.takeException(), isNull);
     });
   }

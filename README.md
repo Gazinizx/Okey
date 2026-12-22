@@ -6,6 +6,7 @@ Flutter 3.29.3 ve Android SDK 35 ile yatay oynanan, tek ellik Okey.
 - Dağıtan ilk taşı atar. Sonraki oyuncu ortadan veya soldan çeker. Taşa dokunarak seç, sağ kutuya sürükleyerek at. İki rafta taşların yerleri değiştirilebilir.
 - Klasikte son taşı atınca dört renkli gruplar, aynı renk sıralar veya yedi çift otomatik denetlenir. 12-13-1 kabul edilir.
 - 101 için birden çok peri birlikte seçip Per aç düğmesine bas veya beş çiftle aç. Açmadan soldan aldıysan o taşı kullan ya da iade et. İşle seçilen taşı ilk uygun pere ekler. 13'ten sonra 1 gelmez.
+- 101’de deste biterse tek başına en düşük puana sahip oyuncu kazanır. En düşük puan eşitse el berabere biter. Açmayan 202, açan kalan sayıların toplamını alır. Elde okey 101 puandır. Çift açanın cezası iki katına çıkar. Bitiren −101 alır. Okey atarak bitiş tüm puanları ikiye katlar.
 - Cihazdaki 1000 sanal jetonla başlanır. Kazanana 75 eklenir, kaybedenden en çok 25 düşülür. Jetonlar gerçek değer taşımaz ve sunucuda tutulmaz.
 
 ## Doğrulama

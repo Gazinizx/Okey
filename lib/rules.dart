@@ -102,6 +102,26 @@ class Rules {
       hand.length == 14 &&
       (split(hand, true, 0) != null || split(hand, false, 0) != null);
 
+  // Single-hand 101 scoring, including exhausted draws.
+  void settle(int finisher, int last) {
+    final multiplier = finisher >= 0 && joker(last) ? 2 : 1;
+    int points(int seat) {
+      if (seat == finisher) return -101 * multiplier;
+      final mode = s['opened'][seat];
+      if (mode == 0) return 202 * multiplier;
+      final hand = List<int>.from(s['hands'][seat]);
+      final sum = hand.fold<int>(0, (v, t) => v + (joker(t) ? 101 : n(t)));
+      return sum * (mode == 2 ? 2 : 1) * multiplier;
+    }
+
+    final scores = List.generate(4, points);
+    s['scores'] = scores;
+    final lowest = scores.reduce(min);
+    s['winner'] = scores.indexOf(lowest) == scores.lastIndexOf(lowest)
+        ? scores.indexOf(lowest)
+        : -1;
+  }
+
   String? play(int p, String action, List<int> ids) {
     if (p != s['turn'] || s['winner'] != null) return 'Sıra sende değil';
     final h = s['hands'][p] as List;
@@ -111,8 +131,7 @@ class Rules {
     final int opened = s['opened'][p];
     if (ids.length > h.length ||
         ids.toSet().length != ids.length ||
-        !ids.every(h.contains))
-      return 'Geçersiz taş';
+        !ids.every(h.contains)) return 'Geçersiz taş';
     if (action == 'çek' || action == 'sol') {
       final src = action == 'çek' ? deck : piles[(p + 3) % 4] as List;
       if (s['drawn'] || src.isEmpty) return 'Taş çekemezsin';
@@ -132,6 +151,7 @@ class Rules {
         } else if (deck.isEmpty) {
           s['winner'] = -1;
         }
+        if (!classic && s['winner'] != null) settle(s['winner'], ids.first);
         s['drawn'] = false;
         s['turn'] = (p + 1) % 4;
       } else if (action == 'iade' && s['taken'] != null) {
@@ -185,12 +205,26 @@ class Rules {
       if (keep.length + a.length < hand.length && !a.any(keep.contains))
         keep.addAll(a);
     }
-    if (!classic && keep.isNotEmpty) play(p, 'aç', keep.toList());
+    final pairs = <int>{};
+    for (final a in candidates(hand, true)) {
+      if (!a.any(pairs.contains) && pairs.length + 2 < hand.length)
+        pairs.addAll(a);
+    }
+    if (!classic) {
+      if (keep.isNotEmpty && s['opened'][p] != 2) play(p, 'aç', keep.toList());
+      if (pairs.isNotEmpty && s['opened'][p] != 1)
+        play(p, 'çift', pairs.toList());
+      if (s['opened'][p] != 0) {
+        for (final t in List<int>.from(s['hands'][p])) {
+          if (s['hands'][p].length == 1) break;
+          play(p, 'işle', [t]);
+        }
+      }
+    }
     final remaining = List<int>.from(s['hands'][p]);
-    int value(int t) =>
-        joker(t)
-            ? 100
-            : keep.contains(t)
+    int value(int t) => joker(t)
+        ? 100
+        : keep.contains(t)
             ? 50
             : remaining
                 .where(
@@ -201,8 +235,7 @@ class Rules {
                 .length;
     remaining.sort((a, b) => value(a).compareTo(value(b)));
     if (classic &&
-        options.isNotEmpty &&
-        options.expand((a) => a).toSet().length >= 12) {
+        (pairs.length == 14 || options.expand((a) => a).toSet().length >= 14)) {
       for (final t in remaining) {
         if (wins([...remaining]..remove(t))) {
           play(p, 'at', [t]);
@@ -215,9 +248,10 @@ class Rules {
 }
 
 StateMap view(StateMap s, int p) => {
-  ...s,
-  'deck': s['deck'].length,
-  'hands': [
-    for (int i = 0; i < 4; i++) i == p ? s['hands'][i] : s['hands'][i].length,
-  ],
-};
+      ...s,
+      'deck': s['deck'].length,
+      'hands': [
+        for (int i = 0; i < 4; i++)
+          i == p ? s['hands'][i] : s['hands'][i].length,
+      ],
+    };

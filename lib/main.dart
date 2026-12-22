@@ -295,6 +295,10 @@ class _GameState extends State<Game> {
           if (room.isNotEmpty) ...[
             label('Masa kodu   $room', 26, gold),
             label('$count / 4 oyuncu • Arkadaşların bekleniyor'),
+            button('Kodu kopyala', () async {
+              await Clipboard.setData(ClipboardData(text: room));
+              if (mounted) setState(() => status = 'Masa kodu kopyalandı');
+            }),
             button('Masadan ayrıl', leave),
           ] else ...[
             Row(
@@ -483,11 +487,22 @@ class _GameState extends State<Game> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        label(
-          '${name(seat)}   ·   ${s['hands'][seat]}',
-          15,
-          s['turn'] == seat ? gold : Colors.white70,
-        ),
+        Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+                color: Colors.black26,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                    color: s['turn'] == seat ? gold : Colors.white12)),
+            child: SizedBox(
+                width: 130,
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: label(
+                      '${name(seat)}   ·   ${s['hands'][seat]}',
+                      15,
+                      s['turn'] == seat ? gold : Colors.white70,
+                    )))),
         if (pile.isNotEmpty)
           GestureDetector(
             onTap: offset == 3 ? () => move('sol') : null,
@@ -497,14 +512,40 @@ class _GameState extends State<Game> {
     );
   }
 
+  void help() {
+    showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: Text(classic ? 'Klasik Okey' : '101 Okey'),
+              scrollable: true,
+              content: Text([
+                'Gösterge taşının aynı renkteki bir büyüğü okeydir. 13’ten sonra 1 gelir. Elmas işaretli okey her taşın yerine geçer. Yıldızlı sahte okey yalnızca okeyin kendi sayı ve rengini alır.',
+                'Seri aynı renkten en az üç ardışık taşla kurulur. Grup aynı sayının üç veya dört farklı renginden oluşur.',
+                classic
+                    ? '14 taşını perlere veya yedi çifte tamamla. 12-13-1 serisi geçerlidir. Fazla taşı attığında el otomatik denetlenir.'
+                    : 'Toplamı en az 101 olan perlerin hepsini seç ve Per aç düğmesine bas. Alternatif olarak en az beş çift aç. 13’ten 1’e dönülmez. Açmadan soldan aldığın taşı açılışta kullan veya iade et. İşle düğmesi tek taşı ilk uygun pere ekler. Deste biterse en düşük puan kazanır. Açmayan 202, açan elindeki sayıların toplamını alır. Elde kalan okey 101 puan, çift açanın cezası iki kattır.',
+                'Taşları sürükleyerek diz. Sol oyuncunun son taşına dokunarak onu alabilir veya ortadan çekebilirsin. Atmak için taşı sağdaki kutuya bırak.',
+              ].join('\n\n')),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Masaya dön'))
+              ],
+            ));
+  }
+
   Widget table() => Column(
         children: [
           Row(
             children: [
               button('Çık', leave),
+              IconButton(
+                  onPressed: help,
+                  tooltip: 'Nasıl oynanır?',
+                  icon: const Icon(Icons.help_outline, color: gold)),
               label(classic ? 'KLASİK' : '101 OKEY', 18, gold),
               const Spacer(),
-              label(status),
+              Flexible(flex: 8, child: FittedBox(child: label(status))),
               const Spacer(),
               if (online) label('$room   '),
               balance,
@@ -540,7 +581,25 @@ class _GameState extends State<Game> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          tile(s['indicator'], w: 32),
+                          if (s['scores'] != null)
+                            button(
+                                'Puanlar',
+                                () => showDialog<void>(
+                                    context: context,
+                                    builder: (ctx) => SimpleDialog(
+                                            title: const Text('El puanları'),
+                                            children: [
+                                              for (int seat = 0;
+                                                  seat < 4;
+                                                  seat++)
+                                                ListTile(
+                                                    title: Text(name(seat)),
+                                                    trailing: Text(s['scores']
+                                                            [seat]
+                                                        .toString()))
+                                            ])))
+                          else
+                            tile(s['indicator'], w: 32),
                           button(
                             'Çek  •  ${s['deck']}',
                             () => move('çek'),
@@ -578,22 +637,27 @@ class _GameState extends State<Game> {
               ],
             ),
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              button('Seri diz', () => sort(false)),
-              button('Çift diz', () => sort(true)),
-              if (!classic) ...[
-                button('Per aç', () => move('aç')),
-                button('Çift aç', () => move('çift')),
-                button('İşle', () => move('işle')),
-              ],
-              if (s['winner'] == null)
-                button('Taş at', () => move('at'), turn && s['drawn'])
-              else
-                button('Lobi', leave, true),
-            ],
-          ),
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selected.isNotEmpty)
+                    button('${selected.length} seçili ×',
+                        () => setState(selected.clear)),
+                  button('Seri diz', () => sort(false)),
+                  button('Çift diz', () => sort(true)),
+                  if (!classic) ...[
+                    button('Per aç', () => move('aç')),
+                    button('Çift aç', () => move('çift')),
+                    button('İşle', () => move('işle')),
+                  ],
+                  if (s['winner'] == null)
+                    button('Taş at', () => move('at'), turn && s['drawn'])
+                  else
+                    button('Lobi', leave, true),
+                ],
+              )),
           rack(),
           const SizedBox(height: 6),
         ],

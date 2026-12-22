@@ -27,6 +27,14 @@ for(const classic of [true,false]){
  assert.ok(!r.error);
  assert.ok(!(await send({op:'move',token,action:'at',rev:data.state.rev,ids:[r.state.hands[i%4][0]]})).error);
  }
+ if(!classic){
+  data.state.deck=[];
+  data.state.drawn=true;
+  const active=data.state.turn;
+  const last=await send({op:"move",token:players[active].token,action:"at",rev:data.state.rev,ids:[data.state.hands[active][0]]});
+  assert.deepEqual(last.state.scores,[202,202,202,202]);
+  assert.equal(last.state.winner,-1);
+ }
  await table.alarm();
 }
 console.log('OK');
