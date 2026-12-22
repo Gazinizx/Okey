@@ -1,1 +1,24 @@
-# Okey
+# Sedir Okey
+
+Flutter 3.29.3 ve Android SDK 35 ile yatay oynanan, tek ellik Okey.
+
+- Botlarla anında başla veya Arkadaşlarla bölümünden masa kur. Diğer üç oyuncu sekiz haneli kodu girer. Aynı cihazda son masaya aynı kodla dönülebilir. Odalar kurulduktan iki saat sonra silinir.
+- Dağıtan ilk taşı atar. Sonraki oyuncu ortadan veya soldan çeker. Taşa dokunarak seç, sağ kutuya sürükleyerek at. İki rafta taşların yerleri değiştirilebilir.
+- Klasikte son taşı atınca dört renkli gruplar, aynı renk sıralar veya yedi çift otomatik denetlenir. 12-13-1 kabul edilir.
+- 101 için birden çok peri birlikte seçip Per aç düğmesine bas veya beş çiftle aç. Açmadan soldan aldıysan o taşı kullan ya da iade et. İşle seçilen taşı ilk uygun pere ekler. 13'ten sonra 1 gelmez.
+- Cihazdaki 1000 sanal jetonla başlanır. Kazanana 75 eklenir, kaybedenden en çok 25 düşülür. Jetonlar gerçek değer taşımaz ve sunucuda tutulmaz.
+
+## Doğrulama
+
+```sh
+flutter pub get
+flutter analyze
+flutter test
+dart compile js -O2 server/bridge.dart -o server/engine.js
+node server/test.mjs
+flutter build apk --debug
+```
+
+Node 24 kullanılır. Cloudflare Durable Object başına tek masa vardır. Sunucu hamleyi, taş sahipliğini, el sırasını ve revizyonu doğrular. Durum her oyuncuya özel filtrelenir. Dağıtım öncesinde engine.js yeniden üretilmelidir. Worker yapılandırması server/wrangler.jsonc dosyasındadır.
+
+Kapsam dışında kalanlar arasında katlamalı ve eşli masalar, okeyi masadan geri alma, turnuva ceza puanları, çevrimiçi terk eden oyuncuyu botla değiştirme ve hesap tabanlı cüzdan vardır.

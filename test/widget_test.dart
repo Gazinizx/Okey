@@ -1,0 +1,87 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:okey_game/main.dart';
+import 'package:okey_game/rules.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  for (final classic in [true, false]) {
+    test('deal & bot round $classic', () {
+      final s = deal(classic, Random(5));
+      final game = Rules(s);
+      for (int i = 0; i < 60 && s['winner'] == null; i++) {
+        final all = [
+          s['indicator'],
+          ...s['deck'],
+          ...s['hands'].expand((a) => a as List),
+          ...s['groups'].expand((a) => a as List),
+          ...s['piles'].expand((a) => a as List)
+        ];
+        expect(all.length, 106);
+        expect(all.toSet().length, 106);
+        expect(game.play((s['turn'] + 1) % 4, 'çek', []), isNotNull);
+        game.bot();
+      }
+      expect(s['winner'], isNotNull);
+    });
+  }
+  test('joker, runs, pairs & opening', () {
+    final s = deal(false, Random(1))..['indicator'] = 102;
+    final g = Rules(s);
+    expect(g.joker(78), true);
+    expect(g.face(104), 39);
+    expect(g.score([0, 78, 4]), 6);
+    expect(g.score([0, 1, 2]), -1);
+    expect(g.score([22, 24, 0]), -1);
+    final runs = [18, 20, 22, 24, 44, 46, 48, 50, 70, 72, 74, 76];
+    s['hands'][0] = [...runs, 0];
+    expect(g.play(0, 'aç', [18, 20, 22]), isNotNull);
+    expect(g.play(0, 'aç', runs), isNull);
+    expect(g.play(0, 'at', [0]), isNull);
+    expect(s['winner'], 0);
+    s['classic'] = true;
+    expect(g.score([22, 24, 0]), greaterThan(0));
+    expect(g.wins(List.generate(14, (i) => i)), true);
+    expect(g.wins([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 26, 28, 30]), true);
+  });
+  test('left pickup and five pairs', () {
+    final s = deal(false, Random(1))..['indicator'] = 102;
+    final g = Rules(s);
+    s['hands'][0] = [...List.generate(9, (i) => i), 12];
+    s['drawn'] = false;
+    s['piles'][3].add(9);
+    expect(g.play(0, 'sol', []), isNull);
+    expect(g.play(0, 'at', [12]), isNotNull);
+    expect(g.play(0, 'iade', []), isNull);
+    expect(g.play(0, 'sol', []), isNull);
+    expect(g.play(0, 'çift', List.generate(10, (i) => i)), isNull);
+    expect(s['groups'].length, 5);
+  });
+  for (final size in [
+    const Size(568, 320),
+    const Size(915, 412),
+    const Size(1024, 768)
+  ]) {
+    testWidgets('table $size', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+          MaterialApp(home: Game(await SharedPreferences.getInstance())));
+      await tester.tap(find.text('Oyuna başla'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Draggable<int>), findsNWidgets(22));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Çık'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Klasik Okey'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oyuna başla'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Draggable<int>), findsNWidgets(15));
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

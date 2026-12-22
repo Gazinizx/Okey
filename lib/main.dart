@@ -1,21 +1,624 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-void main() async { WidgetsFlutterBinding.ensureInitialized(); await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft,DeviceOrientation.landscapeRight]); await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky); runApp(const MaterialApp(debugShowCheckedModeBanner:false,home:Game())); }
-class Tile { final int id,c,n; const Tile(this.id,this.c,this.n); }
-class Game extends StatefulWidget { const Game({super.key}); @override State<Game> createState()=>_GameState(); }
+import 'package:shared_preferences/shared_preferences.dart';
+import 'rules.dart';
+
+const gold = Color(0xfff4cd85);
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  final prefs = await SharedPreferences.getInstance();
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(useMaterial3: true).copyWith(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: gold,
+          brightness: Brightness.dark,
+        ),
+      ),
+      home: Game(prefs),
+    ),
+  );
+}
+
+class Game extends StatefulWidget {
+  final SharedPreferences prefs;
+  const Game(this.prefs, {super.key});
+  @override
+  State<Game> createState() => _GameState();
+}
+
 class _GameState extends State<Game> {
- final rng=Random(); List<Tile> stock=[]; List<List<Tile>> hands=[]; List<List<Tile>> piles=[]; List<List<Tile>> melds=[]; Set<int> selected={}; late Tile indicator; bool drawn=true, busy=false, opened=false; int epoch=0; String status=''; 
- @override void initState(){super.initState(); reset();}
- void reset(){epoch++; stock=[for(int c=0;c<4;c++) for(int n=1;n<=13;n++) for(int k=0;k<2;k++) Tile(c*26+(n-1)*2+k,c,n),const Tile(104,4,0),const Tile(105,4,0)]..shuffle(rng); final i=stock.indexWhere((t)=>t.c<4); indicator=stock.removeAt(i); hands=List.generate(4,(p)=>List.generate(p==0?22:21,(_)=>stock.removeLast())); piles=List.generate(4,(_)=>[]); melds=[]; selected={}; drawn=true; busy=false; opened=false; status='Bir taş atarak başla'; }
- bool joker(Tile t)=>t.c==indicator.c&&t.n==indicator.n%13+1;
- int colorOf(Tile t)=>t.c==4?indicator.c:t.c;
- int numberOf(Tile t)=>t.c==4?indicator.n%13+1:t.n;
- int score(List<Tile> ts){if(ts.length<3||ts.length>13)return -1; final a=ts.where((t)=>!joker(t)).toList(); if(a.isEmpty)return -1; if(ts.length<=4&&a.every((t)=>numberOf(t)==numberOf(a.first))&&a.map(colorOf).toSet().length==a.length)return numberOf(a.first)*ts.length; if(a.any((t)=>colorOf(t)!=colorOf(a.first)))return -1; final nums=a.map(numberOf).toSet(); if(nums.length!=a.length)return -1; for(int start=1;start+ts.length<=14;start++){if(nums.every((n)=>n>=start&&n<start+ts.length))return ts.length*(2*start+ts.length-1)~/2;} return -1;}
- void draw(bool left){if(busy||drawn)return; final src=left?piles[3]:stock; if(src.isEmpty)return; setState((){hands[0].add(src.removeLast());drawn=true;status='Taş seç veya sağa sürükle';});}
- void discard(Tile t) async {if(busy||!drawn||!hands[0].contains(t))return; final e=epoch; setState((){hands[0].remove(t);piles[0].add(t);selected.remove(t.id);drawn=false;busy=true;status='Rakipler oynuyor';}); if(hands[0].isEmpty){setState(()=>status='Kazandın!');return;} for(int p=1;p<4;p++){await Future.delayed(const Duration(milliseconds:450));if(!mounted||e!=epoch)return; if(stock.isEmpty){setState(()=>status='El sona erdi');return;} setState((){hands[p].add(stock.removeLast()); final h=hands[p]; final candidates=h.where((t)=>!joker(t)).toList(); final t=candidates.isEmpty?h.last:candidates[rng.nextInt(candidates.length)];h.remove(t);piles[p].add(t);});} if(mounted&&e==epoch)setState((){busy=false;status='Taş çek';});}
- void open(){if(busy||!drawn)return; final ts=hands[0].where((t)=>selected.contains(t.id)).toList(); final s=score(ts); if(s<0||(!opened&&s<101)){setState(()=>status='Geçerli seri seç; ilk açılış en az 101 olmalı');return;} if(ts.length>=hands[0].length)return;setState((){melds.add(ts);hands[0].removeWhere((t)=>selected.contains(t.id));selected.clear();opened=true;status='Seri açıldı';});}
- Widget tile(Tile t,{double w=34,double h=44})=>Container(width:w,height:h,alignment:Alignment.center,decoration:BoxDecoration(borderRadius:BorderRadius.circular(5),gradient:const LinearGradient(colors:[Color(0xfffffdf0),Color(0xffd9cbb0)],begin:Alignment.topLeft,end:Alignment.bottomRight),border:Border.all(color:selected.contains(t.id)?Colors.amber:const Color(0xffb5a184),width:2),boxShadow:const [BoxShadow(color:Colors.black54,offset:Offset(0,3),blurRadius:2)]),child:Text(t.c==4?'★': '${t.n}',style:TextStyle(fontSize:h*.52,fontWeight:FontWeight.w900,color:[Colors.black,Colors.red.shade800,Colors.blue.shade800,Colors.orange.shade900,Colors.black][t.c])));
- Widget rackTile(Tile t,double w,double h)=>DragTarget<Tile>(onAcceptWithDetails:(d){if(!hands[0].contains(d.data)||d.data==t)return;setState((){final i=hands[0].indexOf(t);hands[0].remove(d.data);hands[0].insert(i.clamp(0,hands[0].length).toInt(),d.data);});},builder:(context,a,b)=>Draggable<Tile>(data:t,feedback:Material(color:Colors.transparent,child:tile(t,w:w,h:h)),childWhenDragging:Opacity(opacity:.25,child:tile(t,w:w,h:h)),child:GestureDetector(onTap:()=>setState(()=>selected.contains(t.id)?selected.remove(t.id):selected.add(t.id)),child:tile(t,w:w,h:h))));
- Widget opponent(int p)=>Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.account_circle,color:Colors.white70,size:28),Text('Bot $p · ${hands[p].length}',style:const TextStyle(color:Colors.white)),if(piles[p].isNotEmpty)GestureDetector(onTap:()=>p==3?draw(true):null,child:tile(piles[p].last,w:28,h:36))]);
- @override Widget build(BuildContext context)=>Scaffold(backgroundColor:const Color(0xff102c25),body:SafeArea(child:LayoutBuilder(builder:(context,b){final w=min(43.0,(b.maxWidth-32)/12-3);final h=min(51.0,b.maxHeight*.135);return Column(children:[Row(children:[TextButton(onPressed:()=>setState(reset),child:const Text('Yeni el',style:TextStyle(color:Colors.amber))),const Spacer(),const Text('101 OKEY',style:TextStyle(color:Colors.amber,fontWeight:FontWeight.bold,fontSize:18)),const Spacer(),Text('Kalan ${stock.length}',style:const TextStyle(color:Colors.white)),const SizedBox(width:12)]),Expanded(child:Container(margin:const EdgeInsets.symmetric(horizontal:12),decoration:BoxDecoration(borderRadius:BorderRadius.circular(32),gradient:const RadialGradient(colors:[Color(0xff287453),Color(0xff124334)]),border:Border.all(color:const Color(0xff946c39),width:4)),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[opponent(3),Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[opponent(2),Flexible(child:SingleChildScrollView(child:Wrap(spacing:4,runSpacing:4,children:[for(final m in melds) Row(mainAxisSize:MainAxisSize.min,children:[for(final t in m)tile(t,w:23,h:30)])]))),Row(mainAxisAlignment:MainAxisAlignment.center,children:[tile(indicator,w:28,h:36),const SizedBox(width:12),GestureDetector(onTap:()=>draw(false),child:Container(width:44,height:34,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.brown.shade200,borderRadius:BorderRadius.circular(5)),child:Text('${stock.length}')))]),Text(status,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:12))])),Column(mainAxisAlignment:MainAxisAlignment.center,children:[opponent(1),DragTarget<Tile>(onAcceptWithDetails:(d)=>discard(d.data),builder:(c,a,b)=>Container(width:54,height:48,alignment:Alignment.center,decoration:BoxDecoration(border:Border.all(color:Colors.amber),borderRadius:BorderRadius.circular(8)),child:piles[0].isEmpty?const Icon(Icons.arrow_forward,color:Colors.amber):tile(piles[0].last,w:28,h:36)))])]))),Row(mainAxisAlignment:MainAxisAlignment.center,children:[TextButton(onPressed:()=>setState(()=>hands[0].sort((a,b)=>colorOf(a)*20+numberOf(a)-colorOf(b)*20-numberOf(b))),child:const Text('Seri diz')),TextButton(onPressed:()=>setState(()=>hands[0].sort((a,b)=>numberOf(a)*5+colorOf(a)-numberOf(b)*5-colorOf(b))),child:const Text('Çift diz')),TextButton(onPressed:open,child:const Text('Seri aç'))]),Container(width:double.infinity,margin:const EdgeInsets.fromLTRB(12,0,12,5),padding:const EdgeInsets.all(5),decoration:BoxDecoration(borderRadius:BorderRadius.circular(9),gradient:const LinearGradient(colors:[Color(0xffa96c38),Color(0xff603819),Color(0xffb47b43)],begin:Alignment.topCenter,end:Alignment.bottomCenter)),child:Column(children:[for(int row=0;row<2;row++) Container(height:h+5,margin:const EdgeInsets.only(bottom:3),decoration:const BoxDecoration(border:Border(bottom:BorderSide(color:Color(0xffd6a365),width:3))),child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[for(final t in hands[0].skip(row*12).take(12)) Padding(padding:const EdgeInsets.symmetric(horizontal:1),child:rackTile(t,w,h))]))]))]);}))); }
+  final rng = Random.secure();
+  final code = TextEditingController();
+  final http = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+  final selected = <int>{};
+  final slots = List<int?>.filled(24, null);
+  late int coins = widget.prefs.getInt('coins') ?? 1000;
+  StateMap? local, board;
+  bool online = false, classic = false, busy = false;
+  int p = 0, count = 0, epoch = 0;
+  String status = '', room = '', token = '';
+  Timer? timer;
+  StateMap get s => board!;
+  Rules get rules => Rules(s);
+  List<int> get hand => List<int>.from(s['hands'][p]);
+  bool get turn => s['turn'] == p && s['winner'] == null;
+  @override
+  void dispose() {
+    timer?.cancel();
+    http.close(force: true);
+    code.dispose();
+    super.dispose();
+  }
+
+  void leave() {
+    timer?.cancel();
+    epoch++;
+    setState(() {
+      local = board = null;
+      room = token = status = '';
+      p = count = 0;
+      busy = false;
+      selected.clear();
+      slots.fillRange(0, 24, null);
+    });
+  }
+
+  void update(StateMap next) {
+    final previous = board;
+    board = next;
+    final h = hand;
+    for (int i = 0; i < 24; i++) {
+      if (!h.contains(slots[i])) slots[i] = null;
+    }
+    for (final t in h) {
+      if (!slots.contains(t)) slots[slots.indexOf(null)] = t;
+    }
+    selected.removeWhere((t) => !h.contains(t));
+    if (s['winner'] != null) {
+      timer?.cancel();
+      final winner = s['winner'];
+      final paid = online && widget.prefs.getString('paid') == token;
+      if (previous?['winner'] == null && winner != -1 && !paid) {
+        if (online) widget.prefs.setString('paid', token);
+        coins = max(0, coins + (winner == p ? 75 : -25));
+        widget.prefs.setInt('coins', coins);
+      }
+      status = winner == -1
+          ? 'Taşlar bitti • Berabere'
+          : winner == p
+              ? 'Kazandın  +75 jeton'
+              : '${name(winner)} kazandı  −25 jeton';
+    } else if (previous?['rev'] != s['rev']) {
+      status = turn
+          ? s['drawn']
+              ? 'Taş seç ve sağa bırak'
+              : 'Ortadan veya soldan çek'
+          : '${name(s['turn'])} oynuyor';
+    }
+  }
+
+  String name(int seat) => seat == p
+      ? 'Sen'
+      : online
+          ? 'Oyuncu ${seat + 1}'
+          : ['Sen', 'Efe', 'Ada', 'Can'][seat];
+  void start() {
+    if (busy) return;
+    if (online) {
+      request('create');
+      return;
+    }
+    setState(() {
+      local = deal(classic, rng);
+      update(view(local!, 0));
+    });
+  }
+
+  Future<void> request(String op, [String? action, List<int>? ids]) async {
+    if (busy) return;
+    final e = epoch;
+    final key = op == 'create'
+        ? (10000000 + rng.nextInt(90000000)).toString()
+        : op == 'join'
+            ? code.text
+            : room;
+    if (key.length != 8) {
+      setState(() => status = '8 haneli masa kodu gir');
+      return;
+    }
+    final resume = op == 'join' && widget.prefs.getString('room') == key
+        ? widget.prefs.getString('token')
+        : null;
+    setState(() => busy = true);
+    try {
+      final req = await http
+          .postUrl(Uri.https('okey-gazinizx-v1.y7923934.workers.dev', '/$key'))
+          .timeout(const Duration(seconds: 8));
+      final bytes = utf8.encode(
+        jsonEncode({
+          'op': resume == null ? op : 'poll',
+          'token': resume ?? token,
+          'classic': classic,
+          'action': action,
+          'ids': ids,
+          'rev': board?['rev'],
+        }),
+      );
+      req.headers.contentType = ContentType.json;
+      req.contentLength = bytes.length;
+      req.add(bytes);
+      final res = await req.close().timeout(const Duration(seconds: 8));
+      final body = await utf8.decoder
+          .bind(res)
+          .join()
+          .timeout(const Duration(seconds: 6));
+      if (!mounted || epoch != e) return;
+      if (res.statusCode != 200) {
+        if (resume != null && [403, 404].contains(res.statusCode))
+          widget.prefs.remove('room');
+        if (op == 'poll' && res.statusCode == 404) timer?.cancel();
+        setState(
+          () => status = res.statusCode == 409
+              ? 'Masa dolu veya hamle güncel değil'
+              : 'Masaya erişilemedi',
+        );
+        return;
+      }
+      final b = jsonDecode(body);
+      setState(() {
+        room = key;
+        token = b['token'];
+        count = b['count'];
+        p = b['p'];
+        classic = b['classic'];
+        if (b['state'] != null) update(b['state']);
+        if (b['error'] != null) {
+          status = b['error'];
+        } else if (op == 'move') {
+          selected.clear();
+        }
+        if ((op == 'join' || op == 'create') && board?['winner'] == null) {
+          widget.prefs.setString('token', token);
+          widget.prefs.setString('room', room);
+          timer = Timer.periodic(
+            const Duration(seconds: 3),
+            (_) {
+              if (board == null ||
+                  !turn ||
+                  status.contains('bağlanılamadı') ||
+                  status.contains('güncel')) request('poll');
+            },
+          );
+        }
+      });
+    } catch (_) {
+      if (mounted && e == epoch)
+        setState(() => status = 'Sunucuya bağlanılamadı');
+    } finally {
+      if (mounted && e == epoch) setState(() => busy = false);
+    }
+  }
+
+  Future<void> move(String action, [int? t]) async {
+    if (!turn || busy) return;
+    final ids = t != null
+        ? [t]
+        : ['sol', 'çek', 'iade'].contains(action)
+            ? <int>[]
+            : selected.toList();
+    if (online) {
+      await request('move', action, ids);
+      return;
+    }
+    final e = epoch;
+    final game = Rules(local!);
+    final err = game.play(0, action, ids);
+    if (err != null) {
+      setState(() => status = err);
+      return;
+    }
+    setState(() {
+      selected.clear();
+      update(view(local!, 0));
+    });
+    while (!turn && s['winner'] == null) {
+      await Future.delayed(const Duration(milliseconds: 550));
+      if (!mounted || e != epoch) return;
+      setState(() {
+        game.bot();
+        update(view(local!, 0));
+      });
+    }
+  }
+
+  void sort(bool byNumber) {
+    final a = hand;
+    int key(int t) => byNumber ? rules.n(t) * 5 + rules.c(t) : rules.face(t);
+    a.sort((x, y) => key(x).compareTo(key(y)));
+    setState(() {
+      slots.fillRange(0, 24, null);
+      slots.setAll(0, a);
+    });
+  }
+
+  Widget label(String text, [double size = 15, Color color = Colors.white]) =>
+      Text(
+        text,
+        style: TextStyle(
+          fontSize: size,
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      );
+  Widget button(String text, VoidCallback tap, [bool active = false]) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: TextButton(
+          style: TextButton.styleFrom(
+            backgroundColor: active ? gold : Colors.white10,
+            foregroundColor: active ? const Color(0xff22201a) : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: tap,
+          child: Text(text),
+        ),
+      );
+  Widget get balance => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.monetization_on, color: gold, size: 20),
+          label(' $coins', 16, gold),
+        ],
+      );
+  Widget lobby() => AbsorbPointer(
+      absorbing: busy && room.isEmpty,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.spa_outlined, color: gold, size: 44),
+          label('S E D İ R', 35, gold),
+          label('O K E Y     •     D Ö R T   K İ Ş İ', 12),
+          const SizedBox(height: 18),
+          if (room.isNotEmpty) ...[
+            label('Masa kodu   $room', 26, gold),
+            label('$count / 4 oyuncu • Arkadaşların bekleniyor'),
+            button('Masadan ayrıl', leave),
+          ] else ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                button(
+                  'Botlarla oyna',
+                  () => setState(() => online = false),
+                  !online,
+                ),
+                button('Arkadaşlarla', () => setState(() => online = true),
+                    online),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                button('101 Okey', () => setState(() => classic = false),
+                    !classic),
+                button(
+                  'Klasik Okey',
+                  () => setState(() => classic = true),
+                  classic,
+                ),
+              ],
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                button(online ? 'Masa kur' : 'Oyuna başla', start, true),
+                if (online) ...[
+                  SizedBox(
+                    width: 145,
+                    child: TextField(
+                      controller: code,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(8),
+                      ],
+                      decoration: const InputDecoration(hintText: 'Masa kodu'),
+                    ),
+                  ),
+                  button('Katıl', () => request('join')),
+                ],
+              ],
+            ),
+            balance,
+            label(
+              'Galibiyet +75   •   Yenilgi −25   •   Sanal jeton',
+              12,
+              Colors.white70,
+            ),
+          ],
+          label(busy ? 'Bağlanıyor…' : status, 14, gold),
+        ],
+      ));
+  Widget tile(int t, {double w = 42}) {
+    final color = [
+      const Color(0xff20242b),
+      const Color(0xffc03228),
+      const Color(0xff135399),
+      const Color(0xffce7200),
+    ][rules.c(t)];
+    return Container(
+      width: w,
+      height: w * 1.26,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(w * .13),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, Color(0xfff9edcf), Color(0xffdfc698)],
+        ),
+        border: Border.all(
+          color: selected.contains(t) ? Colors.amber : const Color(0xfffff4da),
+          width: selected.contains(t) ? 3 : 1,
+        ),
+        boxShadow: const [
+          BoxShadow(offset: Offset(0, 3), color: Color(0xff987851)),
+          BoxShadow(offset: Offset(1, 5), blurRadius: 4, color: Colors.black45),
+        ],
+      ),
+      child: FittedBox(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              t >= 104 ? '★' : '${rules.n(t)}',
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w900,
+                fontSize: w * .73,
+                height: 1.06,
+              ),
+            ),
+            Icon(
+              rules.joker(t) ? Icons.diamond : Icons.circle,
+              color: color,
+              size: w * .19,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget slot(int i) {
+    final t = slots[i];
+    return DragTarget<int>(
+      onAcceptWithDetails: (d) {
+        final j = slots.indexOf(d.data);
+        if (j >= 0)
+          setState(() {
+            slots[j] = t;
+            slots[i] = d.data;
+          });
+      },
+      builder: (_, a, b) => Container(
+        width: 53,
+        height: 60,
+        color: a.isEmpty ? Colors.transparent : Colors.white24,
+        alignment: Alignment.center,
+        child: t == null
+            ? null
+            : Draggable<int>(
+                data: t,
+                feedback: Material(
+                  type: MaterialType.transparency,
+                  child: tile(t),
+                ),
+                childWhenDragging: Opacity(opacity: .25, child: tile(t)),
+                child: GestureDetector(
+                  onTap: () => setState(
+                    () => selected.add(t) ? null : selected.remove(t),
+                  ),
+                  child: Transform.translate(
+                    offset: Offset(0, selected.contains(t) ? -6 : 0),
+                    child: tile(t),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget rack() => Container(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xffb07849), width: 3),
+          gradient: const LinearGradient(
+            colors: [
+              Color(0xff87502e),
+              Color(0xff462517),
+              Color(0xff804124),
+              Color(0xff452417),
+            ],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (int r = 0; r < 2; r++)
+              Container(
+                decoration: const BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xffdfaa68), width: 5),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [for (int i = 0; i < 12; i++) slot(r * 12 + i)],
+                ),
+              ),
+          ],
+        ),
+      );
+  Widget opponent(int offset) {
+    final seat = (p + offset) % 4;
+    final pile = s['piles'][seat];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        label(
+          '${name(seat)}   ·   ${s['hands'][seat]}',
+          15,
+          s['turn'] == seat ? gold : Colors.white70,
+        ),
+        if (pile.isNotEmpty)
+          GestureDetector(
+            onTap: offset == 3 ? () => move('sol') : null,
+            child: tile(pile.last, w: 27),
+          ),
+      ],
+    );
+  }
+
+  Widget table() => Column(
+        children: [
+          Row(
+            children: [
+              button('Çık', leave),
+              label(classic ? 'KLASİK' : '101 OKEY', 18, gold),
+              const Spacer(),
+              label(status),
+              const Spacer(),
+              if (online) label('$room   '),
+              balance,
+              const SizedBox(width: 16),
+            ],
+          ),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                opponent(3),
+                SizedBox(
+                  width: 440,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      opponent(2),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 6,
+                            children: [
+                              for (final g in s['groups'])
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [for (final t in g) tile(t, w: 21)],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          tile(s['indicator'], w: 32),
+                          button(
+                            'Çek  •  ${s['deck']}',
+                            () => move('çek'),
+                            turn && !s['drawn'],
+                          ),
+                          if (s['taken'] != null)
+                            button('İade', () => move('iade')),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    opponent(1),
+                    DragTarget<int>(
+                      onAcceptWithDetails: (d) => move('at', d.data),
+                      builder: (_, a, b) => Container(
+                        width: 82,
+                        height: 56,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: a.isEmpty ? Colors.black26 : Colors.white30,
+                          border: Border.all(color: gold),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: s['piles'][p].isEmpty
+                            ? label('At →', 16, gold)
+                            : tile(s['piles'][p].last, w: 32),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              button('Seri diz', () => sort(false)),
+              button('Çift diz', () => sort(true)),
+              if (!classic) ...[
+                button('Per aç', () => move('aç')),
+                button('Çift aç', () => move('çift')),
+                button('İşle', () => move('işle')),
+              ],
+              if (s['winner'] == null)
+                button('Taş at', () => move('at'), turn && s['drawn'])
+              else
+                button('Lobi', leave, true),
+            ],
+          ),
+          rack(),
+          const SizedBox(height: 6),
+        ],
+      );
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              radius: .85,
+              colors: [Color(0xff17635a), Color(0xff082e30), Color(0xff061c22)],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: FittedBox(
+                child: SizedBox(
+                  width: 820,
+                  height: 400,
+                  child: board == null ? lobby() : table(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
