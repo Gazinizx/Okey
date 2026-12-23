@@ -25,3 +25,5 @@ flutter build apk --debug
 Node 24 kullanılır. Cloudflare Durable Object başına tek masa vardır. Sunucu hamleyi, taş sahipliğini, el sırasını ve revizyonu doğrular. Durum her oyuncuya özel filtrelenir. Dağıtım öncesinde engine.js yeniden üretilmelidir. Worker yapılandırması server/wrangler.jsonc dosyasındadır.
 
 Kapsam dışında kalanlar arasında katlamalı ve eşli masalar, okeyi masadan geri alma, turnuva ceza puanları, çevrimiçi terk eden oyuncuyu botla değiştirme ve hesap tabanlı cüzdan vardır.
+
+[Geliştirme kaynakları, beceriler ve doğrulama](docs/arastirma.md)

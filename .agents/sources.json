@@ -1,0 +1,62 @@
+{
+  "dart-add-unit-test": {
+    "source": "https://github.com/dart-lang/skills/tree/f8b0bb938461e87c0fd0bd440f9777b7febc6c76/skills/dart-add-unit-test",
+    "files": {
+      "LICENSE": "835b0ffef5681b070c8d9c6c7d67cdd018441a7ae65b1ebd772dbdd2bd40f097",
+      "SKILL.md": "02428fa20c2cb90afcaf17a52c559641b85eb04f2765a54da2bc72ca858c1fce"
+    }
+  },
+  "dart-run-static-analysis": {
+    "source": "https://github.com/dart-lang/skills/tree/f8b0bb938461e87c0fd0bd440f9777b7febc6c76/skills/dart-run-static-analysis",
+    "files": {
+      "LICENSE": "835b0ffef5681b070c8d9c6c7d67cdd018441a7ae65b1ebd772dbdd2bd40f097",
+      "SKILL.md": "5e41a03011647bcaee182ddc5d4471122f45f93fec6570480c237077e7f9438c"
+    }
+  },
+  "durable-objects": {
+    "source": "https://github.com/cloudflare/skills/tree/632f781b4a1f889050af7dbf70e83375135ba1ad/skills/durable-objects",
+    "files": {
+      "LICENSE": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+      "SKILL.md": "ef690603d7d998a25ba9748c79f399bb75d943fe1955ba258167116c101ef98c",
+      "references/rules.md": "8ec51f1270d6014763139236c3fb9f3a21a3bed4054c99b101f392eb5cb363bf",
+      "references/skill-feedback.md": "f46d58cf1c577d576e544a674cd61f5665f4fa9d1e4bffa40e0dcdecf223ba9f",
+      "references/testing.md": "1a99e6a2e1bd7f2fa34573b07ad036e3c2ddcf97df6a42926d737eb2d87b3168",
+      "references/workers.md": "96577e193083aac62a5450a0d75eb6bbfd26477c156114fde2d6718236c75202"
+    }
+  },
+  "flutter-add-integration-test": {
+    "source": "https://github.com/flutter/skills/tree/4525385100af3536abbe04230bcf2fea265ae56d/skills/flutter-add-integration-test",
+    "files": {
+      "LICENSE": "5b95696b504e162bcf775060ec416005df9969a95cda6f7d4ddb57327dd74d35",
+      "SKILL.md": "298da9a6747e5201772e86e2178e36aa3347b0f0e394b9b052f2704bcc4bf9ba"
+    }
+  },
+  "flutter-add-widget-test": {
+    "source": "https://github.com/flutter/skills/tree/4525385100af3536abbe04230bcf2fea265ae56d/skills/flutter-add-widget-test",
+    "files": {
+      "LICENSE": "5b95696b504e162bcf775060ec416005df9969a95cda6f7d4ddb57327dd74d35",
+      "SKILL.md": "ceedf5b9b11dcccc58e6bf7bfd77a0fa8ea292119d5e7df7f988d45934f1e9eb"
+    }
+  },
+  "flutter-apply-architecture-best-practices": {
+    "source": "https://github.com/flutter/skills/tree/4525385100af3536abbe04230bcf2fea265ae56d/skills/flutter-apply-architecture-best-practices",
+    "files": {
+      "LICENSE": "5b95696b504e162bcf775060ec416005df9969a95cda6f7d4ddb57327dd74d35",
+      "SKILL.md": "00497869976a903c83f509a59d4b6a501d409fa711eb8e1f89945921e1983b65"
+    }
+  },
+  "flutter-build-responsive-layout": {
+    "source": "https://github.com/flutter/skills/tree/4525385100af3536abbe04230bcf2fea265ae56d/skills/flutter-build-responsive-layout",
+    "files": {
+      "LICENSE": "5b95696b504e162bcf775060ec416005df9969a95cda6f7d4ddb57327dd74d35",
+      "SKILL.md": "da448a2ef5c580fc3bc97d79ef9692ec48fd759becc8f892dd7b242e7ac9f230"
+    }
+  },
+  "flutter-fix-layout-issues": {
+    "source": "https://github.com/flutter/skills/tree/4525385100af3536abbe04230bcf2fea265ae56d/skills/flutter-fix-layout-issues",
+    "files": {
+      "LICENSE": "5b95696b504e162bcf775060ec416005df9969a95cda6f7d4ddb57327dd74d35",
+      "SKILL.md": "e82c82b4245ef502bd93bc543d4f5968f4ee8043fa7556ffebcb34f30651fc9b"
+    }
+  }
+}

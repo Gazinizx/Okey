@@ -54,3 +54,11 @@ const opened=custom('aç:3,3,4,4');
 assert.equal(opened.error,null);
 assert.deepEqual(opened.view.groups.map(g=>g.length),[3,3,4,4]);
 console.log('Manual opening verified');
+
+// Same physical-copy regression as test/rules_test.dart, using legacy auto-open.
+state.indicator=41;
+const tied = [71,74,42,69,28,33,30,34,37,39,85,87,88,86,9,61,52,54,56];
+state.hands[0]=[...tied,0];
+assert.deepEqual(custom('aç',tied).view.groups, [
+  [71,74,42,69],[28,33,30,34,37,39],[85,87,88],[86,9,61],[52,54,56]
+]);

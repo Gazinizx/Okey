@@ -72,7 +72,18 @@ class Rules {
     }
 
     grow([], 0);
-    return out..sort((a, b) => score(b).compareTo(score(a)));
+    // Dart VM and dart2js may order equal sort keys differently. Preserve
+    // generation order even when two physical copies have the same face.
+    final rank = {
+      for (final (index, meld) in out.indexed)
+        meld: (points: score(meld), index: index)
+    };
+    return out
+      ..sort((a, b) {
+        final x = rank[a]!, y = rank[b]!;
+        final byScore = y.points.compareTo(x.points);
+        return byScore != 0 ? byScore : x.index.compareTo(y.index);
+      });
   }
 
   List<List<int>>? split(List<int> hand, bool pairs, int target) {
@@ -260,7 +271,10 @@ class Rules {
                       (n(t) == n(x) || c(x) == c(t) && (n(t) - n(x)).abs() < 3),
                 )
                 .length;
-    remaining.sort((a, b) => value(a).compareTo(value(b)));
+    remaining.sort((a, b) {
+      final byValue = value(a).compareTo(value(b));
+      return byValue != 0 ? byValue : a.compareTo(b);
+    });
     if (classic &&
         (pairs.length == 14 || options.expand((a) => a).toSet().length >= 14)) {
       for (final t in remaining) {
