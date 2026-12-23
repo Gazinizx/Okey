@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+
+const columnCount = 15;
+const slotWidth = 52.0;
+const rowHeight = 66.0;
+const rackPadding = EdgeInsets.fromLTRB(17, 3, 17, 1);
+
+enum DropZone { discard, meld }
+
+class DragPiece<T extends Object> extends StatelessWidget {
+  const DragPiece(
+      {super.key,
+      required this.data,
+      required this.onTap,
+      required this.face,
+      required this.child});
+  final T data;
+  final VoidCallback onTap;
+  final Widget Function() face;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final board = context.findAncestorStateOfType<_DragBoardState>()!;
+    return Semantics(
+        button: true,
+        onTap: onTap,
+        child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => board.begin(e, this, context),
+            onPointerMove: board.move,
+            onPointerCancel: (e) => board.finish(e, cancel: true),
+            onPointerUp: board.finish,
+            child: ValueListenableBuilder<Object?>(
+                valueListenable: board.lifted,
+                child: child,
+                builder: (_, value, child) => Visibility(
+                    visible: value != data,
+                    maintainState: true,
+                    maintainAnimation: true,
+                    maintainSize: true,
+                    child: child!))));
+  }
+}
+
+class DragBoard extends StatefulWidget {
+  const DragBoard(
+      {super.key,
+      required this.child,
+      required this.rack,
+      required this.discard,
+      required this.meld,
+      required this.onDrop,
+      required this.canDiscard,
+      required this.canMeld});
+  final GlobalKey rack, discard, meld;
+  final bool canDiscard, canMeld;
+  final void Function(Object, Object) onDrop;
+  final Widget child;
+  @override
+  State<DragBoard> createState() => _DragBoardState();
+}
+
+class _DragBoardState extends State<DragBoard>
+    with SingleTickerProviderStateMixin {
+  final lifted = ValueNotifier<Object?>(null);
+  final offset = ValueNotifier<Offset>(Offset.zero);
+  final highlight = ValueNotifier<Rect?>(null);
+  late final AnimationController settle;
+  @override
+  void initState() {
+    super.initState();
+    settle = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 95))
+      ..addListener(_tick);
+  }
+
+  int? pointer;
+  DragPiece? piece;
+  Offset down = Offset.zero,
+      origin = Offset.zero,
+      from = Offset.zero,
+      to = Offset.zero;
+  Rect rack = Rect.zero, discard = Rect.zero, meld = Rect.zero;
+  Widget? face;
+  RenderBox get box => context.findRenderObject()! as RenderBox;
+
+  Rect bounds(BuildContext? ctx) {
+    final render = ctx?.findRenderObject() as RenderBox?;
+    if (render == null) return Rect.zero;
+    return render.localToGlobal(Offset.zero, ancestor: box) & render.size;
+  }
+
+  void begin(PointerDownEvent e, DragPiece source, BuildContext ctx) {
+    if (pointer != null) return;
+    if (face != null) clear();
+    pointer = e.pointer;
+    piece = source;
+    down = e.position;
+    origin = bounds(ctx).center;
+    rack = bounds(widget.rack.currentContext);
+    discard = bounds(widget.discard.currentContext);
+    meld = bounds(widget.meld.currentContext);
+  }
+
+  Object? target(Offset pt) {
+    if (rack.contains(pt)) {
+      final x = ((pt.dx - rack.left - rackPadding.left) / slotWidth)
+          .floor()
+          .clamp(0, columnCount - 1);
+      final row = ((pt.dy - rack.top - rackPadding.top) / rowHeight)
+          .floor()
+          .clamp(0, 1);
+      return row * columnCount + x;
+    }
+    if (piece?.data is int) {
+      if (widget.canDiscard && discard.contains(pt)) return DropZone.discard;
+      if (widget.canMeld && meld.contains(pt)) return DropZone.meld;
+    }
+    return null;
+  }
+
+  Rect slot(int i) => Rect.fromLTWH(
+      rack.left + rackPadding.left + (i % columnCount) * slotWidth,
+      rack.top + rackPadding.top + (i ~/ columnCount) * rowHeight,
+      slotWidth,
+      60);
+  Rect? area(Object? zone) => zone is int
+      ? slot(zone)
+      : zone == DropZone.discard
+          ? discard
+          : zone == DropZone.meld
+              ? meld
+              : null;
+  void move(PointerMoveEvent e) {
+    if (pointer != e.pointer) return;
+    if (face == null) {
+      if ((e.position - down).distanceSquared < 25) return;
+      lifted.value = piece!.data;
+      setState(() => face = piece!.face());
+    }
+    final pt = box.globalToLocal(e.position);
+    highlight.value = area(target(pt));
+    // The feedback lives inside the scaled table, never in global overlay pixels.
+    offset.value = pt + const Offset(0, -17);
+  }
+
+  void finish(PointerEvent e, {bool cancel = false}) {
+    if (pointer != e.pointer) return;
+    pointer = null;
+    final source = piece!;
+    if (face == null) {
+      piece = null;
+      if (!cancel) source.onTap();
+      return;
+    }
+    final zone = cancel ? null : target(box.globalToLocal(e.position));
+    highlight.value = null;
+    piece = null;
+    if (zone != null) widget.onDrop(source.data, zone);
+    if (zone is int && source.data is int || zone == null) {
+      from = offset.value;
+      to = zone is int ? slot(zone).center : origin;
+      settle.forward(from: 0);
+    } else {
+      clear();
+    }
+  }
+
+  void _tick() {
+    offset.value =
+        Offset.lerp(from, to, Curves.easeOutCubic.transform(settle.value))!;
+    if (settle.isCompleted) clear();
+  }
+
+  void clear() {
+    settle.stop();
+    lifted.value = null;
+    setState(() => face = null);
+  }
+
+  @override
+  void dispose() {
+    settle.dispose();
+    offset.dispose();
+    lifted.dispose();
+    highlight.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+        widget.child,
+        if (face != null)
+          Positioned.fill(
+              child: IgnorePointer(
+                  child: RepaintBoundary(
+                      child: Stack(fit: StackFit.expand, children: [
+            RepaintBoundary(
+                child: CustomPaint(painter: _TargetPainter(highlight))),
+            Flow(
+                clipBehavior: Clip.none,
+                delegate: _Feedback(offset),
+                children: [face!])
+          ]))))
+      ]);
+}
+
+class _Feedback extends FlowDelegate {
+  _Feedback(this.position) : super(repaint: position);
+  final ValueNotifier<Offset> position;
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints c) => c.loosen();
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final p = position.value - context.getChildSize(0)!.center(Offset.zero);
+    context.paintChild(0, transform: Matrix4.translationValues(p.dx, p.dy, 0));
+  }
+
+  @override
+  bool shouldRepaint(_Feedback old) => old.position != position;
+}
+
+class _TargetPainter extends CustomPainter {
+  _TargetPainter(this.area) : super(repaint: area);
+  final ValueNotifier<Rect?> area;
+  @override
+  void paint(Canvas c, Size size) {
+    final rect = area.value;
+    if (rect == null) return;
+    final shape =
+        RRect.fromRectAndRadius(rect.deflate(1), const Radius.circular(7));
+    c.drawRRect(shape, Paint()..color = const Color(0x30ffdf91));
+    c.drawRRect(
+        shape,
+        Paint()
+          ..color = const Color(0xffffd68a)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(_TargetPainter old) => old.area != area;
+}

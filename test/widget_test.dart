@@ -1,3 +1,4 @@
+import 'package:okey_game/drag.dart';
 import 'package:okey_game/turn.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -45,7 +46,7 @@ void main() {
     ]) {
       for (final id in tiles) {
         await t.tap(
-            find.byWidgetPredicate((w) => w is Draggable<int> && w.data == id));
+            find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id));
         await t.pumpAndSettle();
       }
       await t.tap(find.text('Per yap'));
@@ -174,7 +175,7 @@ void main() {
     }
     for (final id in [18, 20, 22, 24, 44, 46, 48, 50]) {
       await tester.tap(
-          find.byWidgetPredicate((w) => w is Draggable<int> && w.data == id));
+          find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id));
       await tester.pump();
     }
     await tester.tap(find.text('Per yap'));
@@ -190,7 +191,7 @@ void main() {
     ]) {
       for (final id in row) {
         await tester.tap(
-            find.byWidgetPredicate((w) => w is Draggable<int> && w.data == id));
+            find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id));
         await tester.pump();
       }
       await tester.tap(find.text('Per yap'));
@@ -221,7 +222,7 @@ void main() {
               runTurn: (job) async => evaluateTurn(job))));
       await tester.tap(find.text('Oyuna başla'));
       await tester.pumpAndSettle();
-      expect(find.byType(Draggable<int>), findsNWidgets(22));
+      expect(find.byType(DragPiece<int>), findsNWidgets(22));
       await tester.tap(find.byTooltip('Masa rengi'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -238,13 +239,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Oyuna başla'));
       await tester.pumpAndSettle();
-      expect(find.byType(Draggable<int>), findsNWidgets(15));
-      final tiles = find.byType(Draggable<int>);
-      final first = tester.widget<Draggable<int>>(tiles.first).data;
+      expect(find.byType(DragPiece<int>), findsNWidgets(15));
+      final tiles = find.byType(DragPiece<int>);
+      final first = tester.widget<DragPiece<int>>(tiles.first).data;
       await tester.drag(tiles.first,
           tester.getCenter(tiles.at(1)) - tester.getCenter(tiles.first));
       await tester.pumpAndSettle();
-      expect(tester.widget<Draggable<int>>(tiles.at(1)).data, first);
+      expect(tester.widget<DragPiece<int>>(tiles.at(1)).data, first);
       await tester.drag(tiles.first,
           tester.getCenter(find.text('At')) - tester.getCenter(tiles.first));
       await tester.pump();

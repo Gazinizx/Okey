@@ -26,10 +26,10 @@ jobs:
           name: Flutter-coverage
           path: coverage/lcov.info
           if-no-files-found: error
-      - run: flutter build apk --debug
-      - run: unzip -tq build/app/outputs/flutter-apk/app-debug.apk
+      - run: flutter build apk --release
+      - run: unzip -tq build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Okey-debug
+          name: Okey-release
           if-no-files-found: error
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: build/app/outputs/flutter-apk/app-release.apk

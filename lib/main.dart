@@ -9,6 +9,7 @@ import 'rules.dart';
 import 'turn.dart';
 
 import 'art.dart';
+import 'drag.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +46,7 @@ class _GameState extends State<Game> {
   final code = TextEditingController();
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 6);
   final selected = <int>{};
-  static const columns = 15;
+  static const columns = columnCount;
   final slots = List<int?>.filled(columns * 2, null);
   late int coins = widget.prefs.getInt('coins') ?? 1000;
   StateMap? local, board;
@@ -537,69 +538,59 @@ class _GameState extends State<Game> {
       selected: selected.contains(t) ||
           drafts.any((g) => g.contains(t)) ||
           t == latest && hand.contains(t));
+  final rackKey = GlobalKey(), discardKey = GlobalKey(), meldKey = GlobalKey();
+  Future<void> drop(Object data, Object zone) async {
+    if (data is String && zone is int) {
+      if (!canDraw || busy) return;
+      final e = epoch;
+      final rev = s['rev'];
+      await move(data);
+      if (!mounted || epoch != e || latest == null || s['rev'] == rev) return;
+      data = latest!;
+    }
+    if (data is! int) return;
+    final j = slots.indexOf(data);
+    if (j < 0) return;
+    final tileId = data;
+    if (zone is int) {
+      if (zone != j)
+        setState(() {
+          slots[j] = slots[zone];
+          slots[zone] = tileId;
+        });
+    } else if (zone == DropZone.discard && acting) {
+      await move('at', tileId);
+    } else if (zone == DropZone.meld && !classic) {
+      setState(() => pick(tileId, toggle: false));
+    }
+  }
+
   Widget slot(int i) {
     final t = slots[i];
-    return DragTarget<String>(
-        onAcceptWithDetails: (d) async {
-          final e = epoch;
-          await move(d.data);
-          if (!mounted || epoch != e || latest == null) return;
-          final j = slots.indexOf(latest);
-          if (j >= 0)
-            setState(() {
-              slots[j] = slots[i];
-              slots[i] = latest;
-            });
-        },
-        builder: (_, incoming, __) => DragTarget<int>(
-              onAcceptWithDetails: (d) {
-                final j = slots.indexOf(d.data);
-                if (j >= 0)
-                  setState(() {
-                    slots[j] = t;
-                    slots[i] = d.data;
-                  });
-              },
-              builder: (_, a, b) => Container(
-                width: 52,
-                height: 60,
-                color: a.isEmpty && incoming.isEmpty
-                    ? Colors.transparent
-                    : Colors.white24,
-                alignment: Alignment.center,
-                child: t == null
-                    ? null
-                    : Draggable<int>(
-                        data: t,
-                        feedback: Material(
-                          type: MaterialType.transparency,
-                          child: tile(t),
-                        ),
-                        childWhenDragging:
-                            Opacity(opacity: .25, child: tile(t)),
-                        child: GestureDetector(
-                          onTap: () => setState(
-                            () {
-                              if (classic && !selected.contains(t))
-                                selected.clear();
-                              pick(t);
-                            },
-                          ),
-                          child: AnimatedSlide(
-                            duration: const Duration(milliseconds: 140),
-                            offset: Offset(
-                                0,
-                                selected.contains(t)
-                                    ? -.14
-                                    : t == latest
-                                        ? -.075
-                                        : 0),
-                            child: tile(t),
-                          ),
-                        ),
-                      ),
-              ),
-            ));
+    return SizedBox(
+        width: slotWidth,
+        height: 60,
+        child: t == null
+            ? null
+            : DragPiece<int>(
+                data: t,
+                face: () => tile(t),
+                onTap: () => setState(() {
+                      if (classic && !selected.contains(t)) selected.clear();
+                      pick(t);
+                    }),
+                child: Center(
+                    child: AnimatedSlide(
+                        duration: const Duration(milliseconds: 110),
+                        curve: Curves.easeOut,
+                        offset: Offset(
+                            0,
+                            selected.contains(t)
+                                ? -.14
+                                : t == latest
+                                    ? -.075
+                                    : 0),
+                        child: RepaintBoundary(child: tile(t))))));
   }
 
   Widget rack() {
@@ -615,7 +606,7 @@ class _GameState extends State<Game> {
           const Positioned.fill(
               child: RepaintBoundary(child: CustomPaint(painter: Timber()))),
           Padding(
-              padding: const EdgeInsets.fromLTRB(17, 3, 17, 1),
+              padding: rackPadding,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 for (int r = 0; r < 2; r++)
                   Padding(
@@ -629,12 +620,12 @@ class _GameState extends State<Game> {
               if (marks[n].contains(slots[i]))
                 Positioned(
                     left: 17 +
-                        (i % columns) * 52.0 +
+                        (i % columns) * slotWidth +
                         (i % columns == 0 || !marks[n].contains(slots[i - 1])
                             ? 5
                             : 0),
-                    top: 64 + (i ~/ columns) * 66.0,
-                    width: 52.0 -
+                    top: 64 + (i ~/ columns) * rowHeight,
+                    width: slotWidth -
                         (i % columns == 0 || !marks[n].contains(slots[i - 1])
                             ? 5
                             : 0) -
@@ -739,16 +730,14 @@ class _GameState extends State<Game> {
             if (lit) const BoxShadow(color: Color(0x4affbc5a), blurRadius: 10)
           ]);
   Widget source(String action, Widget child) {
-    final body = GestureDetector(onTap: () => move(action), child: child);
-    if (!canDraw) return body;
-    return Draggable<String>(
+    if (!canDraw) return child;
+    return DragPiece<String>(
         data: action,
-        feedback: Material(
-            type: MaterialType.transparency,
-            child: action == 'çek'
-                ? stockBack(style)
-                : tile(s['piles'][(p + 3) % 4].last)),
-        child: body);
+        onTap: () => move(action),
+        face: () => action == 'çek'
+            ? stockBack(style)
+            : tile(s['piles'][(p + 3) % 4].last),
+        child: child);
   }
 
   Widget drawStack() => source(
@@ -816,11 +805,8 @@ class _GameState extends State<Game> {
       return pile.isEmpty
           ? const SizedBox(height: 62)
           : source('sol', area(false));
-    return DragTarget<int>(
-        onWillAcceptWithDetails: (_) => acting,
-        onAcceptWithDetails: (d) => move('at', d.data),
-        builder: (_, a, b) => GestureDetector(
-            onTap: () => move('at'), child: area(a.isNotEmpty)));
+    return GestureDetector(
+        key: discardKey, onTap: () => move('at'), child: area(false));
   }
 
   Widget group(List<int> ids, double w) => Container(
@@ -947,11 +933,9 @@ class _GameState extends State<Game> {
                   ]))
           ])),
       Expanded(
-          child: DragTarget<int>(
-              onWillAcceptWithDetails: (_) => !classic,
-              onAcceptWithDetails: (d) =>
-                  setState(() => pick(d.data, toggle: false)),
-              builder: (_, a, b) {
+          child: Builder(
+              key: meldKey,
+              builder: (_) {
                 if (classic)
                   return Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -961,8 +945,7 @@ class _GameState extends State<Game> {
                     decoration: BoxDecoration(
                         color: Colors.black12,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: a.isEmpty ? Colors.white12 : gold)),
+                        border: Border.all(color: Colors.white12)),
                     child: Column(children: [
                       if (groups.isNotEmpty)
                         Expanded(
@@ -1119,7 +1102,7 @@ class _GameState extends State<Game> {
                     discard(false)
                   ]))
         ])),
-        RepaintBoundary(child: rack()),
+        RepaintBoundary(key: rackKey, child: rack()),
         const SizedBox(height: 6)
       ]);
   @override
@@ -1136,7 +1119,17 @@ class _GameState extends State<Game> {
                       child: SizedBox(
                           width: 820,
                           height: 400,
-                          child: board == null ? lobby() : table()))))
+                          child: board == null
+                              ? lobby()
+                              : DragBoard(
+                                  key: ValueKey(epoch),
+                                  rack: rackKey,
+                                  discard: discardKey,
+                                  meld: meldKey,
+                                  onDrop: drop,
+                                  canDiscard: acting,
+                                  canMeld: !classic,
+                                  child: RepaintBoundary(child: table()))))))
         ]),
       );
 }
