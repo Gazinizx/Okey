@@ -1,0 +1,6 @@
+{
+ "name":"sedir-okey-login","main":"worker.mjs","compatibility_date":"2025-06-01",
+ "durable_objects":{"bindings":[{"name":"PROFILE","class_name":"Profile"}]},
+ "migrations":[{"tag":"v1","new_sqlite_classes":["Profile"]}],
+ "ratelimits":[{"name":"LIMIT","namespace_id":"91743","simple":{"limit":30,"period":60}}]
+}

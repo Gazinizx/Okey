@@ -11,6 +11,8 @@ import 'rack_melds.dart';
 import 'turn.dart';
 
 import 'art.dart';
+import 'entry.dart';
+import 'account.dart';
 import 'drag.dart';
 
 Future<void> main() async {
@@ -30,15 +32,24 @@ Future<void> main() async {
           brightness: Brightness.dark,
         ),
       ),
-      home: Game(prefs),
+      home: Entry(
+          service: AccountService(),
+          lobby: (player, profile) =>
+              Game(prefs, player: player, profile: profile)),
     ),
   );
 }
 
 class Game extends StatefulWidget {
   final SharedPreferences prefs;
+  final Player player;
+  final VoidCallback? profile;
   final Future<TurnResult> Function(TurnJob) runTurn;
-  const Game(this.prefs, {super.key, this.runTurn = backgroundTurn});
+  const Game(this.prefs,
+      {super.key,
+      this.player = const Player.guest(),
+      this.profile,
+      this.runTurn = backgroundTurn});
   @override
   State<Game> createState() => _GameState();
 }
@@ -51,7 +62,7 @@ class _GameState extends State<Game> {
   static const columns = columnCount;
   final rackRevision = ValueNotifier(0);
   final slots = List<int?>.filled(columns * 2, null);
-  late int coins = widget.prefs.getInt('coins') ?? 1000;
+  late int coins = widget.prefs.getInt(widget.player.pref('coins')) ?? 1000;
   StateMap? local, board;
   bool online = false, classic = false, busy = false;
   int p = 0, count = 0, epoch = 0;
@@ -109,11 +120,12 @@ class _GameState extends State<Game> {
     if (s['winner'] != null) {
       timer?.cancel();
       final winner = s['winner'];
-      final paid = online && widget.prefs.getString('paid') == token;
+      final paid =
+          online && widget.prefs.getString(widget.player.pref('paid')) == token;
       if (previous?['winner'] == null && winner != -1 && !paid) {
-        if (online) widget.prefs.setString('paid', token);
+        if (online) widget.prefs.setString(widget.player.pref('paid'), token);
         coins = max(0, coins + (winner == p ? 75 : -25));
-        widget.prefs.setInt('coins', coins);
+        widget.prefs.setInt(widget.player.pref('coins'), coins);
       }
       status = winner == -1
           ? 'Taşlar bitti • Berabere'
@@ -156,8 +168,9 @@ class _GameState extends State<Game> {
       setState(() => status = '8 haneli masa kodu gir');
       return;
     }
-    final resume = op == 'join' && widget.prefs.getString('room') == key
-        ? widget.prefs.getString('token')
+    final resume = op == 'join' &&
+            widget.prefs.getString(widget.player.pref('room')) == key
+        ? widget.prefs.getString(widget.player.pref('token'))
         : null;
     final showBusy = room.isEmpty;
     if (showBusy) {
@@ -190,7 +203,7 @@ class _GameState extends State<Game> {
       if (!mounted || epoch != e) return;
       if (res.statusCode != 200) {
         if (resume != null && [403, 404].contains(res.statusCode))
-          widget.prefs.remove('room');
+          widget.prefs.remove(widget.player.pref('room'));
         if (op == 'poll' && res.statusCode == 404) timer?.cancel();
         setState(
           () => status = res.statusCode == 409
@@ -218,8 +231,8 @@ class _GameState extends State<Game> {
           selected.clear();
         }
         if ((op == 'join' || op == 'create') && board?['winner'] == null) {
-          widget.prefs.setString('token', token);
-          widget.prefs.setString('room', room);
+          widget.prefs.setString(widget.player.pref('token'), token);
+          widget.prefs.setString(widget.player.pref('room'), room);
           timer = Timer.periodic(
             const Duration(seconds: 3),
             (_) {
@@ -303,10 +316,10 @@ class _GameState extends State<Game> {
           fontWeight: FontWeight.w600,
         ),
       );
-  late int style = (widget.prefs.getInt('felt') ?? 0) % 3;
+  late int style = (widget.prefs.getInt(widget.player.pref('felt')) ?? 0) % 3;
   void changeStyle(int value) {
     setState(() => style = value);
-    widget.prefs.setInt('felt', style);
+    widget.prefs.setInt(widget.player.pref('felt'), style);
   }
 
   Widget button(String text, VoidCallback tap, [bool active = false]) {
@@ -423,20 +436,28 @@ class _GameState extends State<Game> {
       child: Row(children: [
         Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-          const Icon(Icons.forest_rounded, size: 44, color: ink),
-          const Text('SEDİR',
-              style: TextStyle(
-                  fontSize: 44,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 8,
-                  color: Colors.white,
-                  shadows: [Shadow(color: Colors.black54, blurRadius: 10)])),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.diamond, size: 11, color: gold),
-            label('   O K E Y   ', 16, gold),
-            const Icon(Icons.diamond, size: 11, color: gold)
-          ]),
-          const SizedBox(height: 34),
+          if (widget.profile != null)
+            Material(
+                color: Colors.black38,
+                borderRadius: BorderRadius.circular(30),
+                child: InkWell(
+                    onTap: widget.profile,
+                    borderRadius: BorderRadius.circular(30),
+                    child: Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          CustomPaint(
+                              painter: Mascot(widget.player.avatar),
+                              size: const Size.square(41)),
+                          const SizedBox(width: 9),
+                          ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 214),
+                              child: fit(widget.player.name, 17)),
+                          const SizedBox(width: 10),
+                          const Icon(Icons.settings_outlined,
+                              color: gold, size: 19)
+                        ])))),
+          const SizedBox(height: 216, child: FittedBox(child: Brand())),
           Row(mainAxisSize: MainAxisSize.min, children: [
             for (int i = 0; i < 3; i++)
               Tooltip(

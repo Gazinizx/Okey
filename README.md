@@ -27,3 +27,11 @@ Node 24 kullanılır. Cloudflare Durable Object başına tek masa vardır. Sunuc
 Kapsam dışında kalanlar arasında katlamalı ve eşli masalar, okeyi masadan geri alma, turnuva ceza puanları, çevrimiçi terk eden oyuncuyu botla değiştirme ve hesap tabanlı cüzdan vardır.
 
 [Geliştirme kaynakları, beceriler ve doğrulama](docs/arastirma.md)
+
+## Giriş ve profil
+
+Misafir girişi çevrimdışı çalışır. Hesap oluşturduğunda verilen özel anahtarın bir kopyasını güvenli bir yerde sakla. Anahtara sahip olan kişi hesabını kullanabilir. Başka cihazda giriş için bu anahtarı kullan. Anahtarı ve kayıtlı oturumunu kaybedersen hesap kurtarma yapılamaz.
+
+Profil adı ve avatar, sedir-okey-login Worker üzerinde saklanır. Masa sunucusu bundan bağımsızdır. Jetonlar, masa rengi ve son masa bilgileri cihazda profil bazında saklanır. Misafir eski cihaz bakiyesini kullanır. Android 6 ve sonrasında oturum anahtarı Android Keystore ile şifrelenir. Çıkış yapmak cihazda kayıtlı anahtarı siler.
+
+Profil hizmetinin testleri için `node server/accounts/test.mjs`, uygulamanın tüm testleri için `bash tool/verify.sh` çalıştır.
