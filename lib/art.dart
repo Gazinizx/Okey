@@ -217,8 +217,7 @@ class Mascot extends CustomPainter {
   }
 }
 
-Widget ivory(String face, Color color, double w,
-        {bool selected = false, bool wild = false}) =>
+Widget ivory(String face, Color color, double w, {bool selected = false}) =>
     Container(
         width: w,
         height: w * 1.26,
@@ -259,21 +258,18 @@ Widget ivory(String face, Color color, double w,
                               color: color,
                               height: 1.04,
                               decoration: TextDecoration.none)))),
-          if (wild)
-            Icon(Icons.diamond, color: color, size: w * .21)
-          else
-            Container(
-                width: w * .15,
-                height: w * .15,
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color.lerp(color, Colors.black, .38)!, color]),
-                    boxShadow: const [
-                      BoxShadow(offset: Offset(0, 1), color: Colors.white)
-                    ]))
+          Container(
+              width: w * .15,
+              height: w * .15,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color.lerp(color, Colors.black, .38)!, color]),
+                  boxShadow: const [
+                    BoxShadow(offset: Offset(0, 1), color: Colors.white)
+                  ]))
         ]));
 
 Widget stockBack(int style) => Container(

@@ -1,4 +1,4 @@
-import 'package:okey_game/assistant.dart';
+import 'package:okey_game/turn.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,20 +7,21 @@ import 'package:okey_game/rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test('rack boundaries, double tiles and joker', () {
-    final rules = Rules(deal(false, Random(3))..['indicator'] = 102);
-    final slots = List<int?>.filled(24, null);
-    slots.setAll(0, [0, 78, 4, null, 26, 28, 30, null, 44, 45, 10, 12, 14]);
-    expect(rackMelds(rules, slots), [
-      [0, 78, 4],
-      [26, 28, 30]
-    ]);
-    expect(rackMelds(rules, slots, pairs: true), [
-      [0, 78],
-      [44, 45]
-    ]);
-    slots.setAll(0, [0, 2, 4, 6, 8, 10]);
-    expect(rackMelds(rules, slots).first.length, 6);
+  test('background moves are isolated and keep turn order', () async {
+    for (final classic in [true, false]) {
+      final first = deal(classic, Random(19));
+      final int tile = first['hands'][0].first;
+      var result = await backgroundTurn((state: first, discard: tile));
+      expect(first['turn'], 0);
+      expect(result.error, isNull);
+      for (int p = 1; p < 4; p++) {
+        expect(result.state['turn'], p);
+        result = await backgroundTurn((state: result.state, discard: null));
+        expect(result.error, isNull);
+      }
+      expect(result.state['turn'], 0);
+      expect(result.state['drawn'], isFalse);
+    }
   });
   testWidgets('separate manual runs stay private and open intact', (t) async {
     SharedPreferences.setMockInitialValues({});
@@ -32,7 +33,7 @@ void main() {
     state.local['indicator'] = 102;
     state.local['hands']
         [0] = [0, 2, 4, 6, 8, 10, 18, 20, 22, 24, 44, 46, 48, 50, 60];
-    state.slots.fillRange(0, 24, null);
+    state.slots.fillRange(0, 30, null);
     state.update(view(state.local, 0));
     await t.tap(find.byTooltip('Masa rengi'));
     await t.pumpAndSettle();
@@ -164,11 +165,38 @@ void main() {
       92
     ];
     state.update(view(state.local, 0));
+    await tester.tap(find.byTooltip("Masa rengi"));
+    await tester.pumpAndSettle();
     expect(find.text('Nasıl açılır?'), findsNothing);
     expect(find.text('Taş at'), findsNothing);
-    await tester.tap(find.text('Per bul'));
+    for (final text in ['Per bul', 'Çift bul', 'Per aç', 'DİZ']) {
+      expect(find.text(text), findsNothing);
+    }
+    for (final id in [18, 20, 22, 24, 44, 46, 48, 50]) {
+      await tester.tap(
+          find.byWidgetPredicate((w) => w is Draggable<int> && w.data == id));
+      await tester.pump();
+    }
+    await tester.tap(find.text('Per yap'));
     await tester.pumpAndSettle();
-    expect(find.text('162 puan'), findsOneWidget);
+    expect(find.text('Geçersiz per'), findsOneWidget);
+    expect(find.text('0 per'), findsOneWidget);
+    await tester.tap(find.text('Temizle'));
+    await tester.pumpAndSettle();
+    for (final row in [
+      [18, 20, 22, 24],
+      [44, 46, 48, 50],
+      [70, 72, 74, 76]
+    ]) {
+      for (final id in row) {
+        await tester.tap(
+            find.byWidgetPredicate((w) => w is Draggable<int> && w.data == id));
+        await tester.pump();
+      }
+      await tester.tap(find.text('Per yap'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('138 puan'), findsOneWidget);
     expect(state.local['groups'], isEmpty);
     await tester.tap(find.text('Per aç'));
     await tester.pumpAndSettle();
@@ -188,8 +216,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-          MaterialApp(home: Game(await SharedPreferences.getInstance())));
+      await tester.pumpWidget(MaterialApp(
+          home: Game(await SharedPreferences.getInstance(),
+              runTurn: (job) async => evaluateTurn(job))));
       await tester.tap(find.text('Oyuna başla'));
       await tester.pumpAndSettle();
       expect(find.byType(Draggable<int>), findsNWidgets(22));

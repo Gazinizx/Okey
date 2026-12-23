@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'rules.dart';
-import 'assistant.dart';
+import 'turn.dart';
 
 import 'art.dart';
 
@@ -34,7 +34,8 @@ Future<void> main() async {
 
 class Game extends StatefulWidget {
   final SharedPreferences prefs;
-  const Game(this.prefs, {super.key});
+  final Future<TurnResult> Function(TurnJob) runTurn;
+  const Game(this.prefs, {super.key, this.runTurn = backgroundTurn});
   @override
   State<Game> createState() => _GameState();
 }
@@ -44,7 +45,8 @@ class _GameState extends State<Game> {
   final code = TextEditingController();
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 6);
   final selected = <int>{};
-  final slots = List<int?>.filled(24, null);
+  static const columns = 15;
+  final slots = List<int?>.filled(columns * 2, null);
   late int coins = widget.prefs.getInt('coins') ?? 1000;
   StateMap? local, board;
   bool online = false, classic = false, busy = false;
@@ -65,7 +67,7 @@ class _GameState extends State<Game> {
 
   void leave() {
     timer?.cancel();
-    pairs = false;
+
     latest = null;
     drafts.clear();
     epoch++;
@@ -75,7 +77,7 @@ class _GameState extends State<Game> {
       p = count = 0;
       busy = false;
       selected.clear();
-      slots.fillRange(0, 24, null);
+      slots.fillRange(0, slots.length, null);
     });
   }
 
@@ -90,7 +92,7 @@ class _GameState extends State<Game> {
       latest = h.where((t) => !slots.contains(t)).firstOrNull;
       HapticFeedback.selectionClick();
     } else if (!s['drawn']) latest = null;
-    for (int i = 0; i < 24; i++) {
+    for (int i = 0; i < slots.length; i++) {
       if (!h.contains(slots[i])) slots[i] = null;
     }
     for (final t in h) {
@@ -112,7 +114,9 @@ class _GameState extends State<Game> {
           : winner == p
               ? 'Kazandın  +75 jeton'
               : '${name(winner)} kazandı  −25 jeton';
-    } else if (previous?['rev'] != s['rev']) {
+    } else if (previous?['rev'] != s['rev'] ||
+        status.contains('bağlanılamadı') ||
+        status.contains('güncel')) {
       status = turn ? 'Sıra sende' : '';
     }
   }
@@ -149,7 +153,12 @@ class _GameState extends State<Game> {
     final resume = op == 'join' && widget.prefs.getString('room') == key
         ? widget.prefs.getString('token')
         : null;
-    setState(() => busy = true);
+    final showBusy = room.isEmpty;
+    if (showBusy) {
+      setState(() => busy = true);
+    } else {
+      busy = true;
+    }
     try {
       final req = await http
           .postUrl(Uri.https('okey-gazinizx-v1.y7923934.workers.dev', '/$key'))
@@ -185,6 +194,11 @@ class _GameState extends State<Game> {
         return;
       }
       final b = jsonDecode(body);
+      if (op == 'poll' &&
+          b['count'] == count &&
+          b['state']?['rev'] == board?['rev'] &&
+          !status.contains('bağlanılamadı') &&
+          !status.contains('güncel')) return;
       setState(() {
         room = key;
         token = b['token'];
@@ -215,13 +229,19 @@ class _GameState extends State<Game> {
       if (mounted && e == epoch)
         setState(() => status = 'Sunucuya bağlanılamadı');
     } finally {
-      if (mounted && e == epoch) setState(() => busy = false);
+      if (mounted && e == epoch) {
+        if (showBusy) {
+          setState(() => busy = false);
+        } else {
+          busy = false;
+        }
+      }
     }
   }
 
   Future<void> move(String action, [int? t, List<int>? exact]) async {
     if (!turn || busy) return;
-    pairs = false;
+
     final ids = exact ??
         (t != null
             ? [t]
@@ -233,10 +253,23 @@ class _GameState extends State<Game> {
       return;
     }
     final e = epoch;
-    final game = Rules(local!);
-    final err = game.play(0, action, ids);
+    String? err;
+    if (classic && action == 'at' && ids.length == 1) {
+      busy = true;
+      try {
+        final result =
+            await widget.runTurn((state: local!, discard: ids.single));
+        if (!mounted || epoch != e) return;
+        local = result.state;
+        err = result.error;
+      } finally {
+        if (epoch == e) busy = false;
+      }
+    } else {
+      err = Rules(local!).play(0, action, ids);
+    }
     if (err != null) {
-      setState(() => status = err);
+      setState(() => status = err!);
       return;
     }
     setState(() {
@@ -244,23 +277,15 @@ class _GameState extends State<Game> {
       update(view(local!, 0));
     });
     while (!turn && s['winner'] == null) {
-      await Future.delayed(const Duration(milliseconds: 550));
-      if (!mounted || e != epoch) return;
+      final delay = Future<void>.delayed(const Duration(milliseconds: 320));
+      final next = await widget.runTurn((state: local!, discard: null));
+      await delay;
+      if (!mounted || epoch != e) return;
       setState(() {
-        game.bot();
+        local = next.state;
         update(view(local!, 0));
       });
     }
-  }
-
-  void sort(bool byNumber) {
-    final a = hand;
-    int key(int t) => byNumber ? rules.n(t) * 5 + rules.c(t) : rules.face(t);
-    a.sort((x, y) => key(x).compareTo(key(y)));
-    setState(() {
-      slots.fillRange(0, 24, null);
-      slots.setAll(0, a);
-    });
   }
 
   Widget label(String text, [double size = 15, Color color = Colors.white]) =>
@@ -280,10 +305,6 @@ class _GameState extends State<Game> {
 
   Widget button(String text, VoidCallback tap, [bool active = false]) {
     final icons = {
-      'Seri diz': Icons.sort,
-      'Çift diz': Icons.grid_view_rounded,
-      'Per bul': Icons.auto_awesome,
-      'Çift bul': Icons.grid_view_rounded,
       'Temizle': Icons.undo,
       'Per aç': Icons.view_week_outlined,
       'Çift aç': Icons.copy_rounded,
@@ -515,8 +536,7 @@ class _GameState extends State<Game> {
       w,
       selected: selected.contains(t) ||
           drafts.any((g) => g.contains(t)) ||
-          t == latest && hand.contains(t),
-      wild: rules.joker(t));
+          t == latest && hand.contains(t));
   Widget slot(int i) {
     final t = slots[i];
     return DragTarget<String>(
@@ -541,7 +561,7 @@ class _GameState extends State<Game> {
                   });
               },
               builder: (_, a, b) => Container(
-                width: 55,
+                width: 52,
                 height: 60,
                 color: a.isEmpty && incoming.isEmpty
                     ? Colors.transparent
@@ -560,7 +580,6 @@ class _GameState extends State<Game> {
                         child: GestureDetector(
                           onTap: () => setState(
                             () {
-                              pairs = false;
                               if (classic && !selected.contains(t))
                                 selected.clear();
                               pick(t);
@@ -584,11 +603,7 @@ class _GameState extends State<Game> {
   }
 
   Widget rack() {
-    final marks = drafts.isNotEmpty
-        ? drafts
-        : selected.isEmpty
-            ? rackMelds(rules, slots, pairs: !classic && s['opened'][p] == 2)
-            : <List<int>>[];
+    final marks = drafts;
     return Container(
         decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(9),
@@ -606,24 +621,25 @@ class _GameState extends State<Game> {
                   Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        for (int i = 0; i < 12; i++) slot(r * 12 + i)
+                        for (int i = 0; i < columns; i++) slot(r * columns + i)
                       ]))
               ])),
           for (int n = 0; n < marks.length; n++)
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < slots.length; i++)
               if (marks[n].contains(slots[i]))
                 Positioned(
                     left: 17 +
-                        (i % 12) * 55.0 +
-                        (i % 12 == 0 || !marks[n].contains(slots[i - 1])
+                        (i % columns) * 52.0 +
+                        (i % columns == 0 || !marks[n].contains(slots[i - 1])
                             ? 5
                             : 0),
-                    top: 64 + (i ~/ 12) * 66.0,
-                    width: 55.0 -
-                        (i % 12 == 0 || !marks[n].contains(slots[i - 1])
+                    top: 64 + (i ~/ columns) * 66.0,
+                    width: 52.0 -
+                        (i % columns == 0 || !marks[n].contains(slots[i - 1])
                             ? 5
                             : 0) -
-                        (i % 12 == 11 || !marks[n].contains(slots[i + 1])
+                        (i % columns == columns - 1 ||
+                                !marks[n].contains(slots[i + 1])
                             ? 5
                             : 0),
                     height: 3,
@@ -685,12 +701,14 @@ class _GameState extends State<Game> {
               title: Text(classic ? 'Klasik Okey' : '101 Okey'),
               scrollable: true,
               content: Text([
-                'Gösterge taşının aynı renkteki bir büyüğü okeydir. 13’ten sonra 1 gelir. Elmas işaretli okey her taşın yerine geçer. Yıldızlı sahte okey yalnızca okeyin kendi sayı ve rengini alır.',
+                'Gösterge taşının aynı renkteki bir büyüğü okeydir. 13’ten sonra 1 gelir. Okey her taşın yerine geçer. Yıldızlı sahte okey yalnızca okeyin kendi sayı ve rengini alır.',
                 'Seri aynı renkten en az üç ardışık taşla kurulur. Grup aynı sayının üç veya dört farklı renginden oluşur.',
                 classic
                     ? '14 taşını perlere veya yedi çifte tamamla. 12-13-1 serisi geçerlidir. Fazla taşı attığında el otomatik denetlenir.'
-                    : 'Toplamı en az 101 olan perlerin hepsini seç ve Per aç düğmesine bas. Alternatif olarak en az beş çift aç. 13’ten 1’e dönülmez. Açmadan soldan aldığın taşı açılışta kullan veya iade et. İşle düğmesi tek taşı ilk uygun pere ekler. Deste biterse en düşük puan kazanır. Açmayan 202, açan elindeki sayıların toplamını alır. Elde kalan okey 101 puan, çift açanın cezası iki kattır.',
-                'Yan yana dizilen perler rafta sayılır. Taşları seçip Per yap ile tek tek ayır. Kilitli gruplar yalnızca sende görünür. Bir gruba dokunarak grubu kaldır. Taşların altında görünen çizgiler perleri gösterir. Per bul veya Çift bul ile öneri al. Seçimini kontrol edip Per aç veya Çift aç ile onayla. Ortadaki alana taş sürükleyerek de seçim yapabilirsin. Kapalı taşı doğrudan rafa sürükleyebilirsin. Sol oyuncunun son taşına dokunarak onu alabilir veya ortadan çekebilirsin. Atmak için taşı sağdaki kutuya bırak.',
+                    : 'Perlerini tek tek oluştur. Toplam 101 puana ulaştığında Per aç düğmesine bas. Alternatif olarak en az beş çift aç. 13’ten 1’e dönülmez. Açmadan soldan aldığın taşı açılışta kullan veya iade et. İşle düğmesi tek taşı ilk uygun pere ekler. Deste biterse en düşük puan kazanır. Açmayan 202, açan elindeki sayıların toplamını alır. Elde kalan okey 101 puan, çift açanın cezası iki kattır.',
+                'Taşları sürükleyerek diz. Atmak için taşı sağdaki alana bırak. Kapalı taşı veya soldaki son taşı rafa sürükleyebilirsin.',
+                if (!classic)
+                  'Bir perin taşlarını seçip Per yap veya Çift yap düğmesine dokun. Her grubu ayrı oluştur. Özel gruba dokunarak grubu kaldırabilirsin. Hazır olduğunda Per aç veya Çift aç ile onayla.',
               ].join('\n\n')),
               actions: [
                 TextButton(
@@ -700,7 +718,6 @@ class _GameState extends State<Game> {
             ));
   }
 
-  bool pairs = false;
   int? latest;
   bool get canDraw => turn && !s['drawn'];
   bool get acting => turn && s['drawn'] && s['winner'] == null;
@@ -763,14 +780,11 @@ class _GameState extends State<Game> {
       width: 144,
       height: 70,
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-        for (final v in [false, true])
-          SizedBox(
-              width: 64,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                tile(v ? rules.wild * 2 : s['indicator'], w: 32),
-                const SizedBox(height: 6),
-                fit(v ? 'OKEY' : 'GÖSTERGE', 10, v ? gold : Colors.white70)
-              ]))
+        Column(mainAxisSize: MainAxisSize.min, children: [
+          tile(s['indicator'], w: 35),
+          const SizedBox(height: 6),
+          fit('GÖSTERGE', 10, Colors.white70)
+        ])
       ]));
   Widget discard(bool left) {
     final pile = s['piles'][left ? (p + 3) % 4 : p];
@@ -814,7 +828,7 @@ class _GameState extends State<Game> {
       decoration: BoxDecoration(
           color: Colors.black26, borderRadius: BorderRadius.circular(6)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (final t in rules.score(ids) < 0 ? ids : arranged(rules, ids))
+        for (final t in ids)
           Padding(
               padding: const EdgeInsets.symmetric(horizontal: .55),
               child: tile(t, w: w))
@@ -847,20 +861,8 @@ class _GameState extends State<Game> {
             ])));
   }
 
-  void hint(bool pair) {
-    final ids = suggest(rules, hand, pair, s['taken']);
-    setState(() {
-      pairs = pair;
-      selected
-        ..clear()
-        ..addAll(ids);
-      status = ids.isEmpty ? 'Uygun ${pair ? "çift" : "per"} bulunamadı' : '';
-    });
-  }
-
   final drafts = <List<int>>[];
   void pick(int t, {bool toggle = true}) {
-    pairs = false;
     drafts.removeWhere((g) => g.contains(t));
     if (!selected.add(t) && toggle) selected.remove(t);
     if (turn) status = 'Sıra sende';
@@ -879,7 +881,7 @@ class _GameState extends State<Game> {
     setState(() {
       drafts.add(g);
       selected.clear();
-      pairs = false;
+
       status = '';
     });
     HapticFeedback.selectionClick();
@@ -894,26 +896,9 @@ class _GameState extends State<Game> {
 
   Widget centre() {
     final groups = s['groups'] as List;
-    final ids = selected.toList();
+    final ids = selected;
     final mode = s['opened'][p];
-    final grouping = !classic && ids.length >= 2;
-    final direct = grouping && rules.score(ids) >= 0;
-    final chosen = direct
-        ? <List<int>>[ids]
-        : grouping
-            ? (pairs
-                ? rules.split(ids, true, 0)
-                : rules.split(
-                        ids, false, mode == 0 && drafts.isEmpty ? 101 : 0) ??
-                    rules.split(ids, false, 0) ??
-                    rules.split(ids, true, 0))
-            : null;
-    final compatible = chosen != null &&
-        (drafts.isEmpty ||
-            (drafts.first.length == 2) == (chosen.first.length == 2));
-    final auto = drafts.isEmpty && ids.isEmpty;
-    final laid = rackMelds(rules, slots, pairs: !classic && mode == 2);
-    final parts = auto ? laid : [...drafts, if (compatible) ...chosen];
+    final parts = drafts;
     final isPair = parts.isNotEmpty && parts.first.length == 2;
     final pts = parts.fold<int>(0, (sum, g) => sum + rules.score(g));
     final tiles = parts.expand((g) => g).toList();
@@ -925,10 +910,7 @@ class _GameState extends State<Game> {
                 ? parts.length >= 5
                 : mode == 2 || s['opened'].contains(2))
             : mode != 2 && (mode != 0 || pts >= 101));
-    final count = parts.isEmpty && drafts.isEmpty ? laid : parts;
-    final pairCount = count.isNotEmpty && count.first.length == 2;
-    final sum = count.fold<int>(0, (v, g) => v + rules.score(g));
-    final privateGroups = !classic && !auto && parts.isNotEmpty;
+    final privateGroups = !classic && parts.isNotEmpty;
     final notice = status == 'Sıra sende' && privateGroups ? '' : status;
     return Column(children: [
       SizedBox(
@@ -944,22 +926,25 @@ class _GameState extends State<Game> {
                     label('  ${groups.length}', 12, gold)
                   ])),
             Expanded(child: Center(child: fit(notice, 14))),
-            Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: well(radius: 8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (privateGroups)
-                    const Padding(
-                        padding: EdgeInsets.only(right: 5),
-                        child: Icon(Icons.lock_outline, size: 13, color: gold)),
-                  label('${count.length} ${pairCount ? "çift" : "per"}', 13,
-                      gold),
-                  if (!classic && !pairCount) ...[
-                    const SizedBox(width: 9),
-                    label('$sum puan', 13,
-                        ready ? const Color(0xff89ffd2) : Colors.white)
-                  ]
-                ]))
+            if (!classic)
+              Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: well(radius: 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (privateGroups)
+                      const Padding(
+                          padding: EdgeInsets.only(right: 5),
+                          child:
+                              Icon(Icons.lock_outline, size: 13, color: gold)),
+                    label(
+                        '${parts.length} ${isPair ? "çift" : "per"}', 13, gold),
+                    if (!classic && !isPair) ...[
+                      const SizedBox(width: 9),
+                      label('$pts puan', 13,
+                          ready ? const Color(0xff89ffd2) : Colors.white)
+                    ]
+                  ]))
           ])),
       Expanded(
           child: DragTarget<int>(
@@ -999,10 +984,7 @@ class _GameState extends State<Game> {
                                       for (final g in parts)
                                         GestureDetector(
                                             onTap: () => setState(() {
-                                                  if (!drafts.remove(g)) {
-                                                    selected.removeAll(g);
-                                                    pairs = isPair;
-                                                  }
+                                                  drafts.remove(g);
                                                 }),
                                             child: Container(
                                                 padding:
@@ -1063,26 +1045,19 @@ class _GameState extends State<Game> {
                   if (turn && s['taken'] != null)
                     button('İade', () => move('iade')),
                   if (!classic) ...[
-                    if (!auto)
+                    if (ids.isNotEmpty || drafts.isNotEmpty)
                       button(
                           'Temizle',
                           () => setState(() {
                                 selected.clear();
                                 drafts.clear();
-                                pairs = false;
+
                                 status = '';
                               })),
-                    if (auto) ...[
-                      if (mode != 2) button('Per bul', () => hint(false)),
-                      if (mode != 1 || s['opened'].contains(2))
-                        button('Çift bul', () => hint(true)),
-                    ],
-                    if (direct && compatible)
-                      button(ids.length == 2 ? 'Çift yap' : 'Per yap',
-                          saveGroup, true),
-                    if (acting &&
-                        parts.isNotEmpty &&
-                        (auto ? ready : ids.isEmpty || compatible))
+                    if (ids.length >= 2)
+                      button(
+                          ids.length == 2 ? 'Çift yap' : 'Per yap', saveGroup),
+                    if (acting && parts.isNotEmpty && ids.isEmpty)
                       button(isPair ? 'Çift aç' : 'Per aç',
                           () => openGroups(parts), ready),
                     if (acting && mode != 0 && ids.length == 1)
@@ -1093,20 +1068,6 @@ class _GameState extends State<Game> {
     ]);
   }
 
-  Widget wing(bool pair) => GestureDetector(
-      onTap: () => sort(pair),
-      child: Container(
-          width: 54,
-          height: 118,
-          alignment: Alignment.center,
-          decoration: well(),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(pair ? Icons.grid_view_rounded : Icons.sort_rounded,
-                size: 27, color: gold),
-            const SizedBox(height: 8),
-            fit(pair ? 'Çift' : 'Seri', 15),
-            fit('DİZ', 10, gold)
-          ])));
   Widget table() => Column(children: [
         Container(
             height: 51,
@@ -1158,9 +1119,7 @@ class _GameState extends State<Game> {
                     discard(false)
                   ]))
         ])),
-        Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [wing(false), rack(), wing(true)]),
+        RepaintBoundary(child: rack()),
         const SizedBox(height: 6)
       ]);
   @override
