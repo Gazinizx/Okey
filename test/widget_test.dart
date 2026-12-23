@@ -87,8 +87,17 @@ void main() {
       await tester.tap(find.text('Oyuna başla'));
       await tester.pumpAndSettle();
       expect(find.byType(Draggable<int>), findsNWidgets(22));
+      await tester.tap(find.byTooltip('Masa rengi'));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Çık'));
+      await tester.pumpAndSettle();
+      expect(find.text('Safir masa'), findsOneWidget);
+      await tester.tap(find.text('Arkadaşlarla'));
+      await tester.pumpAndSettle();
+      expect(find.text('Masa kur'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Botlarla oyna'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Klasik Okey'));
       await tester.pumpAndSettle();
@@ -102,7 +111,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<Draggable<int>>(tiles.at(1)).data, first);
       await tester.drag(tiles.first,
-          tester.getCenter(find.text('At →')) - tester.getCenter(tiles.first));
+          tester.getCenter(find.text('At')) - tester.getCenter(tiles.first));
       await tester.pump();
       expect(tiles, findsNWidgets(14));
       for (int i = 0; i < 3; i++) {

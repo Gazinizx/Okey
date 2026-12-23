@@ -7,7 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'rules.dart';
 
-const gold = Color(0xfff4cd85);
+import 'art.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([
@@ -261,152 +262,254 @@ class _GameState extends State<Game> {
           fontWeight: FontWeight.w600,
         ),
       );
-  Widget button(String text, VoidCallback tap, [bool active = false]) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: TextButton(
-          style: TextButton.styleFrom(
-            backgroundColor: active ? gold : Colors.white10,
-            foregroundColor: active ? const Color(0xff22201a) : Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          onPressed: tap,
-          child: Text(text),
-        ),
-      );
-  Widget get balance => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.monetization_on, color: gold, size: 20),
-          label(' $coins', 16, gold),
-        ],
-      );
-  Widget lobby() => AbsorbPointer(
-      absorbing: busy && room.isEmpty,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.spa_outlined, color: gold, size: 44),
-          label('S E D İ R', 35, gold),
-          label('O K E Y     •     D Ö R T   K İ Ş İ', 12),
-          const SizedBox(height: 18),
-          if (room.isNotEmpty) ...[
-            label('Masa kodu   $room', 26, gold),
-            label('$count / 4 oyuncu • Arkadaşların bekleniyor'),
-            button('Kodu kopyala', () async {
-              await Clipboard.setData(ClipboardData(text: room));
-              if (mounted) setState(() => status = 'Masa kodu kopyalandı');
-            }),
-            button('Masadan ayrıl', leave),
-          ] else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                button(
-                  'Botlarla oyna',
-                  () => setState(() => online = false),
-                  !online,
-                ),
-                button('Arkadaşlarla', () => setState(() => online = true),
-                    online),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                button('101 Okey', () => setState(() => classic = false),
-                    !classic),
-                button(
-                  'Klasik Okey',
-                  () => setState(() => classic = true),
-                  classic,
-                ),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                button(online ? 'Masa kur' : 'Oyuna başla', start, true),
-                if (online) ...[
-                  SizedBox(
-                    width: 145,
-                    child: TextField(
-                      controller: code,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(8),
-                      ],
-                      decoration: const InputDecoration(hintText: 'Masa kodu'),
-                    ),
-                  ),
-                  button('Katıl', () => request('join')),
-                ],
-              ],
-            ),
-            balance,
-            label(
-              'Galibiyet +75   •   Yenilgi −25   •   Sanal jeton',
-              12,
-              Colors.white70,
-            ),
-          ],
-          label(busy ? 'Bağlanıyor…' : status, 14, gold),
-        ],
-      ));
-  Widget tile(int t, {double w = 42}) {
-    final color = [
-      const Color(0xff20242b),
-      const Color(0xffc03228),
-      const Color(0xff135399),
-      const Color(0xffce7200),
-    ][rules.c(t)];
-    return Container(
-      width: w,
-      height: w * 1.26,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(w * .13),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white, Color(0xfff9edcf), Color(0xffdfc698)],
-        ),
-        border: Border.all(
-          color: selected.contains(t) ? Colors.amber : const Color(0xfffff4da),
-          width: selected.contains(t) ? 3 : 1,
-        ),
-        boxShadow: const [
-          BoxShadow(offset: Offset(0, 3), color: Color(0xff987851)),
-          BoxShadow(offset: Offset(1, 5), blurRadius: 4, color: Colors.black45),
-        ],
-      ),
-      child: FittedBox(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              t >= 104 ? '★' : '${rules.n(t)}',
-              style: TextStyle(
-                color: color,
-                fontWeight: FontWeight.w900,
-                fontSize: w * .73,
-                height: 1.06,
-              ),
-            ),
-            Icon(
-              rules.joker(t) ? Icons.diamond : Icons.circle,
-              color: color,
-              size: w * .19,
-            ),
-          ],
-        ),
-      ),
-    );
+  late int style = (widget.prefs.getInt('felt') ?? 0) % 3;
+  void changeStyle(int value) {
+    setState(() => style = value);
+    widget.prefs.setInt('felt', style);
   }
 
+  Widget button(String text, VoidCallback tap, [bool active = false]) {
+    final icons = {
+      'Seri diz': Icons.sort,
+      'Çift diz': Icons.grid_view_rounded,
+      'Per aç': Icons.view_week_outlined,
+      'Çift aç': Icons.copy_rounded,
+      'İşle': Icons.add_circle_outline,
+      'Taş at': Icons.arrow_forward_rounded,
+      'Çık': Icons.exit_to_app,
+      'Oyuna başla': Icons.play_arrow_rounded,
+      'Masa kur': Icons.add
+    };
+    return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: DecoratedBox(
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(11),
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: active
+                        ? const [Color(0xffffe2a1), Color(0xffdea052)]
+                        : const [Color(0xff304150), Color(0xff162431)]),
+                border: Border.all(color: active ? gold : Colors.white24),
+                boxShadow: const [
+                  BoxShadow(
+                      offset: Offset(0, 3),
+                      color: Colors.black38,
+                      blurRadius: 2)
+                ]),
+            child: TextButton(
+                style: TextButton.styleFrom(
+                    foregroundColor: active ? ink : Colors.white,
+                    minimumSize: const Size(44, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 13),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11))),
+                onPressed: tap,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (icons.containsKey(text)) ...[
+                    Icon(icons[text], size: 17),
+                    const SizedBox(width: 5)
+                  ],
+                  Text(text,
+                      style: const TextStyle(fontWeight: FontWeight.w700))
+                ]))));
+  }
+
+  Widget get balance => Container(
+      padding: const EdgeInsets.fromLTRB(6, 4, 13, 4),
+      decoration: BoxDecoration(
+          color: Colors.black38,
+          border: Border.all(color: const Color(0x55e4b783)),
+          borderRadius: BorderRadius.circular(24)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.monetization_on_rounded, color: gold, size: 22),
+        label('  $coins', 15, gold)
+      ]));
+  Widget choice(bool type) {
+    final active = type == classic;
+    return GestureDetector(
+        onTap: () => setState(() => classic = type),
+        child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 178,
+            height: 116,
+            margin: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [themes[style][active ? 0 : 1], themes[style][2]]),
+                border: Border.all(
+                    color: active ? gold : Colors.white24,
+                    width: active ? 2 : 1),
+                borderRadius: BorderRadius.circular(15)),
+            child: Stack(children: [
+              Positioned(
+                  right: 7,
+                  top: 7,
+                  child: Icon(
+                      active ? Icons.check_circle : Icons.circle_outlined,
+                      color: active ? gold : Colors.white38,
+                      size: 17)),
+              Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (int i = 0; i < 3; i++)
+                    Transform.translate(
+                        offset: Offset(0, i == 1 ? -4 : 0),
+                        child: Transform.rotate(
+                            angle: (i - 1) * .14,
+                            child: ivory(
+                                type ? '7' : '${10 + i}',
+                                type
+                                    ? [
+                                        Colors.red.shade800,
+                                        Colors.blue.shade800,
+                                        ink
+                                      ][i]
+                                    : Colors.red.shade800,
+                                32)))
+                ]),
+                const SizedBox(height: 14),
+                label(type ? 'Klasik Okey' : '101 Okey', 18,
+                    active ? gold : Colors.white)
+              ]))
+            ])));
+  }
+
+  Widget lobby() => AbsorbPointer(
+      absorbing: busy && room.isEmpty,
+      child: Row(children: [
+        Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+          const Icon(Icons.forest_rounded, size: 44, color: ink),
+          const Text('SEDİR',
+              style: TextStyle(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 8,
+                  color: Colors.white,
+                  shadows: [Shadow(color: Colors.black54, blurRadius: 10)])),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.diamond, size: 11, color: gold),
+            label('   O K E Y   ', 16, gold),
+            const Icon(Icons.diamond, size: 11, color: gold)
+          ]),
+          const SizedBox(height: 34),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (int i = 0; i < 3; i++)
+              Tooltip(
+                  message: themeNames[i],
+                  child: GestureDetector(
+                      onTap: () => changeStyle(i),
+                      child: Container(
+                          width: 34,
+                          height: 34,
+                          margin: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: themes[i][0],
+                              border: Border.all(
+                                  color: i == style ? gold : Colors.white24,
+                                  width: 2)),
+                          child: i == style
+                              ? const Icon(Icons.check, size: 20, color: gold)
+                              : null)))
+          ]),
+          const SizedBox(height: 7),
+          label('${themeNames[style]} masa', 13, Colors.white70),
+          const SizedBox(height: 24)
+        ])),
+        Container(
+            width: 430,
+            height: 365,
+            margin: const EdgeInsets.only(right: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 12),
+            decoration: BoxDecoration(
+                color: const Color(0xf20b1924),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0x80edc181)),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Colors.black38,
+                      blurRadius: 20,
+                      offset: Offset(0, 8))
+                ]),
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        label(room.isEmpty ? 'Masa seç' : 'Özel masa', 21),
+                        balance
+                      ]),
+                  if (room.isNotEmpty) ...[
+                    label('Masa kodu   $room', 22, gold),
+                    label('$count / 4 oyuncu • Arkadaşların bekleniyor'),
+                    button('Kodu kopyala', () async {
+                      await Clipboard.setData(ClipboardData(text: room));
+                      if (mounted)
+                        setState(() => status = 'Masa kodu kopyalandı');
+                    }, true),
+                    button('Masadan ayrıl', leave)
+                  ] else ...[
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [choice(false), choice(true)]),
+                    FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          button('Botlarla oyna',
+                              () => setState(() => online = false), !online),
+                          button('Arkadaşlarla',
+                              () => setState(() => online = true), online)
+                        ])),
+                    if (online)
+                      Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            SizedBox(
+                                width: 160,
+                                height: 40,
+                                child: TextField(
+                                    controller: code,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(8)
+                                    ],
+                                    decoration: const InputDecoration(
+                                        hintText: 'Masa kodu', isDense: true))),
+                            button('Katıl', () => request('join'))
+                          ]),
+                    button(online ? 'Masa kur' : 'Oyuna başla', start, true),
+                  ],
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: label(
+                          busy && room.isEmpty
+                              ? 'Bağlanıyor…'
+                              : status.isNotEmpty
+                                  ? status
+                                  : 'Galibiyet +75   •   Yenilgi −25   •   Sanal jeton',
+                          13,
+                          Colors.white70))
+                ]))
+      ]));
+  Widget tile(int t, {double w = 46}) => ivory(
+      t >= 104 ? '★' : '${rules.n(t)}',
+      const [
+        Color(0xff172332),
+        Color(0xffc52925),
+        Color(0xff1555ad),
+        Color(0xffd67700)
+      ][rules.c(t)],
+      w,
+      selected: selected.contains(t),
+      wild: rules.joker(t));
   Widget slot(int i) {
     final t = slots[i];
     return DragTarget<int>(
@@ -419,7 +522,7 @@ class _GameState extends State<Game> {
           });
       },
       builder: (_, a, b) => Container(
-        width: 53,
+        width: 55,
         height: 60,
         color: a.isEmpty ? Colors.transparent : Colors.white24,
         alignment: Alignment.center,
@@ -447,69 +550,73 @@ class _GameState extends State<Game> {
   }
 
   Widget rack() => Container(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 3),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xffb07849), width: 3),
-          gradient: const LinearGradient(
-            colors: [
-              Color(0xff87502e),
-              Color(0xff462517),
-              Color(0xff804124),
-              Color(0xff452417),
-            ],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12)],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (int r = 0; r < 2; r++)
-              Container(
-                decoration: const BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(color: Color(0xffdfaa68), width: 5),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [for (int i = 0; i < 12; i++) slot(r * 12 + i)],
-                ),
-              ),
-          ],
-        ),
-      );
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: const [
+            BoxShadow(
+                color: Colors.black54, blurRadius: 12, offset: Offset(0, 6))
+          ]),
+      child: Stack(children: [
+        const Positioned.fill(
+            child: RepaintBoundary(child: CustomPaint(painter: Timber()))),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(17, 3, 17, 1),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (int r = 0; r < 2; r++)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      for (int i = 0; i < 12; i++) slot(r * 12 + i)
+                    ]))
+            ]))
+      ]));
   Widget opponent(int offset) {
     final seat = (p + offset) % 4;
     final pile = s['piles'][seat];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-                color: Colors.black26,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                    color: s['turn'] == seat ? gold : Colors.white12)),
-            child: SizedBox(
-                width: 130,
-                child: FittedBox(
+    final active = s['turn'] == seat && s['winner'] == null;
+    final chip = AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 148,
+        height: 45,
+        padding: const EdgeInsets.only(left: 3, right: 8),
+        decoration: BoxDecoration(
+            color: const Color(0xd5101b25),
+            borderRadius: BorderRadius.circular(25),
+            border:
+                Border.all(color: active ? gold : Colors.white24, width: 1.5),
+            boxShadow: [
+              if (active)
+                const BoxShadow(color: Color(0x88ffca66), blurRadius: 9)
+            ]),
+        child: Row(children: [
+          CustomPaint(
+              size: const Size.square(38), painter: Mascot((seat + 3) % 4)),
+          const SizedBox(width: 6),
+          Expanded(
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: label(
-                      '${name(seat)}   ·   ${s['hands'][seat]}',
-                      15,
-                      s['turn'] == seat ? gold : Colors.white70,
-                    )))),
-        if (pile.isNotEmpty)
-          GestureDetector(
-            onTap: offset == 3 ? () => move('sol') : null,
-            child: tile(pile.last, w: 27),
-          ),
-      ],
-    );
+                    child: label(name(seat), 15, active ? gold : Colors.white)),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: label('${s['hands'][seat]} taş', 11, Colors.white70))
+              ]))
+        ]));
+    final last = GestureDetector(
+        onTap: offset == 3 ? () => move('sol') : null,
+        child: tile(pile.isEmpty ? s['indicator'] : pile.last, w: 32));
+    if (offset == 2)
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        chip,
+        if (pile.isNotEmpty) ...[const SizedBox(width: 10), last]
+      ]);
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      chip,
+      if (pile.isNotEmpty) ...[const SizedBox(height: 6), last]
+    ]);
   }
 
   void help() {
@@ -544,21 +651,34 @@ class _GameState extends State<Game> {
                   tooltip: 'Nasıl oynanır?',
                   icon: const Icon(Icons.help_outline, color: gold)),
               label(classic ? 'KLASİK' : '101 OKEY', 18, gold),
-              const Spacer(),
-              Flexible(flex: 8, child: FittedBox(child: label(status))),
-              const Spacer(),
+              Expanded(
+                  child: Center(
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown, child: label(status)))),
               if (online) label('$room   '),
+              IconButton(
+                  tooltip: "Masa rengi",
+                  onPressed: () => changeStyle((style + 1) % 3),
+                  icon: const Icon(Icons.palette_outlined, color: gold)),
               balance,
               const SizedBox(width: 16),
             ],
           ),
           Expanded(
+              child: Container(
+            margin: const EdgeInsets.fromLTRB(6, 0, 6, 7),
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(60),
+                border: Border.all(color: const Color(0x8ddfb975), width: 1.6),
+                gradient: const RadialGradient(
+                    radius: 1.9,
+                    colors: [Color(0x09000000), Color(0x65000000)])),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 opponent(3),
                 SizedBox(
-                  width: 440,
+                  width: 406,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
@@ -600,11 +720,52 @@ class _GameState extends State<Game> {
                                             ])))
                           else
                             tile(s['indicator'], w: 32),
-                          button(
-                            'Çek  •  ${s['deck']}',
-                            () => move('çek'),
-                            turn && !s['drawn'],
-                          ),
+                          const SizedBox(width: 10),
+                          if (s['winner'] == null)
+                            GestureDetector(
+                                onTap: () => move('çek'),
+                                child: SizedBox(
+                                    width: 46,
+                                    height: 48,
+                                    child: Stack(children: [
+                                      for (int i = 0; i < 4; i++)
+                                        Positioned(
+                                            top: 6 - i * 2.0,
+                                            left: i * 1.4,
+                                            child: Container(
+                                                width: 32,
+                                                height: 39,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                    color:
+                                                        const Color(0xfff8e5bf),
+                                                    borderRadius:
+                                                        BorderRadius.circular(5),
+                                                    border: Border.all(color: const Color(0xffab9068)),
+                                                    boxShadow: const [
+                                                      BoxShadow(
+                                                          color: Colors.black38,
+                                                          offset: Offset(0, 1))
+                                                    ]),
+                                                child: Container(
+                                                    width: 25,
+                                                    height: 32,
+                                                    decoration: BoxDecoration(
+                                                        color: themes[style][1],
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                                3)),
+                                                    child: const Icon(
+                                                        Icons.forest_rounded,
+                                                        size: 18,
+                                                        color: gold))))
+                                    ]))),
+                          if (s['winner'] == null)
+                            button(
+                              'Çek  •  ${s['deck']}',
+                              () => move('çek'),
+                              turn && !s['drawn'],
+                            ),
                           if (s['taken'] != null)
                             button('İade', () => move('iade')),
                         ],
@@ -619,8 +780,8 @@ class _GameState extends State<Game> {
                     DragTarget<int>(
                       onAcceptWithDetails: (d) => move('at', d.data),
                       builder: (_, a, b) => Container(
-                        width: 82,
-                        height: 56,
+                        width: 96,
+                        height: 47,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: a.isEmpty ? Colors.black26 : Colors.white30,
@@ -628,7 +789,13 @@ class _GameState extends State<Game> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: s['piles'][p].isEmpty
-                            ? label('At →', 16, gold)
+                            ? Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                    label('At', 16, gold),
+                                    const Icon(Icons.arrow_forward_rounded,
+                                        color: gold, size: 20)
+                                  ])
                             : tile(s['piles'][p].last, w: 32),
                       ),
                     ),
@@ -636,7 +803,7 @@ class _GameState extends State<Game> {
                 ),
               ],
             ),
-          ),
+          )),
           FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
@@ -658,6 +825,7 @@ class _GameState extends State<Game> {
                     button('Lobi', leave, true),
                 ],
               )),
+          const SizedBox(height: 11),
           rack(),
           const SizedBox(height: 6),
         ],
@@ -665,24 +833,18 @@ class _GameState extends State<Game> {
   @override
   Widget build(BuildContext context) => Scaffold(
         resizeToAvoidBottomInset: false,
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              radius: .85,
-              colors: [Color(0xff17635a), Color(0xff082e30), Color(0xff061c22)],
-            ),
-          ),
-          child: SafeArea(
-            child: Center(
-              child: FittedBox(
-                child: SizedBox(
-                  width: 820,
-                  height: 400,
-                  child: board == null ? lobby() : table(),
-                ),
-              ),
-            ),
-          ),
-        ),
+        body: Stack(children: [
+          Positioned.fill(
+              child: RepaintBoundary(
+                  child:
+                      CustomPaint(painter: SurfaceArt(style, board == null)))),
+          SafeArea(
+              child: Center(
+                  child: FittedBox(
+                      child: SizedBox(
+                          width: 820,
+                          height: 400,
+                          child: board == null ? lobby() : table()))))
+        ]),
       );
 }
