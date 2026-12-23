@@ -111,11 +111,7 @@ class _GameState extends State<Game> {
               ? 'Kazandın  +75 jeton'
               : '${name(winner)} kazandı  −25 jeton';
     } else if (previous?['rev'] != s['rev']) {
-      status = turn
-          ? s['drawn']
-              ? 'Taş seç ve sağa bırak'
-              : 'Ortadan veya soldan çek'
-          : '${name(s['turn'])} oynuyor';
+      status = turn ? 'Sıra sende' : '';
     }
   }
 
@@ -286,11 +282,9 @@ class _GameState extends State<Game> {
       'Per bul': Icons.auto_awesome,
       'Çift bul': Icons.grid_view_rounded,
       'Temizle': Icons.undo,
-      'Nasıl açılır?': Icons.help_outline,
       'Per aç': Icons.view_week_outlined,
       'Çift aç': Icons.copy_rounded,
       'İşle': Icons.add_circle_outline,
-      'Taş at': Icons.arrow_forward_rounded,
       'Çık': Icons.exit_to_app,
       'Oyuna başla': Icons.play_arrow_rounded,
       'Masa kur': Icons.add
@@ -502,16 +496,9 @@ class _GameState extends State<Game> {
                           ]),
                     button(online ? 'Masa kur' : 'Oyuna başla', start, true),
                   ],
-                  FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: label(
-                          busy && room.isEmpty
-                              ? 'Bağlanıyor…'
-                              : status.isNotEmpty
-                                  ? status
-                                  : 'Galibiyet +75   •   Yenilgi −25   •   Sanal jeton',
-                          13,
-                          Colors.white70))
+                  if (status.isNotEmpty || busy && room.isEmpty)
+                    fit(busy && room.isEmpty ? 'Bağlanıyor…' : status, 13,
+                        Colors.white70)
                 ]))
       ]));
   Widget tile(int t, {double w = 46}) => ivory(
@@ -569,6 +556,8 @@ class _GameState extends State<Game> {
                           onTap: () => setState(
                             () {
                               pairs = false;
+                              if (classic && !selected.contains(t))
+                                selected.clear();
                               if (!selected.add(t)) selected.remove(t);
                             },
                           ),
@@ -730,8 +719,6 @@ class _GameState extends State<Game> {
                 width: 67,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   fit('Çek  •  ${s['deck']}', 16, gold),
-                  const SizedBox(height: 3),
-                  fit('ORTA', 10, Colors.white70)
                 ]))
           ])));
   Widget markers() => SizedBox(
@@ -771,10 +758,12 @@ class _GameState extends State<Game> {
               width: 72,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 fit(left ? 'Soldan al' : 'At', 16, lit ? gold : Colors.white),
-                fit(left ? 'SON TAŞ' : 'SAĞA', 10, Colors.white60)
               ]))
         ]));
-    if (left) return pile.isEmpty ? area(false) : source('sol', area(false));
+    if (left)
+      return pile.isEmpty
+          ? const SizedBox(height: 62)
+          : source('sol', area(false));
     return DragTarget<int>(
         onWillAcceptWithDetails: (_) => acting,
         onAcceptWithDetails: (d) => move('at', d.data),
@@ -827,9 +816,7 @@ class _GameState extends State<Game> {
       selected
         ..clear()
         ..addAll(ids);
-      status = ids.isEmpty
-          ? 'Uygun ${pair ? "çift" : "per"} bulunamadı'
-          : 'Öneriyi kontrol et';
+      status = ids.isEmpty ? 'Uygun ${pair ? "çift" : "per"} bulunamadı' : '';
     });
   }
 
@@ -854,32 +841,26 @@ class _GameState extends State<Game> {
                 ? doubles.length >= 5
                 : mode == 2 || s['opened'].contains(2))
             : mode != 2 && pts >= threshold);
-    final caption = preview
-        ? (parts == null
-            ? '${ids.length} taş seçili'
-            : doubles != null
-                ? '${doubles.length} çift${mode == 0 ? " / 5" : ""}'
-                : '$pts puan${mode == 0 ? " / 101" : ""}')
-        : '${groups.length} per';
+    final caption = parts == null
+        ? ''
+        : doubles != null
+            ? '${doubles.length} çift'
+            : '$pts puan';
     return Column(children: [
       SizedBox(
-          height: 30,
+          height: 32,
           child: Row(children: [
-            if (!classic)
+            if (groups.isNotEmpty)
               GestureDetector(
                   onTap: zoom,
                   child: Row(children: [
                     const Icon(Icons.zoom_out_map, size: 17, color: gold),
-                    const SizedBox(width: 5),
-                    fit(preview ? 'ÖNİZLEME' : 'AÇILAN PERLER', 11, gold)
+                    const SizedBox(width: 6),
+                    fit('AÇILAN PERLER', 11, gold)
                   ])),
-            const SizedBox(width: 8),
-            Expanded(child: Center(child: fit(status, 13))),
-            if (!classic)
-              SizedBox(
-                  width: 102,
-                  child:
-                      fit(caption, 13, valid ? const Color(0xff89ffd2) : gold))
+            Expanded(child: Center(child: fit(status, 14))),
+            if (caption.isNotEmpty)
+              fit(caption, 15, valid ? const Color(0xff89ffd2) : gold)
           ])),
       Expanded(
           child: DragTarget<int>(
@@ -888,124 +869,24 @@ class _GameState extends State<Game> {
                     selected.add(d.data);
                     pairs = false;
                   }),
-              builder: (_, a, b) => Container(
-                  decoration: well(lit: a.isNotEmpty),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(fit: StackFit.expand, children: [
-                    const RepaintBoundary(child: CustomPaint(painter: Inlay())),
-                    if (preview)
-                      Column(children: [
-                        Expanded(
-                            child: Center(
-                                child: SingleChildScrollView(
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 4),
-                                    child: Wrap(
-                                        alignment: WrapAlignment.center,
-                                        runSpacing: 4,
-                                        spacing: 8,
-                                        children: [
-                                          if (parts == null)
-                                            for (final t in ids) tile(t, w: 28)
-                                          else
-                                            for (final g in parts)
-                                              Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    group(g, 26),
-                                                    if (runs != null)
-                                                      Container(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .all(4),
-                                                          child: label(
-                                                              '+${rules.score(g)}',
-                                                              12,
-                                                              gold))
-                                                  ])
-                                        ])))),
-                        if (parts != null && mode == 0) ...[
-                          fit(
-                              valid
-                                  ? 'Açmaya hazır'
-                                  : ids.length == hand.length
-                                      ? 'Son taşı ayır'
-                                      : s['taken'] != null &&
-                                              !ids.contains(s['taken'])
-                                          ? 'Soldan aldığın taşı ekle'
-                                          : doubles != null
-                                              ? '${5 - doubles.length} çift eksik'
-                                              : '${101 - pts} puan eksik',
-                              12,
-                              valid ? const Color(0xff89ffd2) : gold),
-                          Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 5, 18, 9),
-                              child: TweenAnimationBuilder<double>(
-                                  tween: Tween(
-                                      end: min(
-                                          1.0,
-                                          doubles != null
-                                              ? doubles.length / 5
-                                              : pts / 101)),
-                                  duration: const Duration(milliseconds: 250),
-                                  builder: (_, v, __) =>
-                                      LinearProgressIndicator(
-                                          value: v,
-                                          color: valid
-                                              ? const Color(0xff89ffd2)
-                                              : gold,
-                                          backgroundColor: Colors.black38,
-                                          minHeight: 5,
-                                          borderRadius:
-                                              BorderRadius.circular(5))))
-                        ],
-                      ])
-                    else if (groups.isNotEmpty)
-                      spread(groups, 22)
-                    else
-                      Center(
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                        const Icon(Icons.forest_rounded,
-                            color: Color(0x99ffe1a1), size: 27),
-                        fit('S E D İ R', 12, const Color(0xbaffdf9a)),
-                        const SizedBox(height: 7),
-                        fit(
-                            classic
-                                ? '14 taş   •   Seri veya 7 çift'
-                                : '101 puan   •   5 çift',
-                            11,
-                            Colors.white70)
-                      ])),
-                    if (!preview && !classic && groups.isEmpty)
-                      for (final right in [false, true])
-                        Align(
-                            alignment: Alignment(right ? 0.88 : -.88, 0),
-                            child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  for (int row = 0; row < 2; row++)
-                                    Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          for (int i = 0;
-                                              i < (right ? 2 : 3);
-                                              i++)
-                                            Container(
-                                                width: 24,
-                                                height: 31,
-                                                margin: const EdgeInsets.all(2),
-                                                decoration: BoxDecoration(
-                                                    color: Colors.black12,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            4),
-                                                    border: Border.all(
-                                                        color: Colors.white12)))
-                                        ])
-                                ]))
-                  ])))),
+              builder: (_, a, b) {
+                if (classic)
+                  return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [markers(), drawStack()]);
+                return Container(
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    decoration: BoxDecoration(
+                        color: Colors.black12,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: a.isEmpty ? Colors.white12 : gold)),
+                    child: groups.isNotEmpty
+                        ? spread(groups, 24)
+                        : parts != null
+                            ? Center(child: spread(parts, 26))
+                            : const SizedBox.expand());
+              })),
       SizedBox(
           height: 49,
           child: FittedBox(
@@ -1028,7 +909,7 @@ class _GameState extends State<Game> {
                                     ]))),
                   button('Lobi', leave, true)
                 ] else ...[
-                  if (selected.isNotEmpty)
+                  if (!classic && selected.isNotEmpty)
                     button(
                         'Temizle',
                         () => setState(() {
@@ -1038,11 +919,11 @@ class _GameState extends State<Game> {
                   if (turn && s['taken'] != null)
                     button('İade', () => move('iade')),
                   if (!classic) ...[
-                    if (!preview) ...[
+                    if (!preview && acting) ...[
                       button('Per bul', () => hint(false)),
                       button('Çift bul', () => hint(true))
                     ],
-                    if (preview) ...[
+                    if (preview && acting && ids.length >= 2) ...[
                       if (doubles == null)
                         button('Per aç', () => move('aç'),
                             valid && runs != null && acting),
@@ -1050,15 +931,10 @@ class _GameState extends State<Game> {
                         button('Çift aç', () => move('çift'),
                             valid && doubles != null && acting)
                     ],
-                    if (mode != 0)
+                    if (acting && mode != 0 && ids.length == 1)
                       button('İşle', () => move('işle'),
                           ids.length == 1 && acting),
                   ],
-                  if (ids.length == 1 || classic)
-                    button(
-                        'Taş at', () => move('at'), acting && ids.length == 1),
-                  if (!classic && !preview && mode == 0)
-                    button('Nasıl açılır?', help)
                 ]
               ])))
     ]);
@@ -1113,13 +989,21 @@ class _GameState extends State<Game> {
               width: 166,
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [opponent(3), markers(), discard(true)])),
+                  children: [
+                    opponent(3),
+                    if (!classic) markers(),
+                    discard(true)
+                  ])),
           Expanded(child: centre()),
           SizedBox(
               width: 166,
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [opponent(1), drawStack(), discard(false)]))
+                  children: [
+                    opponent(1),
+                    if (!classic) drawStack(),
+                    discard(false)
+                  ]))
         ])),
         Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,

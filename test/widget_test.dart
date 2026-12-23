@@ -105,9 +105,11 @@ void main() {
       92
     ];
     state.update(view(state.local, 0));
+    expect(find.text('Nasıl açılır?'), findsNothing);
+    expect(find.text('Taş at'), findsNothing);
     await tester.tap(find.text('Per bul'));
     await tester.pumpAndSettle();
-    expect(find.text('Açmaya hazır'), findsOneWidget);
+    expect(find.text('162 puan'), findsOneWidget);
     expect(state.local['groups'], isEmpty);
     await tester.tap(find.text('Per aç'));
     await tester.pumpAndSettle();
@@ -159,6 +161,8 @@ void main() {
           tester.getCenter(find.text('At')) - tester.getCenter(tiles.first));
       await tester.pump();
       expect(tiles, findsNWidgets(14));
+      expect(find.text('Per bul'), findsNothing);
+      expect(find.text('Çift bul'), findsNothing);
       for (int i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 600));
       }
