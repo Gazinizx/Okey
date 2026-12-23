@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+Widget boardFit(Widget child, {Key? key}) => SafeArea(
+    child: Center(
+        child: FittedBox(
+            child: SizedBox(key: key, width: 820, height: 400, child: child))));
+
 const columnCount = 15;
 const slotWidth = 52.0;
 const rowHeight = 66.0;
@@ -46,12 +51,14 @@ class DragBoard extends StatefulWidget {
   const DragBoard(
       {super.key,
       required this.child,
+      required this.background,
       required this.rack,
       required this.discard,
       required this.meld,
       required this.onDrop,
       required this.canDiscard,
       required this.canMeld});
+  final Widget background;
   final GlobalKey rack, discard, meld;
   final bool canDiscard, canMeld;
   final void Function(Object, Object) onDrop;
@@ -62,6 +69,15 @@ class DragBoard extends StatefulWidget {
 
 class _DragBoardState extends State<DragBoard>
     with SingleTickerProviderStateMixin {
+  final snapshot = SnapshotController();
+
+  @override
+  void didUpdateWidget(DragBoard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A bot move or server update must remain visible during a drag.
+    snapshot.allowSnapshotting = false;
+  }
+
   final _hidden = <Object, ValueNotifier<bool>>{};
   ValueNotifier<bool> visibilityFor(Object id) =>
       _hidden.putIfAbsent(id, () => ValueNotifier(false));
@@ -87,7 +103,8 @@ class _DragBoardState extends State<DragBoard>
   double travel = 0;
   Rect rack = Rect.zero, discard = Rect.zero, meld = Rect.zero;
   Widget? face;
-  RenderBox get box => context.findRenderObject()! as RenderBox;
+  final surface = GlobalKey();
+  RenderBox get box => surface.currentContext!.findRenderObject()! as RenderBox;
 
   Rect bounds(BuildContext? ctx) {
     final render = ctx?.findRenderObject() as RenderBox?;
@@ -142,6 +159,9 @@ class _DragBoardState extends State<DragBoard>
     if (pointer != e.pointer) return;
     if (face == null) {
       if ((e.position - down).distanceSquared < 25) return;
+      // Keep the temporary RGBA buffer under 24 MB, including wide phones.
+      final pixels = View.of(context).physicalSize;
+      snapshot.allowSnapshotting = pixels.width * pixels.height <= 6000000;
       lifted = visibilityFor(piece!.data)..value = true;
       setState(() => face = piece!.face());
     }
@@ -160,6 +180,7 @@ class _DragBoardState extends State<DragBoard>
 
   void finish(PointerEvent e, {bool cancel = false}) {
     if (pointer != e.pointer) return;
+    snapshot.allowSnapshotting = false;
     pointer = null;
     final source = piece!;
     if (face == null) {
@@ -195,6 +216,7 @@ class _DragBoardState extends State<DragBoard>
 
   @override
   void dispose() {
+    snapshot.dispose();
     settle.dispose();
     offset.dispose();
     for (final notifier in _hidden.values) {
@@ -207,11 +229,17 @@ class _DragBoardState extends State<DragBoard>
   @override
   Widget build(BuildContext context) =>
       Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
-        widget.child,
+        SnapshotWidget(
+            controller: snapshot,
+            autoresize: true,
+            child: Stack(children: [
+              Positioned.fill(child: widget.background),
+              boardFit(widget.child, key: surface),
+            ])),
         if (face != null)
           Positioned.fill(
               child: IgnorePointer(
-                  child: RepaintBoundary(
+                  child: boardFit(RepaintBoundary(
                       child: Stack(fit: StackFit.expand, children: [
             RepaintBoundary(
                 child: CustomPaint(painter: _TargetPainter(highlight))),
@@ -219,7 +247,7 @@ class _DragBoardState extends State<DragBoard>
                 clipBehavior: Clip.none,
                 delegate: _Feedback(offset),
                 children: [face!])
-          ]))))
+          ])))))
       ]);
 }
 

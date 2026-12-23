@@ -1,3 +1,4 @@
+import 'package:okey_game/rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,13 @@ void main() {
         key: key,
         child: MaterialApp(home: Game(await SharedPreferences.getInstance()))));
     await t.tap(find.text('Oyuna başla'));
+    await t.pumpAndSettle();
+    final dynamic state = t.state(find.byType(Game));
+    state.local['indicator'] = 102;
+    state.local['hands'][0] = List<int>.generate(22, (i) => i * 4);
+    state.slots.fillRange(0, 30, null);
+    state.update(view(state.local, 0));
+    await t.tap(find.byTooltip('Masa rengi'));
     await t.pumpAndSettle();
     final tiles = find.byType(DragPiece<int>);
     final id = t.widget<DragPiece<int>>(tiles.first).data;

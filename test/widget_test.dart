@@ -33,7 +33,7 @@ void main() {
     final dynamic state = t.state(find.byType(Game));
     state.local['indicator'] = 102;
     state.local['hands']
-        [0] = [0, 2, 4, 6, 8, 10, 18, 20, 22, 24, 44, 46, 48, 50, 60];
+        [0] = [0, 6, 18, 44, 2, 8, 20, 46, 4, 10, 22, 48, 60, 24, 50];
     state.slots.fillRange(0, 30, null);
     state.update(view(state.local, 0));
     await t.tap(find.byTooltip('Masa rengi'));
@@ -165,38 +165,42 @@ void main() {
       82,
       92
     ];
+    state.slots.fillRange(0, 30, null);
     state.update(view(state.local, 0));
     await tester.tap(find.byTooltip("Masa rengi"));
     await tester.pumpAndSettle();
     expect(find.text('Nasıl açılır?'), findsNothing);
     expect(find.text('Taş at'), findsNothing);
-    for (final text in ['Per bul', 'Çift bul', 'Per aç', 'DİZ']) {
+    for (final text in ['Per bul', 'Çift bul', 'DİZ']) {
       expect(find.text(text), findsNothing);
     }
-    for (final id in [18, 20, 22, 24, 44, 46, 48, 50]) {
-      await tester.tap(
-          find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id));
+    expect(find.text('3 per'), findsOneWidget);
+    Finder tile(int id) =>
+        find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id);
+    for (final id in [0, 6, 14]) {
+      await tester.tap(tile(id));
       await tester.pump();
     }
     await tester.tap(find.text('Per yap'));
     await tester.pumpAndSettle();
     expect(find.text('Geçersiz per'), findsOneWidget);
-    expect(find.text('0 per'), findsOneWidget);
     await tester.tap(find.text('Temizle'));
     await tester.pumpAndSettle();
-    for (final row in [
-      [18, 20, 22, 24],
-      [44, 46, 48, 50],
-      [70, 72, 74, 76]
-    ]) {
-      for (final id in row) {
-        await tester.tap(
-            find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id));
-        await tester.pump();
-      }
-      await tester.tap(find.text('Per yap'));
-      await tester.pumpAndSettle();
-    }
+    await tester.tap(tile(20));
+    await tester.pumpAndSettle();
+    expect(state.selected, {18, 20, 22, 24});
+    expect(find.text('138 puan'), findsOneWidget);
+    await tester.tap(tile(24));
+    await tester.pumpAndSettle();
+    expect(state.selected, isEmpty);
+    await tester.drag(
+        tile(20), tester.getCenter(tile(82)) - tester.getCenter(tile(20)));
+    await tester.pumpAndSettle();
+    expect(find.text('2 per'), findsOneWidget);
+    expect(find.text('92 puan'), findsOneWidget);
+    await tester.drag(
+        tile(20), tester.getCenter(tile(82)) - tester.getCenter(tile(20)));
+    await tester.pumpAndSettle();
     expect(find.text('138 puan'), findsOneWidget);
     expect(state.local['groups'], isEmpty);
     await tester.tap(find.text('Per aç'));

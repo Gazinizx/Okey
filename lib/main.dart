@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'rules.dart';
+import 'rack_melds.dart';
 import 'turn.dart';
 
 import 'art.dart';
@@ -559,7 +561,17 @@ class _GameState extends State<Game> {
       if (zone != j) {
         slots[j] = slots[zone];
         slots[zone] = tileId;
-        rackRevision.value++;
+        final next = rackMelds(rules, slots, columns, drafts);
+        if (next.length != adjacent.length ||
+            next.indexed
+                .any((entry) => !listEquals(entry.$2, adjacent[entry.$1]))) {
+          setState(() {
+            selected.removeAll(adjacent.expand((g) => g));
+            adjacent = next;
+          });
+        } else {
+          rackRevision.value++;
+        }
       }
     } else if (zone == DropZone.discard && acting) {
       await move('at', tileId);
@@ -576,8 +588,17 @@ class _GameState extends State<Game> {
             data: t,
             face: () => tile(t),
             onTap: () => setState(() {
-                  if (classic && !selected.contains(t)) selected.clear();
-                  pick(t);
+                  final group = [...drafts, ...adjacent]
+                      .where((g) => g.contains(t))
+                      .firstOrNull;
+                  if (group != null) {
+                    final deselect = group.every(selected.contains);
+                    selected.clear();
+                    if (!deselect) selected.addAll(group);
+                  } else {
+                    if (classic && !selected.contains(t)) selected.clear();
+                    pick(t);
+                  }
                 }),
             child: Center(
                 child: AnimatedSlide(
@@ -618,7 +639,7 @@ class _GameState extends State<Game> {
   }
 
   Widget rackLayout(Map<int, Widget> tiles) {
-    final marks = drafts;
+    final marks = [...drafts, ...adjacent];
     return Container(
         decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(9),
@@ -720,9 +741,9 @@ class _GameState extends State<Game> {
                 classic
                     ? '14 taşını perlere veya yedi çifte tamamla. 12-13-1 serisi geçerlidir. Fazla taşı attığında el otomatik denetlenir.'
                     : 'Perlerini tek tek oluştur. Toplam 101 puana ulaştığında Per aç düğmesine bas. Alternatif olarak en az beş çift aç. 13’ten 1’e dönülmez. Açmadan soldan aldığın taşı açılışta kullan veya iade et. İşle düğmesi tek taşı ilk uygun pere ekler. Deste biterse en düşük puan kazanır. Açmayan 202, açan elindeki sayıların toplamını alır. Elde kalan okey 101 puan, çift açanın cezası iki kattır.',
-                'Taşları sürükleyerek diz. Atmak için taşı sağdaki alana bırak. Kapalı taşı veya soldaki son taşı rafa sürükleyebilirsin.',
+                'Aynı sırada yan yana dizdiğin perlerin altı çizilir. Bir taşa dokunarak perin tamamını seçebilir, taşı sürükleyerek ayırabilirsin. Atmak için taşı sağdaki alana bırak. Kapalı taşı veya soldaki son taşı rafa sürükleyebilirsin.',
                 if (!classic)
-                  'Bir perin taşlarını seçip Per yap veya Çift yap düğmesine dokun. Her grubu ayrı oluştur. Özel gruba dokunarak grubu kaldırabilirsin. Hazır olduğunda Per aç veya Çift aç ile onayla.',
+                  'Yan yana olmayan bir perin taşlarını seçip Per yap veya Çift yap düğmesine dokun. Her grubu ayrı oluştur. Özel gruba dokunarak grubu kaldırabilirsin. Hazır olduğunda Per aç veya Çift aç ile onayla.',
               ].join('\n\n')),
               actions: [
                 TextButton(
@@ -870,8 +891,12 @@ class _GameState extends State<Game> {
             ])));
   }
 
+  List<List<int>> adjacent = [];
   final drafts = <List<int>>[];
   void pick(int t, {bool toggle = true}) {
+    if ([...drafts, ...adjacent].any((g) => g.every(selected.contains))) {
+      selected.clear();
+    }
     drafts.removeWhere((g) => g.contains(t));
     if (!selected.add(t) && toggle) selected.remove(t);
     if (turn) status = 'Sıra sende';
@@ -879,7 +904,7 @@ class _GameState extends State<Game> {
 
   void saveGroup() {
     final g = selected.toList();
-    if (rules.score(g) < 0) {
+    if (drafts.any((part) => part.any(g.contains)) || rules.score(g) < 0) {
       setState(() => status = 'Geçersiz per');
       return;
     }
@@ -907,7 +932,11 @@ class _GameState extends State<Game> {
     final groups = s['groups'] as List;
     final ids = selected;
     final mode = s['opened'][p];
-    final parts = drafts;
+    final parts = drafts.isNotEmpty && drafts.first.length == 2
+        ? drafts
+        : [...drafts, ...adjacent];
+    final whole =
+        parts.any((g) => g.length == ids.length && g.every(ids.contains));
     final isPair = parts.isNotEmpty && parts.first.length == 2;
     final pts = parts.fold<int>(0, (sum, g) => sum + rules.score(g));
     final tiles = parts.expand((g) => g).toList();
@@ -919,7 +948,7 @@ class _GameState extends State<Game> {
                 ? parts.length >= 5
                 : mode == 2 || s['opened'].contains(2))
             : mode != 2 && (mode != 0 || pts >= 101));
-    final privateGroups = !classic && parts.isNotEmpty;
+    final privateGroups = !classic && drafts.isNotEmpty;
     final notice = status == 'Sıra sende' && privateGroups ? '' : status;
     return Column(children: [
       SizedBox(
@@ -935,7 +964,7 @@ class _GameState extends State<Game> {
                     label('  ${groups.length}', 12, gold)
                   ])),
             Expanded(child: Center(child: fit(notice, 14))),
-            if (!classic)
+            if (!classic || parts.isNotEmpty)
               Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -987,7 +1016,7 @@ class _GameState extends State<Game> {
                                             spacing: 5,
                                             runSpacing: 4,
                                             children: [
-                                      for (final g in parts)
+                                      for (final g in drafts)
                                         GestureDetector(
                                             onTap: () => setState(() {
                                                   drafts.remove(g);
@@ -1060,10 +1089,10 @@ class _GameState extends State<Game> {
 
                                 status = '';
                               })),
-                    if (ids.length >= 2)
+                    if (ids.length >= 2 && !whole)
                       button(
                           ids.length == 2 ? 'Çift yap' : 'Per yap', saveGroup),
-                    if (acting && parts.isNotEmpty && ids.isEmpty)
+                    if (acting && parts.isNotEmpty && (ids.isEmpty || whole))
                       button(isPair ? 'Çift aç' : 'Per aç',
                           () => openGroups(parts), ready),
                     if (acting && mode != 0 && ids.length == 1)
@@ -1074,86 +1103,83 @@ class _GameState extends State<Game> {
     ]);
   }
 
-  Widget table() => Column(children: [
-        Container(
-            height: 51,
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xff203340), Color(0xff0c1720)]),
-                border: Border(
-                    bottom: BorderSide(color: Color(0xffaa8150), width: 2))),
-            child: Stack(alignment: Alignment.center, children: [
-              Row(children: [
-                button('Çık', leave),
-                IconButton(
-                    tooltip: 'Nasıl oynanır?',
-                    onPressed: help,
-                    icon: const Icon(Icons.help_outline, color: gold)),
-                label(classic ? 'KLASİK' : '101 OKEY', 17, gold),
-                const Spacer(),
-                if (online) label(room),
-                IconButton(
-                    tooltip: 'Masa rengi',
-                    onPressed: () => changeStyle((style + 1) % 3),
-                    icon: const Icon(Icons.palette_outlined, color: gold)),
-                balance
-              ]),
-              opponent(2)
-            ])),
-        Expanded(
-            child: Row(children: [
-          SizedBox(
-              width: 166,
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    opponent(3),
-                    if (!classic) markers(),
-                    discard(true)
-                  ])),
-          Expanded(child: centre()),
-          SizedBox(
-              width: 166,
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    opponent(1),
-                    if (!classic) drawStack(),
-                    discard(false)
-                  ]))
-        ])),
-        RepaintBoundary(key: rackKey, child: rack()),
-        const SizedBox(height: 6)
-      ]);
+  Widget table() {
+    adjacent = rackMelds(rules, slots, columns, drafts);
+    return Column(children: [
+      Container(
+          height: 51,
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff203340), Color(0xff0c1720)]),
+              border: Border(
+                  bottom: BorderSide(color: Color(0xffaa8150), width: 2))),
+          child: Stack(alignment: Alignment.center, children: [
+            Row(children: [
+              button('Çık', leave),
+              IconButton(
+                  tooltip: 'Nasıl oynanır?',
+                  onPressed: help,
+                  icon: const Icon(Icons.help_outline, color: gold)),
+              label(classic ? 'KLASİK' : '101 OKEY', 17, gold),
+              const Spacer(),
+              if (online) label(room),
+              IconButton(
+                  tooltip: 'Masa rengi',
+                  onPressed: () => changeStyle((style + 1) % 3),
+                  icon: const Icon(Icons.palette_outlined, color: gold)),
+              balance
+            ]),
+            opponent(2)
+          ])),
+      Expanded(
+          child: Row(children: [
+        SizedBox(
+            width: 166,
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  opponent(3),
+                  if (!classic) markers(),
+                  discard(true)
+                ])),
+        Expanded(child: centre()),
+        SizedBox(
+            width: 166,
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  opponent(1),
+                  if (!classic) drawStack(),
+                  discard(false)
+                ]))
+      ])),
+      RepaintBoundary(key: rackKey, child: rack()),
+      const SizedBox(height: 6)
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        resizeToAvoidBottomInset: false,
-        body: Stack(children: [
-          Positioned.fill(
-              child: RepaintBoundary(
-                  child: board == null
-                      ? CustomPaint(painter: SurfaceArt(style, true))
-                      : StaticArt(SurfaceArt(style, false)))),
-          SafeArea(
-              child: Center(
-                  child: FittedBox(
-                      child: SizedBox(
-                          width: 820,
-                          height: 400,
-                          child: board == null
-                              ? lobby()
-                              : DragBoard(
-                                  key: ValueKey(epoch),
-                                  rack: rackKey,
-                                  discard: discardKey,
-                                  meld: meldKey,
-                                  onDrop: drop,
-                                  canDiscard: acting,
-                                  canMeld: !classic,
-                                  child: RepaintBoundary(child: table()))))))
-        ]),
-      );
+      resizeToAvoidBottomInset: false,
+      body: board == null
+          ? Stack(children: [
+              Positioned.fill(
+                  child: RepaintBoundary(
+                      child: CustomPaint(painter: SurfaceArt(style, true)))),
+              boardFit(lobby())
+            ])
+          : DragBoard(
+              key: ValueKey(epoch),
+              background:
+                  RepaintBoundary(child: StaticArt(SurfaceArt(style, false))),
+              rack: rackKey,
+              discard: discardKey,
+              meld: meldKey,
+              onDrop: drop,
+              canDiscard: acting,
+              canMeld: !classic,
+              child: RepaintBoundary(child: table())));
 }
