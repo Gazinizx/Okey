@@ -8,4 +8,5 @@ flutter test --no-pub --coverage -r expanded
 dart compile js -O2 server/bridge.dart -o server/engine.js
 node server/test.mjs
 node server/accounts/test.mjs
+node server/arena/test.mjs
 dart tool/replay.dart "$rounds" | node server/replay.mjs "$rounds"

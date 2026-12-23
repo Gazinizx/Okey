@@ -269,7 +269,7 @@ class _EntryState extends State<Entry> {
               primary: true),
           if (!edit)
             note(
-                'Adın ve avatarın hesabına kaydedilir. Jetonlar bu cihazda kalır.')
+                'Adın ve avatarın hesabına kaydedilir. Çevrimiçi çiplerin hesabında saklanır.')
         ];
       case _Page.saved:
         return [

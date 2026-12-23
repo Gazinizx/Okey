@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
+import 'arena.dart';
+
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +42,7 @@ Future<void> main() async {
 
 class Game extends StatefulWidget {
   final SharedPreferences prefs;
+  final ArenaClient? arena;
   final Player player;
   final VoidCallback? profile;
   final Future<TurnResult> Function(TurnJob) runTurn;
@@ -49,6 +50,7 @@ class Game extends StatefulWidget {
       {super.key,
       this.player = const Player.guest(),
       this.profile,
+      this.arena,
       this.runTurn = backgroundTurn});
   @override
   State<Game> createState() => _GameState();
@@ -57,7 +59,7 @@ class Game extends StatefulWidget {
 class _GameState extends State<Game> {
   final rng = Random.secure();
   final code = TextEditingController();
-  final http = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+
   final selected = <int>{};
   static const columns = columnCount;
   final rackRevision = ValueNotifier(0);
@@ -66,7 +68,7 @@ class _GameState extends State<Game> {
   StateMap? local, board;
   bool online = false, classic = false, busy = false;
   int p = 0, count = 0, epoch = 0;
-  String status = '', room = '', token = '';
+  String status = '', room = '';
   Timer? timer;
   StateMap get s => board!;
   Rules get rules => Rules(s);
@@ -75,7 +77,7 @@ class _GameState extends State<Game> {
   @override
   void dispose() {
     timer?.cancel();
-    http.close(force: true);
+    arena.close();
     rackRevision.dispose();
     code.dispose();
     super.dispose();
@@ -90,12 +92,16 @@ class _GameState extends State<Game> {
     epoch++;
     setState(() {
       local = board = null;
-      room = token = status = '';
+      if (online && game.isNotEmpty && board?['winner'] == null)
+        wallet['active'] = game;
+      room = game = status = '';
+      polling = false;
       p = count = 0;
       busy = false;
       selected.clear();
       slots.fillRange(0, slots.length, null);
     });
+    monitor();
   }
 
   void update(StateMap next) {
@@ -120,18 +126,19 @@ class _GameState extends State<Game> {
     if (s['winner'] != null) {
       timer?.cancel();
       final winner = s['winner'];
-      final paid =
-          online && widget.prefs.getString(widget.player.pref('paid')) == token;
-      if (previous?['winner'] == null && winner != -1 && !paid) {
-        if (online) widget.prefs.setString(widget.player.pref('paid'), token);
+      if (!online && previous?['winner'] == null && winner != -1) {
         coins = max(0, coins + (winner == p ? 75 : -25));
         widget.prefs.setInt(widget.player.pref('coins'), coins);
       }
       status = winner == -1
-          ? 'Taşlar bitti • Berabere'
+          ? (online ? 'Giriş çipleri iade edildi' : 'Taşlar bitti • Berabere')
           : winner == p
-              ? 'Kazandın  +75 jeton'
-              : '${name(winner)} kazandı  −25 jeton';
+              ? (online
+                  ? 'Kazandın  +${wallet["prize"]} çip'
+                  : 'Kazandın  +75 jeton')
+              : online
+                  ? '${name(winner)} kazandı  −$entry çip'
+                  : '${name(winner)} kazandı  −25 jeton';
     } else if (previous?['rev'] != s['rev'] ||
         status.contains('bağlanılamadı') ||
         status.contains('güncel')) {
@@ -142,12 +149,12 @@ class _GameState extends State<Game> {
   String name(int seat) => seat == p
       ? 'Sen'
       : online
-          ? 'Oyuncu ${seat + 1}'
+          ? (seat < names.length ? names[seat] : 'Oyuncu ${seat + 1}')
           : ['Sen', 'Efe', 'Ada', 'Can'][seat];
   void start() {
     if (busy) return;
     if (online) {
-      request('create');
+      request(randomTable ? 'match' : 'create');
       return;
     }
     setState(() {
@@ -156,106 +163,185 @@ class _GameState extends State<Game> {
     });
   }
 
-  Future<void> request(String op, [String? action, List<int>? ids]) async {
+  bool randomTable = false;
+  StateMap wallet = {};
+  List names = [], avatars = [];
+  String game = '';
+  int get entry => wallet['config']?['entry'] ?? 0;
+  int get chips => wallet['balance'] ?? 0;
+  bool get signed => widget.player.secret.isNotEmpty;
+  late final arena = widget.arena ?? ArenaClient();
+  bool polling = false;
+  void switchMode(bool net, bool random) {
     if (busy) return;
-    final e = epoch;
-    final key = op == 'create'
-        ? (10000000 + rng.nextInt(90000000)).toString()
-        : op == 'join'
-            ? code.text
-            : room;
-    if (key.length != 8) {
+    timer?.cancel();
+    epoch++;
+    setState(() {
+      online = net;
+      randomTable = random;
+      status = '';
+      polling = false;
+    });
+    if (net && signed) request('wallet');
+  }
+
+  void monitor() {
+    timer?.cancel();
+    if (!online || !signed || board?['winner'] != null) return;
+    timer = Timer.periodic(Duration(seconds: game.isEmpty ? 12 : 3), (_) {
+      if (!busy && !polling)
+        request(game.isEmpty ? 'wallet' : 'poll', null, null, true);
+    });
+  }
+
+  Future<void> request(String op,
+      [String? action, List<int>? ids, bool quiet = false, int? amount]) async {
+    if (!signed) {
+      widget.profile?.call();
+      return;
+    }
+    if (busy || quiet && polling) return;
+    if (op == 'join' && code.text.length != 8) {
       setState(() => status = '8 haneli masa kodu gir');
       return;
     }
-    final resume = op == 'join' &&
-            widget.prefs.getString(widget.player.pref('room')) == key
-        ? widget.prefs.getString(widget.player.pref('token'))
-        : null;
-    final showBusy = room.isEmpty;
-    if (showBusy) {
-      setState(() => busy = true);
+    final e = epoch;
+    final version = wallet['config']?['version'];
+    final oldGame = game;
+    if (quiet) {
+      polling = true;
     } else {
-      busy = true;
-    }
-    try {
-      final req = await http
-          .postUrl(Uri.https('okey-gazinizx-v1.y7923934.workers.dev', '/$key'))
-          .timeout(const Duration(seconds: 8));
-      final bytes = utf8.encode(
-        jsonEncode({
-          'op': resume == null ? op : 'poll',
-          'token': resume ?? token,
-          'classic': classic,
-          'action': action,
-          'ids': ids,
-          'rev': board?['rev'],
-        }),
-      );
-      req.headers.contentType = ContentType.json;
-      req.contentLength = bytes.length;
-      req.add(bytes);
-      final res = await req.close().timeout(const Duration(seconds: 8));
-      final body = await utf8.decoder
-          .bind(res)
-          .join()
-          .timeout(const Duration(seconds: 6));
-      if (!mounted || epoch != e) return;
-      if (res.statusCode != 200) {
-        if (resume != null && [403, 404].contains(res.statusCode))
-          widget.prefs.remove(widget.player.pref('room'));
-        if (op == 'poll' && res.statusCode == 404) timer?.cancel();
-        setState(
-          () => status = res.statusCode == 409
-              ? 'Masa dolu veya hamle güncel değil'
-              : 'Masaya erişilemedi',
-        );
-        return;
+      epochRequest++;
+      if (board == null) {
+        setState(() => busy = true);
+      } else {
+        busy = true;
       }
-      final b = jsonDecode(body);
-      if (op == 'poll' &&
-          b['count'] == count &&
-          b['state']?['rev'] == board?['rev'] &&
-          !status.contains('bağlanılamadı') &&
-          !status.contains('güncel')) return;
-      setState(() {
-        room = key;
-        token = b['token'];
-        count = b['count'];
-        p = b['p'];
-        classic = b['classic'];
-        if (b['state'] != null) update(b['state']);
-        if (b['error'] != null) {
-          status = b['error'];
-        } else if (op == 'move') {
-          selected.clear();
-        }
-        if ((op == 'join' || op == 'create') && board?['winner'] == null) {
-          widget.prefs.setString(widget.player.pref('token'), token);
-          widget.prefs.setString(widget.player.pref('room'), room);
-          timer = Timer.periodic(
-            const Duration(seconds: 3),
-            (_) {
-              if (board == null ||
-                  !turn ||
-                  status.contains('bağlanılamadı') ||
-                  status.contains('güncel')) request('poll');
-            },
-          );
+    }
+    final serial = epochRequest;
+    try {
+      final b = await arena.send({
+        'op': op,
+        'key': widget.player.secret,
+        'classic': classic,
+        'code': code.text,
+        'game': game.isEmpty ? wallet['active'] : game,
+        'version': version,
+        'rev': board?['rev'],
+        'action': action,
+        'ids': ids,
+        if (amount != null) ...{
+          'amount': amount,
+          'requestId':
+              '${DateTime.now().microsecondsSinceEpoch}-${rng.nextInt(1 << 30)}'
         }
       });
-    } catch (_) {
-      if (mounted && e == epoch)
-        setState(() => status = 'Sunucuya bağlanılamadı');
+      if (!mounted || e != epoch || serial != epochRequest) return;
+      if (quiet &&
+          b['game'] != null &&
+          b['game'] == game &&
+          b['count'] == count &&
+          b['state']?['rev'] == board?['rev'] &&
+          b['balance'] == chips &&
+          status != 'Sunucuya bağlanılamadı') return;
+      setState(() {
+        wallet = b;
+        if (b['game'] == null) {
+          if (oldGame.isNotEmpty) {
+            game = '';
+            room = '';
+            count = 0;
+            board = null;
+          }
+          if (!quiet ||
+              status == 'Sunucuya bağlanılamadı' ||
+              status == 'Çip talebi gönderildi') status = '';
+          if (op == 'chips') status = 'Çip talebi gönderildi';
+        } else {
+          game = b['game'];
+          classic = b['classic'];
+          p = b['p'];
+          count = b['count'];
+          names = b['names'];
+          avatars = b['avatars'];
+          randomTable = b['code'] == '';
+          room = randomTable ? 'Rastgele' : b['code'];
+          if (op == 'move') selected.clear();
+          if (b['state'] != null)
+            update(b['state']);
+          else
+            status = '';
+        }
+      });
+      if (!quiet || oldGame != game) monitor();
+    } catch (err) {
+      if (!mounted || e != epoch || serial != epochRequest) return;
+      setState(() =>
+          status = err is ArenaError ? err.message : 'Sunucuya bağlanılamadı');
+      if (timer == null) monitor();
     } finally {
-      if (mounted && e == epoch) {
-        if (showBusy) {
+      if (mounted && epoch == e) {
+        if (quiet) {
+          polling = false;
+        } else if (board == null) {
           setState(() => busy = false);
         } else {
           busy = false;
         }
       }
     }
+  }
+
+  int epochRequest = 0;
+  Future<void> shop() async {
+    if (!signed) {
+      widget.profile?.call();
+      return;
+    }
+    if (busy) return;
+    final ticket = wallet['ticket'];
+    final pending = ticket?['status'] == 'Bekliyor';
+    int amount = 500;
+    final answer = await showDialog<int>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+            builder: (ctx, change) => AlertDialog(
+                    title: const Text('Çip al'),
+                    scrollable: true,
+                    content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Çevrimiçi bakiyen  •  $chips çip'),
+                          if (ticket != null)
+                            Text(
+                                'Son talep  •  ${ticket["amount"]} çip  ·  ${ticket["status"]}',
+                                style: const TextStyle(color: gold)),
+                          const SizedBox(height: 12),
+                          if (!pending)
+                            Wrap(spacing: 8, children: [
+                              for (final n in [100, 500, 1000, 5000])
+                                ChoiceChip(
+                                    label: Text('$n'),
+                                    selected: amount == n,
+                                    onSelected: (_) => change(() => amount = n))
+                            ]),
+                          const SizedBox(height: 8),
+                          const Text(
+                              'Çipler yönetici onayından sonra hesabına eklenir. Bu ekranda ödeme alınmaz.',
+                              style: TextStyle(fontSize: 13))
+                        ]),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Kapat')),
+                      FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(ctx, pending ? 0 : amount),
+                          child: Text(pending ? 'Yenile' : 'Talep gönder'))
+                    ])));
+    if (!mounted || answer == null) return;
+    await request(answer == 0 ? 'wallet' : 'chips', null, null, false, answer);
   }
 
   Future<void> move(String action, [int? t, List<int>? exact]) async {
@@ -377,7 +463,7 @@ class _GameState extends State<Game> {
           borderRadius: BorderRadius.circular(24)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.monetization_on_rounded, color: gold, size: 22),
-        label('  $coins', 15, gold)
+        label(online ? '  $chips çip' : '  $coins', 15, gold)
       ]));
   Widget choice(bool type) {
     final active = type == classic;
@@ -503,18 +589,53 @@ class _GameState extends State<Game> {
                   Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        label(room.isEmpty ? 'Masa seç' : 'Özel masa', 21),
-                        balance
+                        Expanded(
+                            child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: fit(
+                                    room.isEmpty
+                                        ? 'Masa seç'
+                                        : randomTable
+                                            ? 'Eşleşme'
+                                            : 'Özel masa',
+                                    20))),
+                        if (online && room.isEmpty && signed)
+                          button('Çip al', shop, true),
+                        if (!online || signed)
+                          SizedBox(
+                              width: 130,
+                              child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: balance))
                       ]),
                   if (room.isNotEmpty) ...[
-                    label('Masa kodu   $room', 22, gold),
-                    label('$count / 4 oyuncu • Arkadaşların bekleniyor'),
-                    button('Kodu kopyala', () async {
-                      await Clipboard.setData(ClipboardData(text: room));
-                      if (mounted)
-                        setState(() => status = 'Masa kodu kopyalandı');
-                    }, true),
-                    button('Masadan ayrıl', leave)
+                    if (!randomTable) label('Masa kodu   $room', 22, gold),
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          for (int i = 0; i < 4; i++)
+                            SizedBox(
+                                width: 85,
+                                child: Column(children: [
+                                  if (i < count)
+                                    CustomPaint(
+                                        size: const Size.square(44),
+                                        painter: Mascot(avatars[i]))
+                                  else
+                                    const Icon(Icons.person_outline,
+                                        size: 44, color: Colors.white38),
+                                  fit(i < count ? names[i] : 'Bekleniyor', 12)
+                                ]))
+                        ]),
+                    fit('$count / 4 oyuncu  •  Giriş $entry çip'),
+                    if (!randomTable)
+                      button('Kodu kopyala', () async {
+                        await Clipboard.setData(ClipboardData(text: room));
+                        if (mounted)
+                          setState(() => status = 'Masa kodu kopyalandı');
+                      }, true),
+                    button('Eşleşmeyi iptal et', () => request('cancel'))
                   ] else ...[
                     Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -523,11 +644,23 @@ class _GameState extends State<Game> {
                         fit: BoxFit.scaleDown,
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           button('Botlarla oyna',
-                              () => setState(() => online = false), !online),
-                          button('Arkadaşlarla',
-                              () => setState(() => online = true), online)
+                              () => switchMode(false, false), !online),
+                          button('Çok oyunculu', () => switchMode(true, true),
+                              online && randomTable),
+                          button('Arkadaşlarla', () => switchMode(true, false),
+                              online && !randomTable)
                         ])),
-                    if (online)
+                    if (online && signed && entry > 0) ...[
+                      fit('Giriş $entry çip  •  Masa %${wallet["config"]["table"]}  •  Kazanan %${wallet["config"]["winner"]}  •  Net ${wallet["prize"]}',
+                          13, gold),
+                      if (wallet['ticket'] != null && status.isEmpty)
+                        fit('${wallet["ticket"]["amount"]} çip  •  ${wallet["ticket"]["status"]}',
+                            12)
+                    ],
+                    if (online && !signed)
+                      fit('Çevrimiçi oynamak için hesabına giriş yap.', 13,
+                          gold),
+                    if (online && !randomTable && wallet['active'] == null)
                       Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -545,7 +678,19 @@ class _GameState extends State<Game> {
                                         hintText: 'Masa kodu', isDense: true))),
                             button('Katıl', () => request('join'))
                           ]),
-                    button(online ? 'Masa kur' : 'Oyuna başla', start, true),
+                    if (online && wallet['active'] != null)
+                      button('Masaya dön', () => request('poll'), true)
+                    else if (online && signed && entry > chips)
+                      button('Yetersiz çip', shop)
+                    else
+                      button(
+                          !online
+                              ? 'Oyuna başla'
+                              : randomTable
+                                  ? 'Rastgele eşleş'
+                                  : 'Masa kur',
+                          start,
+                          true)
                   ],
                   if (status.isNotEmpty || busy && room.isEmpty)
                     fit(busy && room.isEmpty ? 'Bağlanıyor…' : status, 13,
@@ -729,7 +874,10 @@ class _GameState extends State<Game> {
             ]),
         child: Row(children: [
           CustomPaint(
-              size: const Size.square(38), painter: Mascot((seat + 3) % 4)),
+              size: const Size.square(38),
+              painter: Mascot(online && avatars.length > seat
+                  ? avatars[seat]
+                  : (seat + 3) % 4)),
           const SizedBox(width: 6),
           Expanded(
               child: Column(

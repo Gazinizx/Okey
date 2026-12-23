@@ -32,6 +32,16 @@ Kapsam dışında kalanlar arasında katlamalı ve eşli masalar, okeyi masadan 
 
 Misafir girişi çevrimdışı çalışır. Hesap oluşturduğunda verilen özel anahtarın bir kopyasını güvenli bir yerde sakla. Anahtara sahip olan kişi hesabını kullanabilir. Başka cihazda giriş için bu anahtarı kullan. Anahtarı ve kayıtlı oturumunu kaybedersen hesap kurtarma yapılamaz.
 
-Profil adı ve avatar, sedir-okey-login Worker üzerinde saklanır. Masa sunucusu bundan bağımsızdır. Jetonlar, masa rengi ve son masa bilgileri cihazda profil bazında saklanır. Misafir eski cihaz bakiyesini kullanır. Android 6 ve sonrasında oturum anahtarı Android Keystore ile şifrelenir. Çıkış yapmak cihazda kayıtlı anahtarı siler.
+Profil adı ve avatar, sedir-okey-login Worker üzerinde saklanır. Masa sunucusu bundan bağımsızdır. Bot jetonları ve masa rengi cihazda profil bazında saklanır. Çevrimiçi çipler sunucuda tutulur. Misafir eski cihaz bakiyesini kullanır. Android 6 ve sonrasında oturum anahtarı Android Keystore ile şifrelenir. Çıkış yapmak cihazda kayıtlı anahtarı siler.
 
 Profil hizmetinin testleri için `node server/accounts/test.mjs`, uygulamanın tüm testleri için `bash tool/verify.sh` çalıştır.
+
+## Çok oyunculu ve yönetim
+
+Çok oyunculu ve Arkadaşlarla modlarında oturum gereklidir. Bot jetonları çevrimiçi çip yerine geçmez. Yeni çevrimiçi hesap sıfır çiple başlar. Çip al ekranından tek bir bekleyen talep oluşturulabilir. Yönetim panelinde onaylandığında sunucu bakiyeye bir kere ekler. Çipler oyun içindir. Uygulama ödeme almaz ve nakde çevirme işlemi yapmaz.
+
+[Web yönetim paneli](https://sedir-okey-arena.y7923934.workers.dev/) ilk kurulumda tek kullanımlık anahtarı doğrular. Panelin ürettiği yeni yönetici anahtarını etkinleştirmeden önce parola yöneticine kaydet. Kurulum anahtarını koda veya APK'ya ekleme. Cloudflare'da ilk kurulum için SETUP_HASH (SHA-256 özeti) ve SETUP_UNTIL (milisaniye) gerekir. İlk etkinleştirmeden sonra kurulum anahtarı geçersizdir. Yönetici çıkışı sayfadaki oturumu kapatır.
+
+Her dört kişilik çevrimiçi masa için giriş ve kesinti oranları oluşturulma anında sabitlenir. Varsayılan 100 çip girişte 400 çipten önce %5 masa, kalan 380 çipten %5 kazanan kesintisi düşer. Kazanana 361 çip aktarılır. Beklerken kesinti yapılmaz. 35 saniye bağlantısı kesilen oyuncu bekleme listesinden çıkar. Başlamış elde lobiye dönülüp Masaya dön seçilebilir. Beraberlikte veya 3 dakika geçerli hamle yapılmadığında girişler iade edilir. Yönetim panelindeki oranlar tam sayıdır. Sıfır oran kesintiyi kapatır.
+
+Hizmet server/arena/wrangler.jsonc ile tanımlıdır. Kimlik doğrulama mevcut Profile nesnesiyle, bakiye ve masa değişiklikleri tek Arena nesnesinde atomik işlemlerle yürütülür. Güncel oyun motoru için önce dart compile js -O2 server/bridge.dart -o server/engine.js çalıştır. Yerel doğrulama komutu node server/arena/test.mjs.

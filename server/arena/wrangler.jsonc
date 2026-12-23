@@ -1,0 +1,6 @@
+{
+ "name":"sedir-okey-arena","main":"worker.mjs","compatibility_date":"2025-06-01",
+ "durable_objects":{"bindings":[{"name":"ARENA","class_name":"Arena"},{"name":"PROFILE","class_name":"Profile","script_name":"sedir-okey-login"}]},
+ "migrations":[{"tag":"arena1","new_sqlite_classes":["Arena"]}],
+ "ratelimits":[{"name":"LIMIT","namespace_id":"91744","simple":{"limit":180,"period":60}}]
+}
