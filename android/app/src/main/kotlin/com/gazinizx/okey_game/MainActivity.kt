@@ -14,6 +14,21 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
+    @Suppress("DEPRECATION")
+    override fun onResume() {
+        super.onResume()
+        if (Build.VERSION.SDK_INT >= 23) {
+            val display = windowManager.defaultDisplay
+            val current = display.mode
+            val maxRate = display.supportedModes.filter {
+                it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+            }.maxOfOrNull { it.refreshRate } ?: return
+            if (maxRate > 60f) {
+                window.attributes = window.attributes.apply { preferredRefreshRate = maxRate }
+            }
+        }
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         val messenger = engine.dartExecutor.binaryMessenger

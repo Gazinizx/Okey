@@ -1,4 +1,6 @@
 import '../engine.js';
+import {club,expire,settle} from './club.mjs';
+export {Match} from './match.mjs';
 import {dispatch} from './core.mjs';
 import {html} from './panel.mjs';
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
@@ -11,15 +13,25 @@ export default {
      const nonce=crypto.randomUUID();
      return new Response(html.replaceAll('NONCE',nonce),{headers:{...headers,'content-type':'text/html;charset=UTF-8','content-security-policy':"default-src 'none'; style-src 'nonce-"+nonce+"'; script-src 'nonce-"+nonce+"'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
    }
+   const socket=path==='/events'&&req.headers.get('Upgrade')==='websocket';
+   if(!socket){
    if(!['/api','/admin'].includes(path)||req.method!=='POST')return reply({},404);
    const n=Number(req.headers.get('content-length'));
    if(!n||n>2048||req.headers.get('content-type')?.split(';')[0]!=='application/json')return reply({},400);
+   }
    const ip=req.headers.get('cf-connecting-ip');
    if(!ip||!(await env.LIMIT.limit({key:ip+path})).success)return reply({error:'Biraz bekle'},429);
-   const b=await req.json().catch(()=>null);
+   const b=socket?{op:'connect',v:2,key:req.headers.get('authorization')?.replace(/^Bearer /,''),game:new URL(req.url).searchParams.get('game')}:await req.json().catch(()=>null);
    if(typeof b?.key!=='string'||!/^[a-f0-9]{32,64}$/.test(b.key))return reply({error:'Giriş gerekli'},403);
    const hash=await digest(b.key);
    delete b.key;
+   if(b.v===2){
+     if(b.passcode){
+       if(typeof b.passcode!=='string'||!/^\d{4,8}$/.test(b.passcode))return reply({error:'Şifre 4–8 rakam olmalı'},400);
+       b.password=await digest(b.passcode);
+     }else delete b.password;
+     delete b.passcode;
+   }
    let who;
    if(path==='/admin'){
      who={admin:true,hash};
@@ -29,12 +41,26 @@ export default {
      const {id,name,avatar}=await res.json();
      who={id,name,avatar};
    }
-   return env.ARENA.get(env.ARENA.idFromName('ledger-v1')).fetch('https://ledger/',{method:'POST',body:JSON.stringify({who,b})});
+   const ledger=await env.ARENA.get(env.ARENA.idFromName('ledger-v1')).fetch('https://ledger/',{method:'POST',body:JSON.stringify({who,b})});
+   if(!ledger.ok||who.admin||b.v!==2)return ledger;
+   const data=await ledger.json();
+   if(!data.route)return socket?reply({},403):reply(data);
+   const stub=env.MATCH.get(env.MATCH.idFromName(data.route));
+   if(socket){
+     if(data.route!==b.game||data.receipt)return reply({},403);
+     return stub.fetch('https://game/events',{headers:{Upgrade:'websocket'}});
+   }
+   return stub.fetch('https://game/play',{method:'POST',body:JSON.stringify({...data,id:who.id,b})});
  }
 };
 export class Arena{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(req){
+   if(new URL(req.url).pathname==='/finish'){
+     const {game,winners}=await req.json();
+     const result=await this.ctx.storage.transaction(db=>settle(db,game,winners,Date.now()));
+     return reply(result??{},result?200:409);
+   }
    const {who,b}=await req.json();
    const storage=this.ctx.storage;
    const now=Date.now();
@@ -52,7 +78,23 @@ export class Arena{
          }
          if(!active||active!==who.hash)return {error:'Yönetici anahtarı geçersiz',denied:true};
        }
+       if(who.admin){
+         if(['hall','close','ban','announce','resolve','inspect'].includes(b.op)){
+           const details=await club(db,who,b,now);
+           if(b.op==='inspect')return details;
+           return {...await dispatch(db,who,{op:'dashboard'},now),...details};
+         }
+         return {...await dispatch(db,who,b,now),...await club(db,who,b,now)};
+       }
+       if((await db.get('user:'+who.id))?.banned)return {denied:true,error:'Hesap erişime kapalı'};
+       if(b.v===2&&b.op!=='chips'&&!await db.get('seat:'+who.id)){
+         const result=await club(db,who,b,now);
+         if(result.game&&!result.route&&(await db.getAlarm()??Infinity)>now+40000)await db.setAlarm(now+40000);
+         return result;
+       }
+       if(['create','join','match'].includes(b.op)&&await db.get('clubseat:'+who.id))return {denied:true,error:'Aktif masan var'};
        const data=await dispatch(db,who,b,now);
+       if(b.v===2&&b.op==='chips')return club(db,who,{op:'wallet',hall:b.hall},now);
        if(data.game&&(!data.state||data.state.winner===null)&&(await db.getAlarm()??Infinity)>now+40000)await db.setAlarm(now+40000);
        return data;
      });
@@ -61,6 +103,16 @@ export class Arena{
  }
  async alarm(){
    const db=this.ctx.storage,now=Date.now();
+   const clubs=await db.list({prefix:'club:'});
+   for(const [key,old] of clubs){
+     if(old.started&&now-old.started<86400000)continue;
+     await db.transaction(async tx=>{
+       const r=await tx.get(key);
+       if(!r)return;
+       if(!r.started)await expire(tx,r,now);
+       else if(now-r.started>=86400000)await settle(tx,r.id,[],now);
+     });
+   }
    const rooms=await db.list({prefix:'active:'});
    for(const [key,m] of rooms){
      if(m.state&&now-m.time<180000)continue;
@@ -72,6 +124,6 @@ export class Arena{
    for(const [key,m] of await db.list({prefix:'end:'})){
      if(now-m.time>3600000)await db.delete(key);
    }
-   if(rooms.size||(await db.list({prefix:'end:',limit:1})).size)await db.setAlarm(now+(rooms.size?40000:3600000));
+   if(clubs.size||rooms.size||(await db.list({prefix:'end:',limit:1})).size)await db.setAlarm(now+(rooms.size||clubs.size?40000:3600000));
  }
 }

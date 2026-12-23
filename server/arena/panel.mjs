@@ -10,7 +10,12 @@ button,input{border:1px solid #ffffff32;color:#fff;background:#081d26;font:inher
 <div id="setup" hidden><p>Yeni yönetici anahtarını güvenli bir yere kaydet. Bu ekran kapandığında tekrar gösterilmez.</p><code id="newkey"></code><p><button id="activate">Kaydettim, etkinleştir</button></p></div></section>
 <main hidden id="main"><div id="summary"></div>
 <section><div class="row"><h2 class="grow">Çip talepleri</h2><button class="alt" id="refresh">Yenile</button></div><div id="list"></div></section>
-<section><h2>Masa ayarları</h2><div class="row"><label>Giriş çipi<input id="entry" type="number" min="1" max="1000000"></label><label>Masa %<input id="table" type="number" min="0" max="99"></label><label>Kazanan %<input id="winner" type="number" min="0" max="99"></label></div>
+<section><h2>Salonlar</h2><p id="income"></p><div id="halls"></div></section>
+<section><h2>Canlı masalar</h2><div id="rooms"></div></section>
+<section><h2>Oyuncular</h2><input id="search" placeholder="Ad veya oyuncu kodu"><div id="users"></div><div id="rows"></div></section>
+<section><h2>Şikâyetler</h2><div id="reports"></div></section>
+<section><h2>Lobi duyurusu</h2><input maxlength="180" id="notice"><button id="publish">Yayınla</button></section>
+<section><h2>Önceki sürüm için masa ayarları</h2><div class="row"><label>Giriş çipi<input id="entry" type="number" min="1" max="1000000"></label><label>Masa %<input id="table" type="number" min="0" max="99"></label><label>Kazanan %<input id="winner" type="number" min="0" max="99"></label></div>
 <p id="preview"></p><button id="save">Ayarları kaydet</button><p>Değişiklik yeni masalara uygulanır. Kesintiler tam çipe aşağı yuvarlanır. Beraberlikte girişler iade edilir.</p></section>
 <section><h2>Son işlemler</h2><div id="log"></div></section></main>
 <script nonce="NONCE">
@@ -19,7 +24,37 @@ let key='',version=0,working=false;
 function node(type,text){const el=document.createElement(type);el.textContent=text;return el}
 const values=()=>({entry:+$('entry').value,table:+$('table').value,winner:+$('winner').value});
 function preview(){const c=values(),p=c.entry*4,a=Math.floor(p*c.table/100),b=Math.floor((p-a)*c.winner/100);$('preview').textContent='Havuz '+p+'  ·  Masa kesintisi '+a+'  ·  Kazanan kesintisi '+b+'  ·  Net ödül '+(p-a-b)}
+
+function action(label,fn){const el=node('button',label);el.onclick=fn;return el}
+function line(parent,label,...items){
+ const row=node('article',''),title=node('span',label);title.className='grow';row.append(title,...items);$(parent).append(row)
+}
+let lastHalls='',lastNotice;
+function renderClub(d){
+ if(!d.halls)return;
+ $('income').textContent='Komisyon geliri (UTC) · '+['Bugün','Bu hafta','Bu ay'].map((label,i)=>label+' '+d.income[i]).join(' · ');
+ if(lastNotice!==d.notice){lastNotice=d.notice;$('notice').value=d.notice||''}
+ $('publish').onclick=()=>send('announce',{message:$('notice').value});
+ if(lastHalls!==JSON.stringify(d.halls)){
+ lastHalls=JSON.stringify(d.halls);$('halls').replaceChildren();
+ for(const h of [...d.halls,{id:-1,name:'',entry:100,table:5,winner:5,version:0,enabled:true}]){
+ const fields={},labels=[];
+ for(const [key,title] of Object.entries({name:'Salon',entry:'Giriş',table:'Masa %',winner:'Kazanan %',enabled:'Açık'})){
+ const label=node('label',title),e=document.createElement('input');fields[key]=e;
+ e.type=key==='name'?'text':key==='enabled'?'checkbox':'number';e.value=h[key];e.checked=!!h[key];e.style.width=key==='name'?'140px':'85px';label.append(e);labels.push(label)}
+ line('halls','',...labels,action(h.id<0?'Ekle':'Kaydet',()=>send('hall',{id:h.id,version:h.version,name:fields.name.value,entry:+fields.entry.value,table:+fields.table.value,winner:+fields.winner.value,enabled:fields.enabled.checked})))
+ }}
+ for(const k of ['rooms','reports','users'])$(k).replaceChildren();
+ for(const r of d.rooms)line('rooms',[r.title,r.code,r.started?'Oyunda':'Bekliyor',r.count+'/4',r.config.name,r.names.filter(Boolean).join(', ')].join(' · '),action('Kapat',()=>{if(confirm('Masa kapatılsın ve alınan girişler iade edilsin mi?'))send('close',{game:r.game})}));
+ for(const r of d.reports)line('reports',r.name+' ('+r.target+') · '+r.message+' · Bildiren '+r.from,action('İncelendi',()=>send('resolve',{ticket:r.ticket})));
+ $('search').oninput=()=>{
+ $('users').replaceChildren();
+ for(const u of d.users.filter(u=>(u.name+' '+u.id).toLocaleLowerCase('tr').includes($('search').value.toLocaleLowerCase('tr'))).slice(0,25))
+ line('users',(u.online?'● ':'')+u.name+' · '+u.id+' · '+u.wins+'/'+u.games,action('Hareketler',()=>send('inspect',{target:u.id})),action(u.banned?'Engeli kaldır':'Engelle',()=>{if(confirm(u.name+' için değişikliği onaylıyor musun?'))send('ban',{target:u.id,value:!u.banned})}))
+ };$('search').oninput()
+}
 function render(d,init){
+ renderClub(d);
  $('login').hidden=true;$('main').hidden=$('exit').hidden=false;
  $('key').value='';$('newkey').textContent='';
  if(init||version!==d.config.version){version=d.config.version;for(const k of ['entry','table','winner'])$(k).value=d.config[k];preview()}
@@ -42,6 +77,9 @@ async function send(op,extra={}){
  const d=await res.json();if(!res.ok)throw Error(d.error||'İşlem tamamlanamadı');
  if(d.setup){$('setup').hidden=false;$('newkey').textContent=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');return}
  if(d.active){key=extra.next;working=false;return send('dashboard')}
+ if(op==='inspect'){
+ $('rows').replaceChildren(node('h2',extra.target+' · '+d.balance+' çip'));
+ for(const r of d.rows)line('rows',new Date(r.time).toLocaleString('tr-TR')+' · '+r.reason+' · '+r.delta+' → '+r.value);return}
  render(d,op==='settings');
  }catch(e){$('message').textContent=e.message}finally{working=false}
 }

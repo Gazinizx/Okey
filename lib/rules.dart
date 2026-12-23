@@ -115,7 +115,8 @@ class Rules {
 
   // Single-hand 101 scoring, including exhausted draws.
   void settle(int finisher, int last) {
-    final multiplier = finisher >= 0 && joker(last) ? 2 : 1;
+    final multiplier =
+        (finisher >= 0 && joker(last) ? 2 : 1) * (s['direct'] == true ? 2 : 1);
     int points(int seat) {
       if (seat == finisher) return -101 * multiplier;
       final mode = s['opened'][seat];
@@ -173,7 +174,22 @@ class Rules {
       } else {
         if (classic || ids.isEmpty || ids.length >= h.length)
           return 'Son taşı atmak için ayır';
-        if (action == 'işle' && opened != 0 && ids.length == 1) {
+        if (action.startsWith('okey:') &&
+            opened != 0 &&
+            ids.length == 1 &&
+            !joker(ids.first)) {
+          final index = int.tryParse(action.substring(5));
+          if (index == null || index < 0 || index >= groups.length)
+            return 'Per seç';
+          final original = List<int>.from(groups[index]);
+          final j = original.indexWhere(joker);
+          if (j < 0) return 'Perde okey yok';
+          final next = [...original]..[j] = ids.first;
+          if (score(next) != score(original))
+            return 'Taş okeyin yerine geçmiyor';
+          groups[index] = next;
+          h.add(original[j]);
+        } else if (action == 'işle' && opened != 0 && ids.length == 1) {
           final i = groups.indexWhere(
             (g) =>
                 g.length >= 3 && score([...List<int>.from(g), ids.first]) > 0,
@@ -192,9 +208,16 @@ class Rules {
             return 'Açılış türü uygun değil';
           if (s['taken'] != null && !ids.contains(s['taken']))
             return 'Soldan alınan taşı kullan';
-          if (pairs && opened == 0 && ids.length < 10)
-            return 'En az 5 çift seç';
-          final target = opened == 0 && !pairs ? 101 : 0;
+          final direct = !pairs &&
+              opened == 0 &&
+              groups.isEmpty &&
+              ids.length == h.length - 1;
+          final minimumPairs = s['pairsMin'] as int? ?? 5;
+          if (pairs && opened == 0 && ids.length < minimumPairs * 2)
+            return 'En az $minimumPairs çift seç';
+          final target = opened == 0 && !pairs && !direct
+              ? (s['seriesMin'] as int? ?? 101)
+              : 0;
           List<List<int>>? parts;
           if (segments.length == 1) {
             parts = split(ids, pairs, target);
@@ -222,6 +245,14 @@ class Rules {
             return opened == 0
                 ? '101 puan veya 5 çift gerekli'
                 : 'Geçersiz per';
+          if (direct) s['direct'] = true;
+          if (s['progressive'] == true && opened == 0) {
+            if (pairs) {
+              s['pairsMin'] = parts.length + 1;
+            } else {
+              s['seriesMin'] = parts.fold<int>(0, (v, g) => v + score(g)) + 1;
+            }
+          }
           groups.addAll(parts);
           if (opened == 0) s['opened'][p] = pairs ? 2 : 1;
           s.remove('taken');

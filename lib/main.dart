@@ -14,6 +14,7 @@ import 'art.dart';
 import 'entry.dart';
 import 'account.dart';
 import 'drag.dart';
+part 'club.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -84,7 +85,22 @@ class _GameState extends State<Game> {
     super.dispose();
   }
 
+  int hall = 0;
+  StateMap directory = {};
+  String tab = 'home';
+  bool refreshPending = false;
+  int clockOffset = 0;
+  void repaint(VoidCallback f) => setState(f);
+  void resetRack() {
+    selected.clear();
+    latest = null;
+    drafts.clear();
+    slotViews.clear();
+    slots.fillRange(0, slots.length, null);
+  }
+
   void leave() {
+    arena.disconnect();
     timer?.cancel();
 
     latest = null;
@@ -92,9 +108,17 @@ class _GameState extends State<Game> {
     slotViews.clear();
     epoch++;
     setState(() {
-      local = board = null;
-      if (online && game.isNotEmpty && board?['winner'] == null)
+      if (online && game.isNotEmpty && board?['winner'] == null) {
+        directory['active'] = game;
         wallet['active'] = game;
+      } else {
+        directory.remove('active');
+        wallet.remove('active');
+      }
+      if (online && directory.isNotEmpty)
+        wallet = {...directory, 'balance': chips};
+      local = board = null;
+      tab = 'home';
       room = game = status = '';
       polling = false;
       p = count = 0;
@@ -103,6 +127,7 @@ class _GameState extends State<Game> {
       slots.fillRange(0, slots.length, null);
     });
     monitor();
+    if (online && signed) request('wallet', null, null, true);
   }
 
   void update(StateMap next) {
@@ -130,6 +155,14 @@ class _GameState extends State<Game> {
       if (!online && previous?['winner'] == null && winner != -1) {
         coins = max(0, coins + (winner == p ? 75 : -25));
         widget.prefs.setInt(widget.player.pref('coins'), coins);
+      }
+      if (online && wallet['winners'] != null) {
+        status = winner < 0
+            ? 'Giriş çipleri iade edildi'
+            : wallet['winners'].contains(p)
+                ? 'Kazandın  +${wallet["payout"]} çip'
+                : '${name(winner)} kazandı  −$entry çip';
+        return;
       }
       status = winner == -1
           ? (online ? 'Giriş çipleri iade edildi' : 'Taşlar bitti • Berabere')
@@ -179,6 +212,7 @@ class _GameState extends State<Game> {
     epoch++;
     setState(() {
       online = net;
+      tab = random ? 'home' : 'friends';
       randomTable = random;
       status = '';
       polling = false;
@@ -189,20 +223,42 @@ class _GameState extends State<Game> {
   void monitor() {
     timer?.cancel();
     if (!online || !signed || board?['winner'] != null) return;
-    timer = Timer.periodic(Duration(seconds: game.isEmpty ? 12 : 3), (_) {
+    timer = Timer.periodic(
+        Duration(
+            seconds: game.isEmpty
+                ? 12
+                : board == null
+                    ? 2
+                    : arena.connected
+                        ? 12
+                        : 3), (_) {
       if (!busy && !polling)
         request(game.isEmpty ? 'wallet' : 'poll', null, null, true);
     });
   }
 
+  void socketRefresh() {
+    if (!mounted || game.isEmpty || board == null || board?['winner'] != null)
+      return;
+    if (busy || polling) {
+      refreshPending = true;
+      return;
+    }
+    request('poll', null, null, true);
+  }
+
   Future<void> request(String op,
-      [String? action, List<int>? ids, bool quiet = false, int? amount]) async {
+      [String? action,
+      List<int>? ids,
+      bool quiet = false,
+      int? amount,
+      StateMap extra = const {}]) async {
     if (!signed) {
       widget.profile?.call();
       return;
     }
     if (busy || quiet && polling) return;
-    if (op == 'join' && code.text.length != 8) {
+    if (op == 'join' && extra['code'] == null && code.text.length != 8) {
       setState(() => status = '8 haneli masa kodu gir');
       return;
     }
@@ -223,6 +279,8 @@ class _GameState extends State<Game> {
     try {
       final b = await arena.send({
         'op': op,
+        'v': 2,
+        'hall': hall,
         'key': widget.player.secret,
         'classic': classic,
         'code': code.text,
@@ -231,6 +289,7 @@ class _GameState extends State<Game> {
         'rev': board?['rev'],
         'action': action,
         'ids': ids,
+        ...extra,
         if (amount != null) ...{
           'amount': amount,
           'requestId':
@@ -238,7 +297,15 @@ class _GameState extends State<Game> {
         }
       });
       if (!mounted || e != epoch || serial != epochRequest) return;
+      if (b['v'] == 2 && b['state'] != null && b['state']['winner'] == null) {
+        arena.listen(b['game'], widget.player.secret, socketRefresh);
+      }
+      if (b['game'] == null || b['state']?['winner'] != null)
+        arena.disconnect();
       if (quiet &&
+          b['state'] != null &&
+          (b['messages'] as List?)?.lastOrNull?['time'] ==
+              (wallet['messages'] as List?)?.lastOrNull?['time'] &&
           b['game'] != null &&
           b['game'] == game &&
           b['count'] == count &&
@@ -246,6 +313,20 @@ class _GameState extends State<Game> {
           b['balance'] == chips &&
           status != 'Sunucuya bağlanılamadı') return;
       setState(() {
+        if (b['v'] == 2 && b['game'] == null) {
+          directory = b;
+          hall = b['config']?['id'] ?? 0;
+        }
+        if (b['now'] != null)
+          clockOffset =
+              DateTime.now().millisecondsSinceEpoch - (b['now'] as int);
+        if (b['round'] != wallet['round'] ||
+            oldGame != b['game'] && oldGame.isNotEmpty) {
+          resetRack();
+          board = null;
+        }
+        if (b['game'] != null && b['config']?['id'] != null)
+          hall = b['config']['id'];
         wallet = b;
         if (b['game'] == null) {
           if (oldGame.isNotEmpty) {
@@ -258,6 +339,7 @@ class _GameState extends State<Game> {
               status == 'Sunucuya bağlanılamadı' ||
               status == 'Çip talebi gönderildi') status = '';
           if (op == 'chips') status = 'Çip talebi gönderildi';
+          if (b['message'] != null) status = b['message'];
         } else {
           game = b['game'];
           classic = b['classic'];
@@ -274,7 +356,8 @@ class _GameState extends State<Game> {
             status = '';
         }
       });
-      if (!quiet || oldGame != game) monitor();
+      if (!quiet || oldGame != game || board != null && arena.connected)
+        monitor();
     } catch (err) {
       if (!mounted || e != epoch || serial != epochRequest) return;
       setState(() =>
@@ -288,6 +371,10 @@ class _GameState extends State<Game> {
           setState(() => busy = false);
         } else {
           busy = false;
+        }
+        if (refreshPending && !busy && !polling) {
+          refreshPending = false;
+          socketRefresh();
         }
       }
     }
@@ -518,186 +605,201 @@ class _GameState extends State<Game> {
             ])));
   }
 
-  Widget lobby() => AbsorbPointer(
-      absorbing: busy && room.isEmpty,
-      child: Row(children: [
-        Expanded(
-            child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-          if (widget.profile != null)
-            Material(
-                color: Colors.black38,
-                borderRadius: BorderRadius.circular(30),
-                child: InkWell(
-                    onTap: widget.profile,
+  Widget lobby() => online && signed && wallet['v'] == 2
+      ? clubLobby()
+      : AbsorbPointer(
+          absorbing: busy && room.isEmpty,
+          child: Row(children: [
+            Expanded(
+                child:
+                    Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+              if (widget.profile != null)
+                Material(
+                    color: Colors.black38,
                     borderRadius: BorderRadius.circular(30),
-                    child: Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          CustomPaint(
-                              painter: Mascot(widget.player.avatar),
-                              size: const Size.square(41)),
-                          const SizedBox(width: 9),
-                          ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 214),
-                              child: fit(widget.player.name, 17)),
-                          const SizedBox(width: 10),
-                          const Icon(Icons.settings_outlined,
-                              color: gold, size: 19)
-                        ])))),
-          const SizedBox(height: 216, child: FittedBox(child: Brand())),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            for (int i = 0; i < 3; i++)
-              Tooltip(
-                  message: themeNames[i],
-                  child: GestureDetector(
-                      onTap: () => changeStyle(i),
-                      child: Container(
-                          width: 34,
-                          height: 34,
-                          margin: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: themes[i][0],
-                              border: Border.all(
-                                  color: i == style ? gold : Colors.white24,
-                                  width: 2)),
-                          child: i == style
-                              ? const Icon(Icons.check, size: 20, color: gold)
-                              : null)))
-          ]),
-          const SizedBox(height: 7),
-          label('${themeNames[style]} masa', 13, Colors.white70),
-          const SizedBox(height: 24)
-        ])),
-        Container(
-            width: 430,
-            height: 365,
-            margin: const EdgeInsets.only(right: 24),
-            padding: const EdgeInsets.symmetric(horizontal: 19, vertical: 12),
-            decoration: BoxDecoration(
-                color: const Color(0xf20b1924),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0x80edc181)),
-                boxShadow: const [
-                  BoxShadow(
-                      color: Colors.black38,
-                      blurRadius: 20,
-                      offset: Offset(0, 8))
-                ]),
-            child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                            child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: fit(
-                                    room.isEmpty
-                                        ? 'Masa seç'
-                                        : randomTable
-                                            ? 'Eşleşme'
-                                            : 'Özel masa',
-                                    20))),
-                        if (online && room.isEmpty && signed)
-                          button('Çip al', shop, true),
-                        if (!online || signed)
-                          SizedBox(
-                              width: 130,
-                              child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerRight,
-                                  child: balance))
-                      ]),
-                  if (room.isNotEmpty) ...[
-                    if (!randomTable) label('Masa kodu   $room', 22, gold),
-                    Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          for (int i = 0; i < 4; i++)
-                            SizedBox(
-                                width: 85,
-                                child: Column(children: [
-                                  if (i < count)
-                                    CustomPaint(
-                                        size: const Size.square(44),
-                                        painter: Mascot(avatars[i]))
-                                  else
-                                    const Icon(Icons.person_outline,
-                                        size: 44, color: Colors.white38),
-                                  fit(i < count ? names[i] : 'Bekleniyor', 12)
-                                ]))
-                        ]),
-                    fit('$count / 4 oyuncu  •  Giriş $entry çip'),
-                    if (!randomTable)
-                      button('Kodu kopyala', () async {
-                        await Clipboard.setData(ClipboardData(text: room));
-                        if (mounted)
-                          setState(() => status = 'Masa kodu kopyalandı');
-                      }, true),
-                    button('Eşleşmeyi iptal et', () => request('cancel'))
-                  ] else ...[
-                    Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [choice(false), choice(true)]),
-                    FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          button('Botlarla oyna',
-                              () => switchMode(false, false), !online),
-                          button('Çok oyunculu', () => switchMode(true, true),
-                              online && randomTable),
-                          button('Arkadaşlarla', () => switchMode(true, false),
-                              online && !randomTable)
-                        ])),
-                    if (online && signed && entry > 0) ...[
-                      fit('Giriş $entry çip  •  Masa %${wallet["config"]["table"]}  •  Kazanan %${wallet["config"]["winner"]}  •  Net ${wallet["prize"]}',
-                          13, gold),
-                      if (wallet['ticket'] != null && status.isEmpty)
-                        fit('${wallet["ticket"]["amount"]} çip  •  ${wallet["ticket"]["status"]}',
-                            12)
-                    ],
-                    if (online && !signed)
-                      fit('Çevrimiçi oynamak için hesabına giriş yap.', 13,
-                          gold),
-                    if (online && !randomTable && wallet['active'] == null)
+                    child: InkWell(
+                        onTap: widget.profile,
+                        borderRadius: BorderRadius.circular(30),
+                        child: Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              CustomPaint(
+                                  painter: Mascot(widget.player.avatar),
+                                  size: const Size.square(41)),
+                              const SizedBox(width: 9),
+                              ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 214),
+                                  child: fit(widget.player.name, 17)),
+                              const SizedBox(width: 10),
+                              const Icon(Icons.settings_outlined,
+                                  color: gold, size: 19)
+                            ])))),
+              const SizedBox(height: 216, child: FittedBox(child: Brand())),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                for (int i = 0; i < 3; i++)
+                  Tooltip(
+                      message: themeNames[i],
+                      child: GestureDetector(
+                          onTap: () => changeStyle(i),
+                          child: Container(
+                              width: 34,
+                              height: 34,
+                              margin: const EdgeInsets.symmetric(horizontal: 6),
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: themes[i][0],
+                                  border: Border.all(
+                                      color: i == style ? gold : Colors.white24,
+                                      width: 2)),
+                              child: i == style
+                                  ? const Icon(Icons.check,
+                                      size: 20, color: gold)
+                                  : null)))
+              ]),
+              const SizedBox(height: 7),
+              label('${themeNames[style]} masa', 13, Colors.white70),
+              const SizedBox(height: 24)
+            ])),
+            Container(
+                width: 430,
+                height: 365,
+                margin: const EdgeInsets.only(right: 24),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 19, vertical: 12),
+                decoration: BoxDecoration(
+                    color: const Color(0xf20b1924),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0x80edc181)),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Colors.black38,
+                          blurRadius: 20,
+                          offset: Offset(0, 8))
+                    ]),
+                child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
                       Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            SizedBox(
-                                width: 160,
-                                height: 40,
-                                child: TextField(
-                                    controller: code,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                      LengthLimitingTextInputFormatter(8)
-                                    ],
-                                    decoration: const InputDecoration(
-                                        hintText: 'Masa kodu', isDense: true))),
-                            button('Katıl', () => request('join'))
+                            Expanded(
+                                child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: fit(
+                                        room.isEmpty
+                                            ? 'Masa seç'
+                                            : randomTable
+                                                ? 'Eşleşme'
+                                                : 'Özel masa',
+                                        20))),
+                            if (online && room.isEmpty && signed)
+                              button('Çip al', shop, true),
+                            if (!online || signed)
+                              SizedBox(
+                                  width: 130,
+                                  child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: balance))
                           ]),
-                    if (online && wallet['active'] != null)
-                      button('Masaya dön', () => request('poll'), true)
-                    else if (online && signed && entry > chips)
-                      button('Yetersiz çip', shop)
-                    else
-                      button(
-                          !online
-                              ? 'Oyuna başla'
-                              : randomTable
-                                  ? 'Rastgele eşleş'
-                                  : 'Masa kur',
-                          start,
-                          true)
-                  ],
-                  if (status.isNotEmpty || busy && room.isEmpty)
-                    fit(busy && room.isEmpty ? 'Bağlanıyor…' : status, 13,
-                        Colors.white70)
-                ]))
-      ]));
+                      if (room.isNotEmpty) ...[
+                        if (!randomTable) label('Masa kodu   $room', 22, gold),
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              for (int i = 0; i < 4; i++)
+                                SizedBox(
+                                    width: 85,
+                                    child: Column(children: [
+                                      if (i < count)
+                                        CustomPaint(
+                                            size: const Size.square(44),
+                                            painter: Mascot(avatars[i]))
+                                      else
+                                        const Icon(Icons.person_outline,
+                                            size: 44, color: Colors.white38),
+                                      fit(i < count ? names[i] : 'Bekleniyor',
+                                          12)
+                                    ]))
+                            ]),
+                        fit('$count / 4 oyuncu  •  Giriş $entry çip'),
+                        if (!randomTable)
+                          button('Kodu kopyala', () async {
+                            await Clipboard.setData(ClipboardData(text: room));
+                            if (mounted)
+                              setState(() => status = 'Masa kodu kopyalandı');
+                          }, true),
+                        button('Eşleşmeyi iptal et', () => request('cancel'))
+                      ] else ...[
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [choice(false), choice(true)]),
+                        FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              button('Botlarla oyna',
+                                  () => switchMode(false, false), !online),
+                              button(
+                                  'Çok oyunculu',
+                                  () => switchMode(true, true),
+                                  online && randomTable),
+                              button(
+                                  'Arkadaşlarla',
+                                  () => switchMode(true, false),
+                                  online && !randomTable)
+                            ])),
+                        if (online && signed && entry > 0) ...[
+                          fit('Giriş $entry çip  •  Masa %${wallet["config"]["table"]}  •  Kazanan %${wallet["config"]["winner"]}  •  Net ${wallet["prize"]}',
+                              13, gold),
+                          if (wallet['ticket'] != null && status.isEmpty)
+                            fit('${wallet["ticket"]["amount"]} çip  •  ${wallet["ticket"]["status"]}',
+                                12)
+                        ],
+                        if (online && !signed)
+                          fit('Çevrimiçi oynamak için hesabına giriş yap.', 13,
+                              gold),
+                        if (online && !randomTable && wallet['active'] == null)
+                          Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                    width: 160,
+                                    height: 40,
+                                    child: TextField(
+                                        controller: code,
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                          LengthLimitingTextInputFormatter(8)
+                                        ],
+                                        decoration: const InputDecoration(
+                                            hintText: 'Masa kodu',
+                                            isDense: true))),
+                                button('Katıl', () => request('join'))
+                              ]),
+                        if (online && wallet['active'] != null)
+                          button('Masaya dön', () => request('poll'), true)
+                        else if (online && signed && entry > chips)
+                          button('Yetersiz çip', shop)
+                        else
+                          button(
+                              !online
+                                  ? 'Oyuna başla'
+                                  : randomTable
+                                      ? 'Rastgele eşleş'
+                                      : 'Masa kur',
+                              start,
+                              true)
+                      ],
+                      if (status.isNotEmpty || busy && room.isEmpty)
+                        fit(busy && room.isEmpty ? 'Bağlanıyor…' : status, 13,
+                            Colors.white70)
+                    ]))
+          ]));
   Widget tile(int t, {double w = 46}) => ivory(
       t >= 104 ? '★' : '${rules.n(t)}',
       const [
@@ -894,9 +996,20 @@ class _GameState extends State<Game> {
               ]))
         ]));
     if (offset == 3 || pile.isEmpty) return chip;
-    return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [chip, const SizedBox(width: 6), tile(pile.last, w: 32)]);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      chip,
+      const SizedBox(width: 6),
+      AnimatedSwitcher(
+          duration: const Duration(milliseconds: 155),
+          transitionBuilder: (child, animation) => SlideTransition(
+              position:
+                  Tween<Offset>(begin: const Offset(-.3, 0), end: Offset.zero)
+                      .animate(CurvedAnimation(
+                          parent: animation, curve: Curves.easeOut)),
+              child: FadeTransition(opacity: animation, child: child)),
+          child: KeyedSubtree(
+              key: ValueKey(pile.last), child: tile(pile.last, w: 32)))
+    ]);
   }
 
   void help() {
@@ -1115,11 +1228,20 @@ class _GameState extends State<Game> {
         (s['taken'] == null || tiles.contains(s['taken'])) &&
         (isPair
             ? (mode == 0
-                ? parts.length >= 5
+                ? parts.length >= (s['pairsMin'] ?? 5)
                 : mode == 2 || s['opened'].contains(2))
-            : mode != 2 && (mode != 0 || pts >= 101));
+            : mode != 2 &&
+                (mode != 0 ||
+                    pts >= (s['seriesMin'] ?? 101) ||
+                    groups.isEmpty && tiles.length == hand.length - 1));
     final privateGroups = !classic && drafts.isNotEmpty;
-    final notice = status == 'Sıra sende' && privateGroups ? '' : status;
+    final notice = s['progressive'] == true &&
+            mode == 0 &&
+            (status == 'Sıra sende' || status == '')
+        ? 'Açılış ${s["seriesMin"] ?? 101} • ${s["pairsMin"] ?? 5} çift'
+        : status == 'Sıra sende' && privateGroups
+            ? ''
+            : status;
     return Column(children: [
       SizedBox(
           height: 32,
@@ -1245,6 +1367,10 @@ class _GameState extends State<Game> {
                                             trailing: Text(
                                                 s['scores'][seat].toString()))
                                     ]))),
+                  if (online && wallet['v'] == 2) ...[
+                    button('Sonuçlar', scoresSheet),
+                    button('Tekrar oyna', () => clubAction('again'), true),
+                  ],
                   button('Lobi', leave, true)
                 ] else ...[
                   if (turn && s['taken'] != null)
@@ -1265,6 +1391,11 @@ class _GameState extends State<Game> {
                     if (acting && parts.isNotEmpty && (ids.isEmpty || whole))
                       button(isPair ? 'Çift aç' : 'Per aç',
                           () => openGroups(parts), ready),
+                    if (acting &&
+                        mode != 0 &&
+                        ids.length == 1 &&
+                        groups.any((g) => List<int>.from(g).any(rules.joker)))
+                      button('Okey al', exchangeJoker),
                     if (acting && mode != 0 && ids.length == 1)
                       button('İşle', () => move('işle'), true),
                   ],
@@ -1293,9 +1424,27 @@ class _GameState extends State<Game> {
                   tooltip: 'Nasıl oynanır?',
                   onPressed: help,
                   icon: const Icon(Icons.help_outline, color: gold)),
-              label(classic ? 'KLASİK' : '101 OKEY', 17, gold),
+              if (online && wallet['v'] == 2)
+                countdown(wallet['deadline'])
+              else
+                label(classic ? 'KLASİK' : '101 OKEY', 17, gold),
               const Spacer(),
-              if (online) label(room),
+              if (online && wallet['v'] == 2) ...[
+                if (wallet['options']['chat'] == true)
+                  IconButton(
+                      tooltip: 'Sohbet',
+                      onPressed: chatSheet,
+                      icon: Icon(
+                          (wallet['messages'] as List).isEmpty
+                              ? Icons.chat_outlined
+                              : Icons.mark_chat_unread,
+                          color: gold)),
+                TextButton(
+                    onPressed: scoresSheet,
+                    child: Text(
+                        '${wallet["round"]}/${wallet["options"]["rounds"]}')),
+              ] else if (online)
+                label(room),
               IconButton(
                   tooltip: 'Masa rengi',
                   onPressed: () => changeStyle((style + 1) % 3),

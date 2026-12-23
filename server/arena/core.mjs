@@ -43,6 +43,7 @@ export async function dispatch(db,who,b,now=Date.now()){
      row.status=b.approve?'Onaylandı':'Reddedildi';
      if(b.approve){
        await credit(row.id,row.amount);
+       await put('movement:'+row.id+':'+now+':'+uid(),{time:now,delta:row.amount,value:await balance(row.id),reason:'Onay'});
        totals.issued+=row.amount;
        await put('totals',totals);
      }

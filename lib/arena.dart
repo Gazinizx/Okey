@@ -24,7 +24,50 @@ class ArenaClient {
     return StateMap.from(body);
   }
 
-  void close() => http.close(force: true);
+  WebSocket? _socket;
+  String? _game;
+  bool get connected => _socket?.readyState == WebSocket.open;
+  Future<void> listen(String game, String key, void Function() refresh) async {
+    if (_game == game) return;
+    disconnect();
+    _game = game;
+    try {
+      final ws = await WebSocket.connect(
+              'wss://sedir-okey-arena.y7923934.workers.dev/events?game=$game',
+              headers: {'Authorization': 'Bearer $key'},
+              customClient: http)
+          .timeout(const Duration(seconds: 8));
+      if (_game != game) {
+        ws.close();
+        return;
+      }
+      _socket = ws;
+      ws.pingInterval = const Duration(seconds: 22);
+      void lost() {
+        if (identical(ws, _socket)) {
+          _socket = null;
+          _game = null;
+        }
+      }
+
+      ws.listen((_) => refresh(),
+          onError: (_) => lost(), onDone: lost, cancelOnError: true);
+      refresh();
+    } catch (_) {
+      if (_game == game) _game = null;
+    }
+  }
+
+  void disconnect() {
+    _game = null;
+    _socket?.close();
+    _socket = null;
+  }
+
+  void close() {
+    disconnect();
+    http.close(force: true);
+  }
 }
 
 class ArenaError implements Exception {

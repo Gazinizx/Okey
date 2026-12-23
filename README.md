@@ -2,9 +2,11 @@
 
 İki rafta toplam 30 yuva var. Taşları kendin diz. Yalnızca kendi oluşturduğun gruplar sayılır. İstediğin taşları seçip **Per yap** veya **Çift yap** ile ayrı gruplar oluşturabilirsin. Özel grubu kaldırmak için üzerine dokun. **Per aç** ya da **Çift aç** ile onayladığında gruplar aynı şekilde masaya yerleşir.
 
-Flutter 3.29.3 ve Android SDK 35 ile yatay oynanan, tek ellik Okey.
+Flutter 3.29.3 ve Android SDK 35 ile yatay oynanan, klasik Okey ve 101 Okey.
 
-- Botlarla anında başla veya Arkadaşlarla bölümünden masa kur. Diğer üç oyuncu sekiz haneli kodu girer. Aynı cihazda son masaya aynı kodla dönülebilir. Odalar kurulduktan iki saat sonra silinir.
+- Botlarla çevrimdışı oyna veya hesabınla Çok oyunculu bölümüne gir. Hemen oyna uygun bir masaya yerleştirir. Salon seç ile masaları inceleyebilir, Masa kur ile herkese açık, şifreli veya davetli masa oluşturabilirsin.
+- Tekli veya eşli oynayabilir, 1, 3, 5, 7 veya 11 el ve 15, 30 veya 45 saniye seçebilirsin. Katlamalı 101 masalarında sonraki açılışın önceki açılışı geçmesi gerekir. Eşler karşılıklı oturur. Maçın sonunda en düşük toplam puan kazanır. Takımın net ödülü iki oyuncu arasında paylaşılır.
+- Arkadaşlar bölümünde oyuncu ara, davet gönder veya sekiz haneli masa koduyla katıl. Masanın sahibi sohbeti kapatabilir. Sıralamalar haftalık ve aylık galibiyetleri gösterir.
 - Dağıtan ilk taşı atar. Sonraki oyuncu ortadan veya soldan çeker. Taşa dokunarak seç, sağ kutuya sürükleyerek at. İki rafta taşların yerleri değiştirilebilir.
 - Klasikte son taşı atınca dört renkli gruplar, aynı renk sıralar veya yedi çift otomatik denetlenir. 12-13-1 kabul edilir.
 - 101 için her peri ayrı oluşturup Per aç düğmesine bas veya beş çiftle aç. Açmadan soldan aldıysan o taşı kullan ya da iade et. İşle seçilen taşı ilk uygun pere ekler. 13'ten sonra 1 gelmez.
@@ -22,9 +24,9 @@ node server/test.mjs
 flutter build apk --debug
 ```
 
-Node 24 kullanılır. Cloudflare Durable Object başına tek masa vardır. Sunucu hamleyi, taş sahipliğini, el sırasını ve revizyonu doğrular. Durum her oyuncuya özel filtrelenir. Dağıtım öncesinde engine.js yeniden üretilmelidir. Worker yapılandırması server/wrangler.jsonc dosyasındadır.
+Node 24 kullanılır. Cloudflare Durable Object başına tek masa vardır. Sunucu hamleyi, taş sahipliğini, el sırasını ve revizyonu doğrular. Durum her oyuncuya özel filtrelenir. Dağıtım öncesinde engine.js yeniden üretilmelidir. Çok oyunculu Worker yapılandırması server/arena/wrangler.jsonc dosyasındadır.
 
-Kapsam dışında kalanlar arasında katlamalı ve eşli masalar, okeyi masadan geri alma, turnuva ceza puanları, çevrimiçi terk eden oyuncuyu botla değiştirme ve hesap tabanlı cüzdan vardır.
+Sunucu süre dolduğunda hamleyi tamamlar. Dört tur üst üste süre aşımında maç iptal edilir. WebSocket bildirimi kesilirse uygulama sunucudan güncel durumu sorgular. Sesli sohbet ve turnuva sistemi yoktur.
 
 [Geliştirme kaynakları, beceriler ve doğrulama](docs/arastirma.md)
 
@@ -42,6 +44,8 @@ Profil hizmetinin testleri için `node server/accounts/test.mjs`, uygulamanın t
 
 [Web yönetim paneli](https://sedir-okey-arena.y7923934.workers.dev/) ilk kurulumda tek kullanımlık anahtarı doğrular. Panelin ürettiği yeni yönetici anahtarını etkinleştirmeden önce parola yöneticine kaydet. Kurulum anahtarını koda veya APK'ya ekleme. Cloudflare'da ilk kurulum için SETUP_HASH (SHA-256 özeti) ve SETUP_UNTIL (milisaniye) gerekir. İlk etkinleştirmeden sonra kurulum anahtarı geçersizdir. Yönetici çıkışı sayfadaki oturumu kapatır.
 
-Her dört kişilik çevrimiçi masa için giriş ve kesinti oranları oluşturulma anında sabitlenir. Varsayılan 100 çip girişte 400 çipten önce %5 masa, kalan 380 çipten %5 kazanan kesintisi düşer. Kazanana 361 çip aktarılır. Beklerken kesinti yapılmaz. 35 saniye bağlantısı kesilen oyuncu bekleme listesinden çıkar. Başlamış elde lobiye dönülüp Masaya dön seçilebilir. Beraberlikte veya 3 dakika geçerli hamle yapılmadığında girişler iade edilir. Yönetim panelindeki oranlar tam sayıdır. Sıfır oran kesintiyi kapatır.
+Her dört kişilik çevrimiçi masa için giriş ve kesinti oranları oluşturulma anında sabitlenir. Varsayılan 100 çip girişte 400 çipten önce %5 masa, kalan 380 çipten %5 kazanan kesintisi düşer. Kazanana 361 çip aktarılır. Beklerken kesinti yapılmaz. 35 saniye bağlantısı kesilen oyuncu bekleme listesinden çıkar. Başlamış elde lobiye dönülüp Masaya dön seçilebilir. Beraberlikte, yönetici masayı kapattığında veya art arda dört süre aşımında girişler iade edilir. Yönetim panelindeki oranlar tam sayıdır. Sıfır oran kesintiyi kapatır.
 
-Hizmet server/arena/wrangler.jsonc ile tanımlıdır. Kimlik doğrulama mevcut Profile nesnesiyle, bakiye ve masa değişiklikleri tek Arena nesnesinde atomik işlemlerle yürütülür. Güncel oyun motoru için önce dart compile js -O2 server/bridge.dart -o server/engine.js çalıştır. Yerel doğrulama komutu node server/arena/test.mjs.
+Hizmet server/arena/wrangler.jsonc ile tanımlıdır. Kimlik doğrulama mevcut Profile nesnesiyle, bakiye ve masa değişiklikleri tek Arena nesnesinde atomik işlemlerle yürütülür. Güncel oyun motoru için önce dart compile js -O2 server/bridge.dart -o server/engine.js çalıştır. Maç durumu masa başına ayrı bir Match nesnesinde saklanır. Panelde salon girişini ve iki kesintiyi ayarlayabilir, çip hareketlerini ve şikâyetleri inceleyebilirsin. Gelir dönemleri UTC esaslıdır. Kullanıcı dizini ve sıralama en fazla 500 kullanıcı kaydını tarar.
+
+Tüm testler için `bash tool/verify.sh`, Linux yazılım çizimiyle sürükleme ölçümü için ardından `bash tool/fps.sh` çalıştır. Android yayın derlemesi için `flutter build apk --release` kullan. Depodaki yapılandırma test imzası kullanır.
