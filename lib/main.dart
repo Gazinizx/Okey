@@ -47,6 +47,7 @@ class _GameState extends State<Game> {
   final http = HttpClient()..connectionTimeout = const Duration(seconds: 6);
   final selected = <int>{};
   static const columns = columnCount;
+  final rackRevision = ValueNotifier(0);
   final slots = List<int?>.filled(columns * 2, null);
   late int coins = widget.prefs.getInt('coins') ?? 1000;
   StateMap? local, board;
@@ -62,6 +63,7 @@ class _GameState extends State<Game> {
   void dispose() {
     timer?.cancel();
     http.close(force: true);
+    rackRevision.dispose();
     code.dispose();
     super.dispose();
   }
@@ -71,6 +73,7 @@ class _GameState extends State<Game> {
 
     latest = null;
     drafts.clear();
+    slotViews.clear();
     epoch++;
     setState(() {
       local = board = null;
@@ -553,11 +556,11 @@ class _GameState extends State<Game> {
     if (j < 0) return;
     final tileId = data;
     if (zone is int) {
-      if (zone != j)
-        setState(() {
-          slots[j] = slots[zone];
-          slots[zone] = tileId;
-        });
+      if (zone != j) {
+        slots[j] = slots[zone];
+        slots[zone] = tileId;
+        rackRevision.value++;
+      }
     } else if (zone == DropZone.discard && acting) {
       await move('at', tileId);
     } else if (zone == DropZone.meld && !classic) {
@@ -565,35 +568,56 @@ class _GameState extends State<Game> {
     }
   }
 
-  Widget slot(int i) {
-    final t = slots[i];
+  Widget slot(int t) {
     return SizedBox(
         width: slotWidth,
         height: 60,
-        child: t == null
-            ? null
-            : DragPiece<int>(
-                data: t,
-                face: () => tile(t),
-                onTap: () => setState(() {
-                      if (classic && !selected.contains(t)) selected.clear();
-                      pick(t);
-                    }),
-                child: Center(
-                    child: AnimatedSlide(
-                        duration: const Duration(milliseconds: 110),
-                        curve: Curves.easeOut,
-                        offset: Offset(
-                            0,
-                            selected.contains(t)
-                                ? -.14
-                                : t == latest
-                                    ? -.075
-                                    : 0),
-                        child: RepaintBoundary(child: tile(t))))));
+        child: DragPiece<int>(
+            data: t,
+            face: () => tile(t),
+            onTap: () => setState(() {
+                  if (classic && !selected.contains(t)) selected.clear();
+                  pick(t);
+                }),
+            child: Center(
+                child: AnimatedSlide(
+                    duration: const Duration(milliseconds: 110),
+                    curve: Curves.easeOut,
+                    offset: Offset(
+                        0,
+                        selected.contains(t)
+                            ? -.14
+                            : t == latest
+                                ? -.075
+                                : 0),
+                    child: RepaintBoundary(child: tile(t))))));
   }
 
+  // Opponent updates and taps should leave unaffected rack tiles mounted.
+  final slotViews = <int, ((int, bool, bool, bool), Widget)>{};
   Widget rack() {
+    final tiles = <int, Widget>{};
+    slotViews.removeWhere((id, _) => !slots.contains(id));
+    for (final id in slots.nonNulls) {
+      final appearance = (
+        rules.face(id),
+        selected.contains(id),
+        latest == id,
+        drafts.any((group) => group.contains(id))
+      );
+      final cached = slotViews[id];
+      if (cached == null || cached.$1 != appearance) {
+        slotViews[id] = (appearance, slot(id));
+      }
+      tiles[id] = slotViews[id]!.$2;
+    }
+    return ValueListenableBuilder<int>(
+      valueListenable: rackRevision,
+      builder: (_, __, ___) => rackLayout(tiles),
+    );
+  }
+
+  Widget rackLayout(Map<int, Widget> tiles) {
     final marks = drafts;
     return Container(
         decoration: BoxDecoration(
@@ -604,17 +628,16 @@ class _GameState extends State<Game> {
             ]),
         child: Stack(children: [
           const Positioned.fill(
-              child: RepaintBoundary(child: CustomPaint(painter: Timber()))),
-          Padding(
-              padding: rackPadding,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                for (int r = 0; r < 2; r++)
-                  Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        for (int i = 0; i < columns; i++) slot(r * columns + i)
-                      ]))
-              ])),
+              child: RepaintBoundary(child: StaticArt(Timber()))),
+          const SizedBox(
+              width: columns * slotWidth + 34, height: rowHeight * 2 + 4),
+          for (int i = 0; i < slots.length; i++)
+            if (slots[i] != null)
+              Positioned(
+                  key: ValueKey(slots[i]),
+                  left: rackPadding.left + (i % columns) * slotWidth,
+                  top: rackPadding.top + (i ~/ columns) * rowHeight,
+                  child: tiles[slots[i]]!),
           for (int n = 0; n < marks.length; n++)
             for (int i = 0; i < slots.length; i++)
               if (marks[n].contains(slots[i]))
@@ -1111,8 +1134,9 @@ class _GameState extends State<Game> {
         body: Stack(children: [
           Positioned.fill(
               child: RepaintBoundary(
-                  child:
-                      CustomPaint(painter: SurfaceArt(style, board == null)))),
+                  child: board == null
+                      ? CustomPaint(painter: SurfaceArt(style, true))
+                      : StaticArt(SurfaceArt(style, false)))),
           SafeArea(
               child: Center(
                   child: FittedBox(

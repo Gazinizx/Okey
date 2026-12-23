@@ -30,11 +30,11 @@ class DragPiece<T extends Object> extends StatelessWidget {
             onPointerMove: board.move,
             onPointerCancel: (e) => board.finish(e, cancel: true),
             onPointerUp: board.finish,
-            child: ValueListenableBuilder<Object?>(
-                valueListenable: board.lifted,
+            child: ValueListenableBuilder<bool>(
+                valueListenable: board.visibilityFor(data),
                 child: child,
                 builder: (_, value, child) => Visibility(
-                    visible: value != data,
+                    visible: !value,
                     maintainState: true,
                     maintainAnimation: true,
                     maintainSize: true,
@@ -62,7 +62,10 @@ class DragBoard extends StatefulWidget {
 
 class _DragBoardState extends State<DragBoard>
     with SingleTickerProviderStateMixin {
-  final lifted = ValueNotifier<Object?>(null);
+  final _hidden = <Object, ValueNotifier<bool>>{};
+  ValueNotifier<bool> visibilityFor(Object id) =>
+      _hidden.putIfAbsent(id, () => ValueNotifier(false));
+  ValueNotifier<bool>? lifted;
   final offset = ValueNotifier<Offset>(Offset.zero);
   final highlight = ValueNotifier<Rect?>(null);
   late final AnimationController settle;
@@ -76,10 +79,12 @@ class _DragBoardState extends State<DragBoard>
 
   int? pointer;
   DragPiece? piece;
-  Offset down = Offset.zero,
+  Offset grab = Offset.zero,
+      down = Offset.zero,
       origin = Offset.zero,
       from = Offset.zero,
       to = Offset.zero;
+  double travel = 0;
   Rect rack = Rect.zero, discard = Rect.zero, meld = Rect.zero;
   Widget? face;
   RenderBox get box => context.findRenderObject()! as RenderBox;
@@ -97,6 +102,8 @@ class _DragBoardState extends State<DragBoard>
     piece = source;
     down = e.position;
     origin = bounds(ctx).center;
+    grab = box.globalToLocal(down);
+    travel = 0;
     rack = bounds(widget.rack.currentContext);
     discard = bounds(widget.discard.currentContext);
     meld = bounds(widget.meld.currentContext);
@@ -135,13 +142,20 @@ class _DragBoardState extends State<DragBoard>
     if (pointer != e.pointer) return;
     if (face == null) {
       if ((e.position - down).distanceSquared < 25) return;
-      lifted.value = piece!.data;
+      lifted = visibilityFor(piece!.data)..value = true;
       setState(() => face = piece!.face());
     }
     final pt = box.globalToLocal(e.position);
     highlight.value = area(target(pt));
     // The feedback lives inside the scaled table, never in global overlay pixels.
-    offset.value = pt + const Offset(0, -17);
+    // Keep the original contact point at lift-off, then ease the tile
+    // above the fingertip without adding an animation queue or input lag.
+    if (travel < 1) {
+      final progress = ((pt - grab).distance / 44).clamp(0.0, 1.0);
+      if (progress > travel) travel = progress;
+    }
+    offset.value =
+        pt + Offset.lerp(origin - grab, const Offset(0, -17), travel)!;
   }
 
   void finish(PointerEvent e, {bool cancel = false}) {
@@ -174,7 +188,8 @@ class _DragBoardState extends State<DragBoard>
 
   void clear() {
     settle.stop();
-    lifted.value = null;
+    lifted?.value = false;
+    lifted = null;
     setState(() => face = null);
   }
 
@@ -182,7 +197,9 @@ class _DragBoardState extends State<DragBoard>
   void dispose() {
     settle.dispose();
     offset.dispose();
-    lifted.dispose();
+    for (final notifier in _hidden.values) {
+      notifier.dispose();
+    }
     highlight.dispose();
     super.dispose();
   }

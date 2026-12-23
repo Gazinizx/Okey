@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -291,3 +292,58 @@ Widget stockBack(int style) => Container(
                 end: Alignment.bottomRight,
                 colors: themes[style])),
         child: const Icon(Icons.forest_rounded, color: gold, size: 21)));
+
+// Flatten static artwork once per size/theme. A repaint boundary alone retains
+// drawing commands, which can still be replayed by the rasterizer.
+class StaticArt extends StatefulWidget {
+  const StaticArt(this.painter, {super.key});
+  final CustomPainter painter;
+  @override
+  State<StaticArt> createState() => _StaticArtState();
+}
+
+class _StaticArtState extends State<StaticArt> {
+  ui.Image? image;
+  Size? size;
+  double? scale;
+
+  @override
+  void didUpdateWidget(StaticArt oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.painter.runtimeType != oldWidget.painter.runtimeType ||
+        widget.painter.shouldRepaint(oldWidget.painter)) {
+      size = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(builder: (_, constraints) {
+      final s = constraints.biggest;
+      if (s.isEmpty) return const SizedBox.shrink();
+      final d = min(ratio, 2560 / s.longestSide);
+      if (s != size || scale != d) {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder)..scale(d);
+        widget.painter.paint(canvas, s);
+        final picture = recorder.endRecording();
+        final next =
+            picture.toImageSync((s.width * d).ceil(), (s.height * d).ceil());
+        picture.dispose();
+        image?.dispose();
+        image = next;
+        size = s;
+        scale = d;
+      }
+      return RawImage(
+          image: image, fit: BoxFit.fill, filterQuality: FilterQuality.low);
+    });
+  }
+
+  @override
+  void dispose() {
+    image?.dispose();
+    super.dispose();
+  }
+}
