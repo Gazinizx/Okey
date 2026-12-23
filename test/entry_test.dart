@@ -56,6 +56,7 @@ void main() {
         expect(t.takeException(), isNull);
       }
 
+      expect(find.text("Efsana101", findRichText: true), findsOneWidget);
       await tap('Hesap oluştur');
       await tap('Hesabımı oluştur');
       expect(api.calls, 0);

@@ -431,44 +431,35 @@ class Brand extends StatelessWidget {
       width: 370,
       height: 270,
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        SizedBox(
-            width: 210,
-            height: 108,
-            child: Stack(alignment: Alignment.center, children: [
-              for (final i in [-1, 1, 0])
-                Positioned(
-                    left: 75 + i * 58,
-                    top: i == 0 ? 4 : 18,
-                    child: Transform.rotate(
-                        angle: i * .23,
-                        child: ivory('${i + 11}', const Color(0xffb6212a), 60)))
-            ])),
-        const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text('SEDİR',
-                style: TextStyle(
-                    fontSize: 62,
-                    height: 1.1,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 6,
-                    color: Color(0xfffff4d9),
-                    shadows: [
-                      Shadow(offset: Offset(0, 4), color: Color(0xff835a2c)),
-                      Shadow(color: Colors.black87, blurRadius: 16)
-                    ]))),
+        Container(
+            width: 168,
+            height: 168,
+            decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [
+              BoxShadow(
+                  color: Colors.black54, blurRadius: 22, offset: Offset(0, 8))
+            ]),
+            child: ClipOval(
+                child: Image.asset('assets/efsana101.png',
+                    excludeFromSemantics: true,
+                    filterQuality: FilterQuality.high))),
         const SizedBox(height: 10),
         const FittedBox(
             fit: BoxFit.scaleDown,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.diamond_rounded, size: 12, color: gold),
-              Text('   O K E Y   ',
-                  style: TextStyle(
-                      color: gold,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 3)),
-              Icon(Icons.diamond_rounded, size: 12, color: gold)
-            ]))
+            child: Text.rich(
+                TextSpan(text: 'Efsana', children: [
+                  TextSpan(text: '101', style: TextStyle(color: gold))
+                ]),
+                semanticsLabel: 'Efsana101',
+                style: TextStyle(
+                    fontSize: 60,
+                    height: 1.12,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -1.5,
+                    color: Color(0xfffff4d9),
+                    shadows: [
+                      Shadow(offset: Offset(0, 3), color: Color(0xff744327)),
+                      Shadow(color: Colors.black87, blurRadius: 14)
+                    ])))
       ]));
 }
 

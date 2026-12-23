@@ -1,10 +1,10 @@
-export const html=`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sedir Okey · Yönetim</title>
+export const html=`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Efsana101 · Yönetim</title>
 <style nonce="NONCE">
 *{box-sizing:border-box}body{margin:auto;background:radial-gradient(ellipse at top left,#144642,#081722 58%) fixed;color:#f4faf6;font:16px/1.5 system-ui;max-width:1100px;padding:3vw 5vw;min-height:100vh}
 header,article,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #ffffff20;padding-bottom:16px}b,small{color:#f6cf8d}header b{letter-spacing:4px}section{padding:24px;margin:20px 0;border:1px solid #ffffff24;background:#0e2430ed;border-radius:20px}
 button,input{border:1px solid #ffffff32;color:#fff;background:#081d26;font:inherit;border-radius:10px;padding:10px 14px;max-width:100%}button{cursor:pointer;background:#f5cd89;color:#132632;font-weight:700}button:hover{filter:brightness(1.15)}button.alt{background:#1f3c47;color:white}button:disabled{opacity:.55}h2{margin:0 0 14px;font-size:21px}p,label{color:#c6d8db}article{padding:12px 0;border-top:1px solid #ffffff20}article span,.grow{flex:1;min-width:166px}label input{display:block;width:145px}#login{max-width:480px;margin:12vh auto}#login input{display:block;width:100%;margin:16px 0}#message{color:#ffd192;overflow-wrap:anywhere}#summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0}#summary div{background:#ffffff0c;padding:16px;border-radius:15px}#summary strong{display:block;font-size:26px}code{user-select:all;overflow-wrap:anywhere;color:#9eeed1}small{display:block} [hidden]{display:none!important}
 </style>
-<header><b>♠ SEDİR OKEY</b><span>Yönetim paneli</span><button class="alt" id="exit" hidden>Çıkış</button></header>
+<header><b>♛ Efsana101</b><span>Yönetim paneli</span><button class="alt" id="exit" hidden>Çıkış</button></header>
 <div id="message" role="status"></div>
 <section id="login"><h2>Yönetici girişi</h2><label>Yönetici veya ilk kurulum anahtarı<input type="password" id="key" autocomplete="off"></label><button id="enter">Giriş yap</button>
 <div id="setup" hidden><p>Yeni yönetici anahtarını güvenli bir yere kaydet. Bu ekran kapandığında tekrar gösterilmez.</p><code id="newkey"></code><p><button id="activate">Kaydettim, etkinleştir</button></p></div></section>
