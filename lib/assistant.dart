@@ -62,3 +62,42 @@ List<int> arranged(Rules r, List<int> group) {
       fixed.firstWhere((t) => r.n(t) == i, orElse: () => jokers.removeLast())
   ];
 }
+
+// Count only contiguous runs on the same shelf. Prefer a longer single
+// meld to several shorter ones when both arrangements score equally.
+List<List<int>> rackMelds(Rules rules, List<int?> slots, {bool pairs = false}) {
+  final result = <List<int>>[];
+  for (int base = 0; base < slots.length; base += 12) {
+    final best = List.filled(13, 0);
+    final end = List.generate(12, (i) => i);
+    for (int i = 11; i >= 0; i--) {
+      final tiles = <int>[];
+      for (int j = i; j < 12; j++) {
+        final t = slots[base + j];
+        if (t == null) break;
+        tiles.add(t);
+        if (pairs ? tiles.length != 2 : tiles.length < 3) continue;
+        final score = rules.score(tiles);
+        if (score < 0) continue;
+        final value = (pairs ? 1 : score) + best[j + 1];
+        if (value >= best[i]) {
+          best[i] = value;
+          end[i] = j + 1;
+        }
+      }
+      if (best[i + 1] > best[i]) {
+        best[i] = best[i + 1];
+        end[i] = i;
+      }
+    }
+    for (int i = 0; i < 12;) {
+      if (end[i] == i) {
+        i++;
+        continue;
+      }
+      result.add(slots.sublist(base + i, base + end[i]).cast<int>());
+      i = end[i];
+    }
+  }
+  return result;
+}

@@ -1,3 +1,4 @@
+import 'package:okey_game/assistant.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,64 @@ import 'package:okey_game/rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('rack boundaries, double tiles and joker', () {
+    final rules = Rules(deal(false, Random(3))..['indicator'] = 102);
+    final slots = List<int?>.filled(24, null);
+    slots.setAll(0, [0, 78, 4, null, 26, 28, 30, null, 44, 45, 10, 12, 14]);
+    expect(rackMelds(rules, slots), [
+      [0, 78, 4],
+      [26, 28, 30]
+    ]);
+    expect(rackMelds(rules, slots, pairs: true), [
+      [0, 78],
+      [44, 45]
+    ]);
+    slots.setAll(0, [0, 2, 4, 6, 8, 10]);
+    expect(rackMelds(rules, slots).first.length, 6);
+  });
+  testWidgets('separate manual runs stay private and open intact', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(
+        MaterialApp(home: Game(await SharedPreferences.getInstance())));
+    await t.tap(find.text('Oyuna başla'));
+    await t.pumpAndSettle();
+    final dynamic state = t.state(find.byType(Game));
+    state.local['indicator'] = 102;
+    state.local['hands']
+        [0] = [0, 2, 4, 6, 8, 10, 18, 20, 22, 24, 44, 46, 48, 50, 60];
+    state.slots.fillRange(0, 24, null);
+    state.update(view(state.local, 0));
+    await t.tap(find.byTooltip('Masa rengi'));
+    await t.pumpAndSettle();
+    for (final tiles in [
+      [0, 2, 4],
+      [6, 8, 10],
+      [18, 20, 22, 24],
+      [44, 46, 48, 50]
+    ]) {
+      for (final id in tiles) {
+        await t.tap(
+            find.byWidgetPredicate((w) => w is Draggable<int> && w.data == id));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.text('Per yap'));
+      await t.pumpAndSettle();
+      expect(state.local['groups'], isEmpty);
+    }
+    expect(find.text('4 per'), findsOneWidget);
+    expect(find.text('113 puan'), findsOneWidget);
+    await t.tap(find.text('Per aç'));
+    await t.pumpAndSettle();
+    expect(state.local['groups'], [
+      [0, 2, 4],
+      [6, 8, 10],
+      [18, 20, 22, 24],
+      [44, 46, 48, 50]
+    ]);
+    expect(state.local['hands'][0], [60]);
+    expect(t.takeException(), isNull);
+  });
+
   for (final classic in [true, false]) {
     test('deal & bot round $classic', () {
       final s = deal(classic, Random(5));

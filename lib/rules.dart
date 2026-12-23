@@ -170,6 +170,10 @@ class Rules {
           if (i < 0) return 'Uygun per yok';
           groups[i].add(ids.first);
         } else {
+          // Optional group lengths preserve the player's exact partition.
+          final segments = action.split(':');
+          if (segments.length > 2) return 'Geçersiz işlem';
+          action = segments.first;
           final pairs = action == 'çift';
           if (!pairs && action != 'aç') return 'Geçersiz işlem';
           if (opened == 2 && !pairs ||
@@ -179,7 +183,30 @@ class Rules {
             return 'Soldan alınan taşı kullan';
           if (pairs && opened == 0 && ids.length < 10)
             return 'En az 5 çift seç';
-          final parts = split(ids, pairs, opened == 0 && !pairs ? 101 : 0);
+          final target = opened == 0 && !pairs ? 101 : 0;
+          List<List<int>>? parts;
+          if (segments.length == 1) {
+            parts = split(ids, pairs, target);
+          } else {
+            parts = [];
+            int pos = 0, total = 0;
+            for (final entry in segments.last.split(',')) {
+              final k = int.tryParse(entry);
+              if (k == null ||
+                  k > 13 ||
+                  (pairs ? k != 2 : k < 3) ||
+                  pos + k > ids.length) return 'Geçersiz per';
+              final g = ids.sublist(pos, pos + k);
+              final points = score(g);
+              if (points < 0) return 'Geçersiz per';
+              parts.add(g);
+              total += points;
+              pos += k;
+            }
+            if (pos != ids.length) return 'Geçersiz per';
+            if (total < target)
+              return 'Açmak için ${target - total} puan eksik';
+          }
           if (parts == null)
             return opened == 0
                 ? '101 puan veya 5 çift gerekli'

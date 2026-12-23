@@ -67,6 +67,7 @@ class _GameState extends State<Game> {
     timer?.cancel();
     pairs = false;
     latest = null;
+    drafts.clear();
     epoch++;
     setState(() {
       local = board = null;
@@ -95,6 +96,7 @@ class _GameState extends State<Game> {
     for (final t in h) {
       if (!slots.contains(t)) slots[slots.indexOf(null)] = t;
     }
+    drafts.removeWhere((g) => !g.every(h.contains));
     selected.removeWhere((t) => !h.contains(t));
     if (s['winner'] != null) {
       timer?.cancel();
@@ -217,14 +219,15 @@ class _GameState extends State<Game> {
     }
   }
 
-  Future<void> move(String action, [int? t]) async {
+  Future<void> move(String action, [int? t, List<int>? exact]) async {
     if (!turn || busy) return;
     pairs = false;
-    final ids = t != null
-        ? [t]
-        : ['sol', 'çek', 'iade'].contains(action)
-            ? <int>[]
-            : selected.toList();
+    final ids = exact ??
+        (t != null
+            ? [t]
+            : ['sol', 'çek', 'iade'].contains(action)
+                ? <int>[]
+                : selected.toList());
     if (online) {
       await request('move', action, ids);
       return;
@@ -510,7 +513,9 @@ class _GameState extends State<Game> {
         Color(0xffd67700)
       ][rules.c(t)],
       w,
-      selected: selected.contains(t) || t == latest && hand.contains(t),
+      selected: selected.contains(t) ||
+          drafts.any((g) => g.contains(t)) ||
+          t == latest && hand.contains(t),
       wild: rules.joker(t));
   Widget slot(int i) {
     final t = slots[i];
@@ -558,7 +563,7 @@ class _GameState extends State<Game> {
                               pairs = false;
                               if (classic && !selected.contains(t))
                                 selected.clear();
-                              if (!selected.add(t)) selected.remove(t);
+                              pick(t);
                             },
                           ),
                           child: AnimatedSlide(
@@ -578,27 +583,60 @@ class _GameState extends State<Game> {
             ));
   }
 
-  Widget rack() => Container(
-      decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: const [
-            BoxShadow(
-                color: Colors.black54, blurRadius: 12, offset: Offset(0, 6))
-          ]),
-      child: Stack(children: [
-        const Positioned.fill(
-            child: RepaintBoundary(child: CustomPaint(painter: Timber()))),
-        Padding(
-            padding: const EdgeInsets.fromLTRB(17, 3, 17, 1),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (int r = 0; r < 2; r++)
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      for (int i = 0; i < 12; i++) slot(r * 12 + i)
-                    ]))
-            ]))
-      ]));
+  Widget rack() {
+    final marks = drafts.isNotEmpty
+        ? drafts
+        : selected.isEmpty
+            ? rackMelds(rules, slots, pairs: !classic && s['opened'][p] == 2)
+            : <List<int>>[];
+    return Container(
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: const [
+              BoxShadow(
+                  color: Colors.black54, blurRadius: 12, offset: Offset(0, 6))
+            ]),
+        child: Stack(children: [
+          const Positioned.fill(
+              child: RepaintBoundary(child: CustomPaint(painter: Timber()))),
+          Padding(
+              padding: const EdgeInsets.fromLTRB(17, 3, 17, 1),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (int r = 0; r < 2; r++)
+                  Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (int i = 0; i < 12; i++) slot(r * 12 + i)
+                      ]))
+              ])),
+          for (int n = 0; n < marks.length; n++)
+            for (int i = 0; i < 24; i++)
+              if (marks[n].contains(slots[i]))
+                Positioned(
+                    left: 17 +
+                        (i % 12) * 55.0 +
+                        (i % 12 == 0 || !marks[n].contains(slots[i - 1])
+                            ? 5
+                            : 0),
+                    top: 64 + (i ~/ 12) * 66.0,
+                    width: 55.0 -
+                        (i % 12 == 0 || !marks[n].contains(slots[i - 1])
+                            ? 5
+                            : 0) -
+                        (i % 12 == 11 || !marks[n].contains(slots[i + 1])
+                            ? 5
+                            : 0),
+                    height: 3,
+                    child: IgnorePointer(
+                        child: ColoredBox(
+                            color: [
+                      const Color(0xff60ebbd),
+                      gold,
+                      const Color(0xff8fcdff)
+                    ][n % 3])))
+        ]));
+  }
+
   Widget opponent(int offset) {
     final seat = (p + offset) % 4;
     final pile = s['piles'][seat];
@@ -652,7 +690,7 @@ class _GameState extends State<Game> {
                 classic
                     ? '14 taşını perlere veya yedi çifte tamamla. 12-13-1 serisi geçerlidir. Fazla taşı attığında el otomatik denetlenir.'
                     : 'Toplamı en az 101 olan perlerin hepsini seç ve Per aç düğmesine bas. Alternatif olarak en az beş çift aç. 13’ten 1’e dönülmez. Açmadan soldan aldığın taşı açılışta kullan veya iade et. İşle düğmesi tek taşı ilk uygun pere ekler. Deste biterse en düşük puan kazanır. Açmayan 202, açan elindeki sayıların toplamını alır. Elde kalan okey 101 puan, çift açanın cezası iki kattır.',
-                'Per bul veya Çift bul ile öneri al. Seçimini kontrol edip Per aç veya Çift aç ile onayla. Ortadaki alana taş sürükleyerek de seçim yapabilirsin. Kapalı taşı doğrudan rafa sürükleyebilirsin. Sol oyuncunun son taşına dokunarak onu alabilir veya ortadan çekebilirsin. Atmak için taşı sağdaki kutuya bırak.',
+                'Yan yana dizilen perler rafta sayılır. Taşları seçip Per yap ile tek tek ayır. Kilitli gruplar yalnızca sende görünür. Bir gruba dokunarak grubu kaldır. Taşların altında görünen çizgiler perleri gösterir. Per bul veya Çift bul ile öneri al. Seçimini kontrol edip Per aç veya Çift aç ile onayla. Ortadaki alana taş sürükleyerek de seçim yapabilirsin. Kapalı taşı doğrudan rafa sürükleyebilirsin. Sol oyuncunun son taşına dokunarak onu alabilir veya ortadan çekebilirsin. Atmak için taşı sağdaki kutuya bırak.',
               ].join('\n\n')),
               actions: [
                 TextButton(
@@ -820,32 +858,78 @@ class _GameState extends State<Game> {
     });
   }
 
+  final drafts = <List<int>>[];
+  void pick(int t, {bool toggle = true}) {
+    pairs = false;
+    drafts.removeWhere((g) => g.contains(t));
+    if (!selected.add(t) && toggle) selected.remove(t);
+    if (turn) status = 'Sıra sende';
+  }
+
+  void saveGroup() {
+    final g = selected.toList();
+    if (rules.score(g) < 0) {
+      setState(() => status = 'Geçersiz per');
+      return;
+    }
+    if (drafts.isNotEmpty && (drafts.first.length == 2) != (g.length == 2)) {
+      setState(() => status = 'Çift ve seri ayrı açılır');
+      return;
+    }
+    setState(() {
+      drafts.add(g);
+      selected.clear();
+      pairs = false;
+      status = '';
+    });
+    HapticFeedback.selectionClick();
+  }
+
+  void openGroups(List<List<int>> parts) {
+    if (parts.isEmpty) return;
+    final command = parts.first.length == 2 ? 'çift' : 'aç';
+    move('$command:${parts.map((g) => g.length).join(",")}', null,
+        parts.expand((g) => g).toList());
+  }
+
   Widget centre() {
     final groups = s['groups'] as List;
     final ids = selected.toList();
-    final preview = !classic && ids.isNotEmpty;
     final mode = s['opened'][p];
-    final threshold = mode == 0 ? 101 : 0;
-    final runs = preview && !pairs
-        ? (rules.split(ids, false, threshold) ?? rules.split(ids, false, 0))
-        : null;
-    final doubles =
-        preview && (pairs || runs == null) ? rules.split(ids, true, 0) : null;
-    final parts = doubles ?? runs;
-    final pts = runs?.fold<int>(0, (total, g) => total + rules.score(g)) ?? 0;
-    final valid = parts != null &&
-        ids.length < hand.length &&
-        (s['taken'] == null || ids.contains(s['taken'])) &&
-        (doubles != null
+    final grouping = !classic && ids.length >= 2;
+    final direct = grouping && rules.score(ids) >= 0;
+    final chosen = direct
+        ? <List<int>>[ids]
+        : grouping
+            ? (pairs
+                ? rules.split(ids, true, 0)
+                : rules.split(
+                        ids, false, mode == 0 && drafts.isEmpty ? 101 : 0) ??
+                    rules.split(ids, false, 0) ??
+                    rules.split(ids, true, 0))
+            : null;
+    final compatible = chosen != null &&
+        (drafts.isEmpty ||
+            (drafts.first.length == 2) == (chosen.first.length == 2));
+    final auto = drafts.isEmpty && ids.isEmpty;
+    final laid = rackMelds(rules, slots, pairs: !classic && mode == 2);
+    final parts = auto ? laid : [...drafts, if (compatible) ...chosen];
+    final isPair = parts.isNotEmpty && parts.first.length == 2;
+    final pts = parts.fold<int>(0, (sum, g) => sum + rules.score(g));
+    final tiles = parts.expand((g) => g).toList();
+    final ready = parts.isNotEmpty &&
+        tiles.length < hand.length &&
+        (s['taken'] == null || tiles.contains(s['taken'])) &&
+        (isPair
             ? (mode == 0
-                ? doubles.length >= 5
+                ? parts.length >= 5
                 : mode == 2 || s['opened'].contains(2))
-            : mode != 2 && pts >= threshold);
-    final caption = parts == null
-        ? ''
-        : doubles != null
-            ? '${doubles.length} çift'
-            : '$pts puan';
+            : mode != 2 && (mode != 0 || pts >= 101));
+    final count = parts.isEmpty && drafts.isEmpty ? laid : parts;
+    final pairCount = count.isNotEmpty && count.first.length == 2;
+    final sum = count.fold<int>(0, (v, g) => v + rules.score(g));
+    final privateGroups = !classic && !auto && parts.isNotEmpty;
+    final notice = status == 'Sıra sende' && privateGroups ? '' : status;
     return Column(children: [
       SizedBox(
           height: 32,
@@ -855,20 +939,33 @@ class _GameState extends State<Game> {
                   onTap: zoom,
                   child: Row(children: [
                     const Icon(Icons.zoom_out_map, size: 17, color: gold),
-                    const SizedBox(width: 6),
-                    fit('AÇILAN PERLER', 11, gold)
+                    const SizedBox(width: 5),
+                    fit('AÇILAN PERLER', 11, gold),
+                    label('  ${groups.length}', 12, gold)
                   ])),
-            Expanded(child: Center(child: fit(status, 14))),
-            if (caption.isNotEmpty)
-              fit(caption, 15, valid ? const Color(0xff89ffd2) : gold)
+            Expanded(child: Center(child: fit(notice, 14))),
+            Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: well(radius: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (privateGroups)
+                    const Padding(
+                        padding: EdgeInsets.only(right: 5),
+                        child: Icon(Icons.lock_outline, size: 13, color: gold)),
+                  label('${count.length} ${pairCount ? "çift" : "per"}', 13,
+                      gold),
+                  if (!classic && !pairCount) ...[
+                    const SizedBox(width: 9),
+                    label('$sum puan', 13,
+                        ready ? const Color(0xff89ffd2) : Colors.white)
+                  ]
+                ]))
           ])),
       Expanded(
           child: DragTarget<int>(
               onWillAcceptWithDetails: (_) => !classic,
-              onAcceptWithDetails: (d) => setState(() {
-                    selected.add(d.data);
-                    pairs = false;
-                  }),
+              onAcceptWithDetails: (d) =>
+                  setState(() => pick(d.data, toggle: false)),
               builder: (_, a, b) {
                 if (classic)
                   return Row(
@@ -881,11 +978,65 @@ class _GameState extends State<Game> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                             color: a.isEmpty ? Colors.white12 : gold)),
-                    child: groups.isNotEmpty
-                        ? spread(groups, 24)
-                        : parts != null
-                            ? Center(child: spread(parts, 26))
-                            : const SizedBox.expand());
+                    child: Column(children: [
+                      if (groups.isNotEmpty)
+                        Expanded(
+                            child: spread(groups, privateGroups ? 19 : 24)),
+                      if (privateGroups)
+                        Expanded(
+                            child: Container(
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                    color: Colors.black12,
+                                    borderRadius: BorderRadius.circular(10)),
+                                child: Center(
+                                    child: SingleChildScrollView(
+                                        child: Wrap(
+                                            alignment: WrapAlignment.center,
+                                            spacing: 5,
+                                            runSpacing: 4,
+                                            children: [
+                                      for (final g in parts)
+                                        GestureDetector(
+                                            onTap: () => setState(() {
+                                                  if (!drafts.remove(g)) {
+                                                    selected.removeAll(g);
+                                                    pairs = isPair;
+                                                  }
+                                                }),
+                                            child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 3),
+                                                decoration: BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            7),
+                                                    border: Border.all(
+                                                        color: drafts
+                                                                .contains(g)
+                                                            ? gold
+                                                            : Colors.white24)),
+                                                child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      group(
+                                                          g,
+                                                          groups.isEmpty
+                                                              ? 24
+                                                              : 19),
+                                                      if (!isPair)
+                                                        label(
+                                                            ' ${rules.score(g)} ',
+                                                            12,
+                                                            gold),
+                                                      const Icon(Icons.close,
+                                                          size: 14,
+                                                          color: Colors.white70)
+                                                    ])))
+                                    ])))))
+                    ]));
               })),
       SizedBox(
           height: 49,
@@ -909,31 +1060,33 @@ class _GameState extends State<Game> {
                                     ]))),
                   button('Lobi', leave, true)
                 ] else ...[
-                  if (!classic && selected.isNotEmpty)
-                    button(
-                        'Temizle',
-                        () => setState(() {
-                              selected.clear();
-                              pairs = false;
-                            })),
                   if (turn && s['taken'] != null)
                     button('İade', () => move('iade')),
                   if (!classic) ...[
-                    if (!preview && acting) ...[
-                      button('Per bul', () => hint(false)),
-                      button('Çift bul', () => hint(true))
+                    if (!auto)
+                      button(
+                          'Temizle',
+                          () => setState(() {
+                                selected.clear();
+                                drafts.clear();
+                                pairs = false;
+                                status = '';
+                              })),
+                    if (auto) ...[
+                      if (mode != 2) button('Per bul', () => hint(false)),
+                      if (mode != 1 || s['opened'].contains(2))
+                        button('Çift bul', () => hint(true)),
                     ],
-                    if (preview && acting && ids.length >= 2) ...[
-                      if (doubles == null)
-                        button('Per aç', () => move('aç'),
-                            valid && runs != null && acting),
-                      if (runs == null)
-                        button('Çift aç', () => move('çift'),
-                            valid && doubles != null && acting)
-                    ],
+                    if (direct && compatible)
+                      button(ids.length == 2 ? 'Çift yap' : 'Per yap',
+                          saveGroup, true),
+                    if (acting &&
+                        parts.isNotEmpty &&
+                        (auto ? ready : ids.isEmpty || compatible))
+                      button(isPair ? 'Çift aç' : 'Per aç',
+                          () => openGroups(parts), ready),
                     if (acting && mode != 0 && ids.length == 1)
-                      button('İşle', () => move('işle'),
-                          ids.length == 1 && acting),
+                      button('İşle', () => move('işle'), true),
                   ],
                 ]
               ])))

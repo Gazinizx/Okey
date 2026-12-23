@@ -1,5 +1,7 @@
 # Sedir Okey
 
+101 masasında yan yana dizilen geçerli perler otomatik sayılır. İstediğin taşları seçip **Per yap** veya **Çift yap** ile ayrı gruplar oluşturabilirsin. Özel grubu kaldırmak için üzerine dokun. **Per aç** ya da **Çift aç** ile onayladığında gruplar aynı şekilde masaya yerleşir.
+
 Flutter 3.29.3 ve Android SDK 35 ile yatay oynanan, tek ellik Okey.
 
 - Botlarla anında başla veya Arkadaşlarla bölümünden masa kur. Diğer üç oyuncu sekiz haneli kodu girer. Aynı cihazda son masaya aynı kodla dönülebilir. Odalar kurulduktan iki saat sonra silinir.

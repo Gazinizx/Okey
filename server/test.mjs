@@ -38,3 +38,19 @@ for(const classic of [true,false]){
  await table.alarm();
 }
 console.log('OK');
+const state=JSON.parse(okeyMove(JSON.stringify({classic:false,p:0}))).state;
+state.indicator=102;
+const ids=[0,2,4,6,8,10,18,20,22,24,44,46,48,50];
+state.hands[0]=[...ids,8+52];
+function custom(action,tiles=ids){
+ return JSON.parse(okeyMove(JSON.stringify({state,p:0,action,ids:tiles})));
+}
+for(const invalid of [custom('aç:3,3,4'),custom('aç:3,3,4,4',[0,...ids.slice(0,-1)]),custom('aç:3,3',ids.slice(0,6)),custom('aç:2,4,4,4')]){
+ assert.ok(invalid.error);
+ assert.deepEqual(invalid.state.hands,state.hands);
+ assert.deepEqual(invalid.view.groups,[]);
+}
+const opened=custom('aç:3,3,4,4');
+assert.equal(opened.error,null);
+assert.deepEqual(opened.view.groups.map(g=>g.length),[3,3,4,4]);
+console.log('Manual opening verified');
