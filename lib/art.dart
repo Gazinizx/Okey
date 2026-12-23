@@ -275,3 +275,56 @@ Widget ivory(String face, Color color, double w,
                       BoxShadow(offset: Offset(0, 1), color: Colors.white)
                     ]))
         ]));
+
+class Inlay extends CustomPainter {
+  const Inlay();
+  @override
+  bool shouldRepaint(Inlay old) => false;
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..strokeWidth = .65
+      ..color = const Color(0x18ffffff);
+    for (double x = 24; x < s.width; x += 24)
+      c.drawLine(Offset(x, 0), Offset(x, s.height), p);
+    for (double y = 20; y < s.height; y += 20)
+      c.drawLine(Offset(0, y), Offset(s.width, y), p);
+    final centre = s.center(Offset.zero);
+    p.style = PaintingStyle.stroke;
+    p.color = const Color(0x25ffdf9e);
+    for (final r in [36.0, 39.0]) c.drawCircle(centre, r, p);
+    for (final sign in [-1, 1]) {
+      c.drawLine(
+          centre + Offset(sign * 47.0, 0), centre + Offset(sign * 120.0, 0), p);
+      final x = centre.dx + sign * 127;
+      c.drawPath(
+          Path()
+            ..moveTo(x - 4, centre.dy)
+            ..relativeLineTo(4, -4)
+            ..relativeLineTo(4, 4)
+            ..relativeLineTo(-4, 4)
+            ..close(),
+          p);
+    }
+  }
+}
+
+Widget stockBack(int style) => Container(
+    width: 39,
+    height: 48,
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        color: const Color(0xffffecc7),
+        border: Border.all(color: const Color(0xffb59464)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black45, offset: Offset(0, 2), blurRadius: 2)
+        ]),
+    child: DecoratedBox(
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(3),
+            gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: themes[style])),
+        child: const Icon(Icons.forest_rounded, color: gold, size: 21)));

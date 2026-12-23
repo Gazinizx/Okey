@@ -72,6 +72,51 @@ void main() {
     expect(g.play(0, 'çift', List.generate(10, (i) => i)), isNull);
     expect(s['groups'].length, 5);
   });
+  testWidgets('101 preview, confirm and inspect table', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+        MaterialApp(home: Game(await SharedPreferences.getInstance())));
+    await tester.tap(find.text('Oyuna başla'));
+    await tester.pumpAndSettle();
+    final dynamic state = tester.state(find.byType(Game));
+    state.local['indicator'] = 102;
+    state.local['hands'][0] = [
+      18,
+      20,
+      22,
+      24,
+      44,
+      46,
+      48,
+      50,
+      70,
+      72,
+      74,
+      76,
+      0,
+      2,
+      6,
+      8,
+      14,
+      28,
+      32,
+      66,
+      82,
+      92
+    ];
+    state.update(view(state.local, 0));
+    await tester.tap(find.text('Per bul'));
+    await tester.pumpAndSettle();
+    expect(find.text('Açmaya hazır'), findsOneWidget);
+    expect(state.local['groups'], isEmpty);
+    await tester.tap(find.text('Per aç'));
+    await tester.pumpAndSettle();
+    expect(state.local['opened'][0], 1);
+    await tester.tap(find.text('AÇILAN PERLER'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Açılan perler'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   for (final size in [
     const Size(568, 320),
     const Size(915, 412),
@@ -117,7 +162,9 @@ void main() {
       for (int i = 0; i < 3; i++) {
         await tester.pump(const Duration(milliseconds: 600));
       }
-      await tester.tap(find.textContaining('Çek  •'));
+      final from = find.textContaining('Çek  •');
+      await tester.drag(
+          from, tester.getCenter(tiles.first) - tester.getCenter(from));
       await tester.pumpAndSettle();
       expect(tiles, findsNWidgets(15));
       expect(tester.takeException(), isNull);
