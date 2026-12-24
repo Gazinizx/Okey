@@ -1,4 +1,5 @@
 import '../engine.js';
+import {backup,recover} from './recovery.mjs';
 import {club,expire,settle} from './club.mjs';
 export {Match} from './match.mjs';
 import {dispatch} from './core.mjs';
@@ -23,6 +24,7 @@ export default {
    if(!ip||!(await env.LIMIT.limit({key:ip+path})).success)return reply({error:'Biraz bekle'},429);
    const b=socket?{op:'connect',v:2,key:req.headers.get('authorization')?.replace(/^Bearer /,''),game:new URL(req.url).searchParams.get('game')}:await req.json().catch(()=>null);
    if(typeof b?.key!=='string'||!/^[a-f0-9]{32,64}$/.test(b.key))return reply({error:'Giriş gerekli'},403);
+   const secret=b.key;
    const hash=await digest(b.key);
    delete b.key;
    if(b.v===2){
@@ -35,13 +37,20 @@ export default {
    let who;
    if(path==='/admin'){
      who={admin:true,hash};
+   }else if(b.op==='recover'){
+     who={recovery:secret};
    }else{
      const res=await env.PROFILE.get(env.PROFILE.idFromName(hash)).fetch('https://profile/',{method:'POST',body:'{"op":"login"}'});
      if(!res.ok)return reply({error:'Hesaba giriş yap'},403);
      const {id,name,avatar}=await res.json();
-     who={id,name,avatar};
+     who={id,name,avatar,...(b.op==='backup'?{secret}:{})};
    }
    const ledger=await env.ARENA.get(env.ARENA.idFromName('ledger-v1')).fetch('https://ledger/',{method:'POST',body:JSON.stringify({who,b})});
+   if(ledger.ok&&who.admin&&b.op==='watch'){
+     const result=await ledger.json();
+     if(!result.watch)return reply({error:'Oyun başlamadı'},409);
+     return env.MATCH.get(env.MATCH.idFromName(result.watch)).fetch('https://game/watch');
+   }
    if(!ledger.ok||who.admin||b.v!==2)return ledger;
    const data=await ledger.json();
    if(!data.route)return socket?reply({},403):reply(data);
@@ -67,6 +76,8 @@ export class Arena{
    try{
      const nextHash=who.admin&&b.op==='activate'&&typeof b.next==='string'&&/^[0-9a-f]{64}$/.test(b.next)?await digest(b.next):null;
      const output=await storage.transaction(async db=>{
+       if(who.recovery)return recover(db,who.recovery);
+       if(who.secret)return backup(db,who.id,who.secret);
        if(who.admin){
          const active=await db.get('admin');
          if(!active&&who.hash===this.env.SETUP_HASH&&now<Number(this.env.SETUP_UNTIL)){
@@ -76,9 +87,25 @@ export class Arena{
            }
            return {setup:true};
          }
+         const mod=active&&active!==who.hash&&who.hash===await db.get('moderator');
+         if(active&&(active===who.hash||mod)&&b.op==='watch'){
+           const r=await db.get('club:'+b.game);return {watch:r?.started?r.id:null};
+         }
+         if(mod){
+           if(!['dashboard','resolve'].includes(b.op))return {denied:true,error:'Yönetici yetkisi gerekli'};
+           const {rooms,reports}=await club(db,who,b,now);
+           return {moderator:true,rooms,reports};
+         }
          if(!active||active!==who.hash)return {error:'Yönetici anahtarı geçersiz',denied:true};
        }
        if(who.admin){
+         if(b.op==='moderator'){
+           if(b.next==='')await db.delete('moderator');
+           else if(typeof b.next==='string'&&/^[a-f0-9]{64}$/.test(b.next))await db.put('moderator',await digest(b.next));
+           else return {denied:true,error:'Anahtar geçersiz'};
+           await db.put('log:'+now+':role',{time:now,type:'Moderatör',name:b.next?'Yeni erişim':'İptal',amount:''});
+           return {roleUpdated:true};
+         }
          if(['hall','close','ban','announce','resolve','inspect'].includes(b.op)){
            const details=await club(db,who,b,now);
            if(b.op==='inspect')return details;

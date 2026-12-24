@@ -95,15 +95,23 @@ class SurfaceArt extends CustomPainter {
 }
 
 class Timber extends CustomPainter {
-  const Timber();
+  final int style;
+  const Timber([this.style = 0]);
   @override
-  bool shouldRepaint(Timber old) => false;
+  bool shouldRepaint(Timber old) => style != old.style;
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
     final rect = Offset.zero & size;
     final p = Paint();
     void gradient(Rect r, List<Color> colors) {
+      if (style != 0)
+        colors = colors
+            .map((base) => Color.lerp(
+                base,
+                style == 1 ? const Color(0xff182630) : const Color(0xff510b22),
+                style == 1 ? 0.67 : 0.48)!)
+            .toList();
       canvas.drawRect(
           r,
           Paint()

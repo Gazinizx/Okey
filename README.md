@@ -26,13 +26,13 @@ flutter build apk --debug
 
 Node 24 kullanılır. Cloudflare Durable Object başına tek masa vardır. Sunucu hamleyi, taş sahipliğini, el sırasını ve revizyonu doğrular. Durum her oyuncuya özel filtrelenir. Dağıtım öncesinde engine.js yeniden üretilmelidir. Çok oyunculu Worker yapılandırması server/arena/wrangler.jsonc dosyasındadır.
 
-Sunucu süre dolduğunda hamleyi tamamlar. Dört tur üst üste süre aşımında maç iptal edilir. WebSocket bildirimi kesilirse uygulama sunucudan güncel durumu sorgular. Sesli sohbet ve turnuva sistemi yoktur.
+Sunucu süre dolduğunda hamleyi tamamlar. Dört tur üst üste süre aşımında maç iptal edilir. WebSocket bildirimi kesilirse uygulama sunucudan güncel durumu sorgular. Süre bitince sunucudaki bot oyuncu adına hamle yapar. Oyuncu yeniden geçerli hamle yaptığında kontrol kendisine döner. Çevrimiçi ıstaka dizilimi aynı cihazda masa ve el numarasıyla eşleştirilir.
 
 [Geliştirme kaynakları, beceriler ve doğrulama](docs/arastirma.md)
 
 ## Giriş ve profil
 
-Misafir girişi çevrimdışı çalışır. Hesap oluşturduğunda verilen özel anahtarın bir kopyasını güvenli bir yerde sakla. Anahtara sahip olan kişi hesabını kullanabilir. Başka cihazda giriş için bu anahtarı kullan. Anahtarı ve kayıtlı oturumunu kaybedersen hesap kurtarma yapılamaz.
+Misafir girişi çevrimdışı çalışır. Hesap oluşturduğunda verilen özel anahtarın bir kopyasını güvenli bir yerde sakla. Anahtara sahip olan kişi hesabını kullanabilir. Başka cihazda giriş için bu anahtarı kullan. Profilinden önceden tek kullanımlık kurtarma kodu alabilirsin. Anahtarını kaybedersen kodu Giriş yap ekranındaki alana yazıp kurtarma seçeneğine dokun. Yeni kod önceki kodu iptal eder. Giriş anahtarı, kayıtlı oturum ve kurtarma kodu birlikte kaybolursa hesap geri alınamaz.
 
 Profil adı ve avatar, sedir-okey-login Worker üzerinde saklanır. Masa sunucusu bundan bağımsızdır. Bot jetonları ve masa rengi cihazda profil bazında saklanır. Çevrimiçi çipler sunucuda tutulur. Misafir eski cihaz bakiyesini kullanır. Android 6 ve sonrasında oturum anahtarı Android Keystore ile şifrelenir. Çıkış yapmak cihazda kayıtlı anahtarı siler.
 
@@ -46,6 +46,15 @@ Profil hizmetinin testleri için `node server/accounts/test.mjs`, uygulamanın t
 
 Her dört kişilik çevrimiçi masa için giriş ve kesinti oranları oluşturulma anında sabitlenir. Varsayılan 100 çip girişte 400 çipten önce %5 masa, kalan 380 çipten %5 kazanan kesintisi düşer. Kazanana 361 çip aktarılır. Beklerken kesinti yapılmaz. 35 saniye bağlantısı kesilen oyuncu bekleme listesinden çıkar. Başlamış elde lobiye dönülüp Masaya dön seçilebilir. Beraberlikte, yönetici masayı kapattığında veya art arda dört süre aşımında girişler iade edilir. Yönetim panelindeki oranlar tam sayıdır. Sıfır oran kesintiyi kapatır.
 
-Hizmet server/arena/wrangler.jsonc ile tanımlıdır. Kimlik doğrulama mevcut Profile nesnesiyle, bakiye ve masa değişiklikleri tek Arena nesnesinde atomik işlemlerle yürütülür. Güncel oyun motoru için önce dart compile js -O2 server/bridge.dart -o server/engine.js çalıştır. Maç durumu masa başına ayrı bir Match nesnesinde saklanır. Panelde salon girişini ve iki kesintiyi ayarlayabilir, çip hareketlerini ve şikâyetleri inceleyebilirsin. Gelir dönemleri UTC esaslıdır. Kullanıcı dizini ve sıralama en fazla 500 kullanıcı kaydını tarar.
+Hizmet server/arena/wrangler.jsonc ile tanımlıdır. Kimlik doğrulama mevcut Profile nesnesiyle, bakiye ve masa değişiklikleri tek Arena nesnesinde atomik işlemlerle yürütülür. Güncel oyun motoru için önce dart compile js -O2 server/bridge.dart -o server/engine.js çalıştır. Maç durumu masa başına ayrı bir Match nesnesinde saklanır. Panelde salon girişini ve iki kesintiyi ayarlayabilir, çip hareketlerini ve şikâyetleri inceleyebilirsin. Gelir dönemleri UTC esaslıdır. Kullanıcı dizini ve sıralama kayıtları 256 kişilik sayfalarla okunur. Çevrimiçi oyuncu sayısı son 45 saniyedeki etkinlikten hesaplanır.
 
-Tüm testler için `bash tool/verify.sh`, Linux yazılım çizimiyle sürükleme ölçümü için ardından `bash tool/fps.sh` çalıştır. Android yayın derlemesi için `flutter build apk --release` kullan. Depodaki yapılandırma test imzası kullanır.
+Tüm testler için `bash tool/verify.sh`, Linux yazılım çizimiyle sürükleme ölçümü için ardından `bash tool/fps.sh` çalıştır. Android yayın derlemesi için `flutter build apk --release` kullan. Mevcut APK ile güncelleme uyumu için varsayılan derleme test imzalıdır. Mağaza derlemesinde sahibinin anahtar deposuyla EFSANA_UPLOAD_STORE, EFSANA_STORE_PASSWORD, EFSANA_KEY_ALIAS ve EFSANA_KEY_PASSWORD ortam değişkenlerini güvenli biçimde tanımlayıp `flutter build appbundle --release` kullan. Anahtarları depoya koyma. Farklı sertifikalarla imzalanmış APK'lar birbirinin üzerine yüklenemez.
+
+## 0.14 çok oyunculu özellikleri
+
+- Lobideki madalyaya dokunarak son 30 sonuç, net çip farkı ve kazanma oranını gör. Günlük giriş ödülü 10 XP verir. Günün üçüncü tamamlanmış maçı otomatik 30 XP kazandırır. İadeler bu sayılara dahil edilmez. Bronz, Gümüş, Altın ve Elmas eşikleri sırasıyla 0, 250, 800 ve 2000 XP olarak belirlenmiştir.
+- Haftalık kupa pazartesi 00.00 UTC itibarıyla başlar. İlk beş tamamlanan maçtan sonra galibiyet sayısıyla sıralamaya girersin. Bu format eleme turnuvası değildir.
+- Yönetici tek bir sınırlı moderatör anahtarı oluşturabilir veya iptal edebilir. Moderatör canlı masadaki sırayı, taş sayılarını ve puanları görür ve şikâyetleri inceleyebilir. Bakiye görüntüleme, çip onaylama, salon düzenleme ve masa kapatma yetkisi yoktur.
+- Aynı dört kişi arka arkaya birer saatten kısa aralıklarla oynar ve aynı oyuncu veya ekip dört kez kazanırsa panelde inceleme kaydı açılır. Otomatik ceza verilmez.
+- Cüzdan değişiklikleri için aynı veri deposunda UTC gününe göre dönüşümlü yedi bakiye kaydı ve ayrıca hareket geçmişi tutulur. Bu özellik harici sunucu yedeği sağlamaz.
+- `node tool/load.mjs` derlenmiş motor ve bellek içi depoyla 400 sentetik oyuncuyu 100 masada çalıştırır. Ağ ve canlı Cloudflare kapasitesini ölçmez.

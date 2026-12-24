@@ -1,7 +1,7 @@
 name: okey_game
 description: Efsana101
 publish_to: none
-version: 0.13.0+14
+version: 0.14.0+15
 environment:
   sdk: '>=3.4.0 <4.0.0'
 dependencies:

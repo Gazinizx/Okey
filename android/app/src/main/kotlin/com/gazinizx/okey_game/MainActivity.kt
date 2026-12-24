@@ -14,6 +14,14 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
+    private var pool: android.media.SoundPool? = null
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        pool?.release()
+        pool = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     @Suppress("DEPRECATION")
     override fun onResume() {
         super.onResume()
@@ -32,6 +40,17 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         val messenger = engine.dartExecutor.binaryMessenger
+        val sounds = android.media.SoundPool.Builder().setMaxStreams(3).setAudioAttributes(
+            android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+        pool = sounds
+        val tile = sounds.load(this, R.raw.tile, 1)
+        MethodChannel(messenger, "efsana/tiles").setMethodCallHandler { call, result ->
+            val draw = call.method == "draw"
+            val volume = if (draw) 0.38f else 0.52f
+            pool?.play(tile, volume, volume, 1, 0, if (draw) 1.15f else 0.95f)
+            result.success(null)
+        }
         MethodChannel(messenger, "sedir/vault", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,
             messenger.makeBackgroundTaskQueue()).setMethodCallHandler { call, result ->
             try {

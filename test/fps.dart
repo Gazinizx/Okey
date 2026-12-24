@@ -19,6 +19,7 @@ Future<void> main() async {
   state.slots.fillRange(0, 30, null);
   state.update(view(state.local, 0));
   await binding.endOfFrame;
+  await Future<void>.delayed(const Duration(milliseconds: 350));
   final RenderBox rack = state.rackKey.currentContext.findRenderObject();
   Offset point(double x) => rack.localToGlobal(Offset(x, 33));
   print(

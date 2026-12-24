@@ -24,12 +24,14 @@ class ArenaClient {
     return StateMap.from(body);
   }
 
+  int _session = 0;
   WebSocket? _socket;
   String? _game;
   bool get connected => _socket?.readyState == WebSocket.open;
   Future<void> listen(String game, String key, void Function() refresh) async {
     if (_game == game) return;
     disconnect();
+    final session = _session;
     _game = game;
     try {
       final ws = await WebSocket.connect(
@@ -37,7 +39,7 @@ class ArenaClient {
               headers: {'Authorization': 'Bearer $key'},
               customClient: http)
           .timeout(const Duration(seconds: 8));
-      if (_game != game) {
+      if (session != _session || _game != game) {
         ws.close();
         return;
       }
@@ -47,6 +49,7 @@ class ArenaClient {
         if (identical(ws, _socket)) {
           _socket = null;
           _game = null;
+          refresh();
         }
       }
 
@@ -54,11 +57,12 @@ class ArenaClient {
           onError: (_) => lost(), onDone: lost, cancelOnError: true);
       refresh();
     } catch (_) {
-      if (_game == game) _game = null;
+      if (_session == session) _game = null;
     }
   }
 
   void disconnect() {
+    _session++;
     _game = null;
     _socket?.close();
     _socket = null;

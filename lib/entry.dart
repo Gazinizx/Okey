@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'account.dart';
+import 'arena.dart';
 import 'art.dart';
 
 enum _Page { welcome, login, create, saved, lobby, profile, edit }
@@ -53,6 +54,53 @@ class _EntryState extends State<Entry> {
       _Page.edit => _Page.profile,
       _ => _Page.welcome,
     });
+  }
+
+  Future<void> recovery(bool create) async {
+    if (busy) return;
+    final value = field.text.replaceAll(RegExp(r'[\s-]'), '').toLowerCase();
+    if (!create && !RegExp(r'^[a-f0-9]{32}$').hasMatch(value)) {
+      setState(() => error = '32 karakterli kurtarma kodunu gir.');
+      return;
+    }
+    final client = ArenaClient();
+    setState(() => busy = true);
+    try {
+      final result = await client.send({
+        'op': create ? 'backup' : 'recover',
+        'key': create ? player.secret : value
+      });
+      if (!mounted) return;
+      if (create) {
+        await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                    scrollable: true,
+                    title: const Text('Tek kullanımlık kurtarma kodu'),
+                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Text(
+                          'Önceki kurtarma kodu iptal edildi. Bu kodu giriş anahtarından ayrı, güvenli bir yerde sakla.'),
+                      const SizedBox(height: 16),
+                      SelectableText(result['token'])
+                    ]),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Kapat'))
+                    ]));
+      } else {
+        field.text = result['secret'];
+        setState(() => busy = false);
+        await submit('login');
+      }
+    } catch (e) {
+      if (mounted)
+        setState(
+            () => error = e is ArenaError ? e.message : 'Bağlantı kurulamadı.');
+    } finally {
+      client.close();
+      if (mounted) setState(() => busy = false);
+    }
   }
 
   Future<void> submit(String op) async {
@@ -231,6 +279,9 @@ class _EntryState extends State<Entry> {
           title('Giriş yap'),
           note('Hesabını oluştururken aldığın anahtarı gir.'),
           input(true),
+          TextButton(
+              onPressed: () => recovery(false),
+              child: const Text('Yukarıdaki kurtarma koduyla giriş yap')),
           action('Giriş yap', Icons.login_rounded, () => submit('login'),
               primary: true),
           TextButton(
@@ -310,6 +361,9 @@ class _EntryState extends State<Entry> {
                 primary: true),
             action('Giriş anahtarını göster', Icons.key_rounded,
                 () => show(_Page.saved)),
+            TextButton(
+                onPressed: () => recovery(true),
+                child: const Text('Yeni kurtarma kodu oluştur')),
             Wrap(alignment: WrapAlignment.spaceEvenly, children: [
               TextButton(
                   onPressed: remove,

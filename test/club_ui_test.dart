@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:okey_game/main.dart';
@@ -7,7 +8,10 @@ import 'package:okey_game/rules.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeArena extends ArenaClient {
-  bool seated = false, ready = false;
+  bool seated = false, ready = false, playing = false;
+  int polls = 0;
+  @override
+  Future<void> listen(String game, String key, void Function() refresh) async {}
   final hall = {
     'id': 0,
     'entry': 100,
@@ -19,6 +23,7 @@ class FakeArena extends ArenaClient {
   @override
   Future<StateMap> send(StateMap data) async {
     if (data['op'] == 'create' || data['op'] == 'match') seated = true;
+    if (data['op'] == 'poll') polls++;
     if (data['op'] == 'cancel') seated = false;
     if (data['op'] == 'ready') ready = data['ready'];
     return {
@@ -38,8 +43,17 @@ class FakeArena extends ArenaClient {
         'code': '12345678',
         'p': 0,
         'classic': false,
-        'count': 1,
-        'names': ['Ben', '', '', ''],
+        'count': playing ? 4 : 1,
+        if (playing) ...{
+          'round': 1,
+          'scores': [0, 0, 0, 0],
+          'history': [],
+          'messages': [],
+          'deadline': DateTime.now().millisecondsSinceEpoch + 30000,
+          'auto': [false, true, false, false],
+          'state': view(deal(false, Random(31)), 0)
+        },
+        'names': playing ? ['Ben', 'Can', 'Gül', 'Ece'] : ['Ben', '', '', ''],
         'avatars': [0, 0, 0, 0],
         'players': ['id', '', '', ''],
         'owner': 'id',
@@ -81,6 +95,9 @@ void main() {
 
       await tap('Çok oyunculu');
 
+      await t.tap(find.byTooltip('Kariyer ve görevler'));
+      await t.pumpAndSettle();
+      await tap('Günlük +10 XP');
       await tap('Salon seç');
       await tap('Hemen oyna');
       await tap('Masa kur');
@@ -90,6 +107,19 @@ void main() {
       await tap('Masadan ayrıl');
       await tap('Rastgele eşleş');
       expect(api.seated, isTrue);
+      api.playing = true;
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(find.textContaining('BOT · Can'), findsOneWidget);
+      final n = api.polls;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pump();
+      expect(api.polls, greaterThan(n));
+      await t.tap(find.byTooltip('Sesi kapat'));
+      await t.pumpAndSettle();
+      expect(find.byTooltip('Sesi aç'), findsOneWidget);
+      await tap('Çık');
       await t.pumpWidget(const SizedBox());
     });
   }

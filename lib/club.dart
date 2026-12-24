@@ -23,6 +23,73 @@ extension ClubScreens on _GameState {
       decoration: BoxDecoration(
           color: Colors.black26, borderRadius: BorderRadius.circular(10)),
       child: fit(value, 13, gold));
+  Future<void> progressSheet() async {
+    final me = directory['me'] ?? {};
+    final games = me['games'] ?? 0, wins = me['wins'] ?? 0;
+    final xp = me['xp'] ?? 0;
+    final tier = xp >= 2000
+        ? 'Elmas'
+        : xp >= 800
+            ? 'Altın'
+            : xp >= 250
+                ? 'Gümüş'
+                : 'Bronz';
+    final claim = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+                scrollable: true,
+                title: Text('${widget.player.name}  ·  $tier'),
+                content: SizedBox(
+                    width: 420,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                              '$games maç   ·   $wins galibiyet   ·   %${games == 0 ? 0 : (wins * 100 / games).round()} başarı'),
+                          const SizedBox(height: 12),
+                          Text('Seviye ${xp ~/ 100 + 1}   ·   $xp XP',
+                              style: const TextStyle(color: gold)),
+                          LinearProgressIndicator(
+                              value: (xp % 100) / 100, color: gold),
+                          const SizedBox(height: 16),
+                          Text(
+                              'Günlük görev   ·   ${min(3, (me["played"] ?? 0) as int)}/3 maç   ·   +30 XP'),
+                          Text(
+                              'Haftalık kupa   ·   ${me["cup"]?["games"] ?? 0}/5 maç   ·   ${me["cup"]?["wins"] ?? 0} galibiyet'),
+                          const Divider(),
+                          const Text('Son maçların',
+                              style: TextStyle(color: gold)),
+                          if ((me['recent'] ?? []).isEmpty)
+                            const Text('Henüz sonuçlanan maçın yok.'),
+                          for (final r in me['recent'] ?? [])
+                            ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(r['title']),
+                                subtitle: Text(
+                                    '${r["classic"] ? "Klasik" : "101"}  ·  ${DateTime.fromMillisecondsSinceEpoch(r["time"]).toString().substring(0, 16)}'),
+                                trailing: Text(
+                                    '${r["delta"] > 0 ? "+" : ""}${r["delta"]} çip',
+                                    style: TextStyle(
+                                        color: r["won"]
+                                            ? Colors.tealAccent
+                                            : Colors.orangeAccent)))
+                        ])),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Kapat')),
+                  FilledButton(
+                      onPressed: me['daily'] == true
+                          ? null
+                          : () => Navigator.pop(ctx, true),
+                      child: Text(me['daily'] == true
+                          ? 'Bugünkü ödül alındı'
+                          : 'Günlük +10 XP'))
+                ]));
+    if (claim == true && mounted && game.isEmpty) await clubAction('daily');
+  }
+
   Widget clubLobby() {
     final me = directory['me'] ?? {};
     final waiting = game.isNotEmpty;
@@ -53,9 +120,14 @@ extension ClubScreens on _GameState {
                     ])),
             const Spacer(),
             if (!waiting) ...[
-              pill('${directory["online"]} çevrimiçi'),
+              IconButton(
+                  tooltip: 'Kariyer ve görevler',
+                  onPressed: progressSheet,
+                  icon: const Icon(Icons.military_tech, color: gold)),
+              Flexible(
+                  flex: 6, child: pill('${directory["online"]} çevrimiçi')),
               const SizedBox(width: 6),
-              pill('${directory["roomCount"]} masa'),
+              Flexible(flex: 4, child: pill('${directory["roomCount"]} masa')),
               const Spacer()
             ],
             if (waiting)
@@ -631,10 +703,13 @@ extension ClubScreens on _GameState {
                             Column(mainAxisSize: MainAxisSize.min, children: [
                           if (ranking) ...[
                             Wrap(children: [
-                              for (int i = 0; i < 2; i++)
-                                button(i == 0 ? 'Haftalık' : 'Aylık',
+                              for (int i = 0; i < data['ranks'].length; i++)
+                                button(['Haftalık', 'Aylık', 'Kupa'][i],
                                     () => change(() => period = i), period == i)
                             ]),
+                            if (period == 2)
+                              const Text(
+                                  'Haftanın ilk 5 maçını tamamlayanlar galibiyet sayısına göre sıralanır.'),
                             for (final u in data['ranks'][period])
                               player(u, 'rank')
                           ] else ...[

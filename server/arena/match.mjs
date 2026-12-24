@@ -8,7 +8,7 @@ function deal(m){
  const start=(m.round-1)%4;
  if(start){[s.hands[start],s.hands[0]]=[s.hands[0],s.hands[start]];s.turn=start}
  s.rev=(m.state?.rev??-1)+1;
- m.state=s;m.passes=0;
+ m.state=s;m.passes=0;m.auto=[false,false,false,false];
 }
 export function init(seed,now){
  const m={...seed,round:1,scores:[0,0,0,0],history:[],messages:[],deadline:now+seed.options.seconds*1000};
@@ -32,6 +32,7 @@ export function endHand(m,now){
 export function step(m,p,b,now){
  const s=m.state;
  if(m.winners)return false;
+ m.auto??=[false,false,false,false];
  if(now>=m.deadline){
    const seat=s.turn;
    const doMove=(action,ids=[])=>{
@@ -40,8 +41,9 @@ export function step(m,p,b,now){
      m.state=next.state;
    };
    if(s.taken!=null)doMove('iade');
-   if(!m.state.drawn)doMove('çek');
-   doMove('at',[m.state.hands[seat].at(-1)]);
+   const result=run({state:m.state,p:seat,auto:true});
+   if(result.error||result.state.rev===m.state.rev)fail('Bot hamlesi tamamlanamadı');
+   m.state=result.state;m.auto[seat]=true;
    m.passes++;
    if(m.passes>=4){m.state.winner=-1;m.winners=[];}
  }else if(b.op==='move'){
@@ -49,6 +51,7 @@ export function step(m,p,b,now){
       !b.ids.every(v=>Number.isInteger(v)&&v>=0&&v<=105))fail('Hamle güncel değil');
    const next=run({state:s,p,action:b.action,ids:b.ids});
    if(next.error)fail(next.error);
+   m.auto[p]=false;
    m.state=next.state;
    if(s.turn!==m.state.turn)m.passes=0;
  }else if(b.op==='chat'){
@@ -65,6 +68,12 @@ export function step(m,p,b,now){
 export class Match{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(req){
+   if(new URL(req.url).pathname==='/watch'){
+     const m=await this.ctx.storage.get('match');
+     if(!m)return Response.json({error:'Masa hazır değil'},{status:409});
+     return Response.json({round:m.round,turn:m.state.turn,stock:m.state.deck.length,
+       seats:m.players.map((u,i)=>({name:u.name,count:m.state.hands[i].length,score:m.scores[i],bot:!!m.auto?.[i]}))});
+   }
    if(req.headers.get('Upgrade')==='websocket'){
      const pair=new WebSocketPair();
      this.ctx.acceptWebSocket(pair[1]);
@@ -112,7 +121,7 @@ export class Match{
    const payout=m.receipt?.payout[input.id]??0;
    return {v:2,game:m.id,p,code:m.code,classic:m.classic,options:m.options,config:m.config,...quote(m.config),
      count:4,names:m.players.map(u=>u.name),avatars:m.players.map(u=>u.avatar),players:m.players.map(u=>u.id),
-     state:view,round:m.round,scores:m.scores,history:m.history,deadline:m.deadline,now,
+     auto:m.auto,state:view,round:m.round,scores:m.scores,history:m.history,deadline:m.deadline,now,
      payout,winners:m.winners,balance:input.balance+(input.receipt?0:payout),
      messages:m.messages.filter(x=>!input.blocked.includes(m.players[x.p].id))};
  }

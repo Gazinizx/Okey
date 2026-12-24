@@ -58,7 +58,34 @@ class Game extends StatefulWidget {
   State<Game> createState() => _GameState();
 }
 
-class _GameState extends State<Game> {
+class _GameState extends State<Game> with WidgetsBindingObserver {
+  late bool sounds = widget.prefs.getBool(widget.player.pref('sounds')) ?? true;
+  void click({bool draw = false}) {
+    if (sounds)
+      unawaited(const OptionalMethodChannel('efsana/tiles')
+          .invokeMethod<void>(draw ? 'draw' : 'drop')
+          .catchError((Object _) {}));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!online || !signed) return;
+    if (state == AppLifecycleState.resumed) {
+      if (busy || polling) {
+        refreshPending = true;
+        return;
+      }
+      if (board?['winner'] == null)
+        request(game.isEmpty ? 'wallet' : 'poll', null, null, true);
+    }
+  }
+
   final rng = Random.secure();
   final code = TextEditingController();
 
@@ -79,6 +106,7 @@ class _GameState extends State<Game> {
   @override
   void dispose() {
     timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     arena.close();
     rackRevision.dispose();
     code.dispose();
@@ -91,6 +119,31 @@ class _GameState extends State<Game> {
   bool refreshPending = false;
   int clockOffset = 0;
   void repaint(VoidCallback f) => setState(f);
+  String get rackStorage => widget.player.pref('rack');
+  void saveRack() {
+    if (!online || board == null || game.isEmpty || board?['winner'] != null)
+      return;
+    final saved = [
+      game,
+      '${wallet['round']}',
+      for (final id in slots) id?.toString() ?? ''
+    ];
+    if (!listEquals(saved, widget.prefs.getStringList(rackStorage)))
+      widget.prefs.setStringList(rackStorage, saved);
+  }
+
+  void restoreRack(List<int> hand) {
+    final saved = widget.prefs.getStringList(rackStorage);
+    if (saved == null ||
+        saved.length != slots.length + 2 ||
+        saved[0] != game ||
+        saved[1] != '${wallet['round']}') return;
+    for (int i = 0; i < slots.length; i++) {
+      final id = int.tryParse(saved[i + 2]);
+      if (id != null && hand.contains(id) && !slots.contains(id)) slots[i] = id;
+    }
+  }
+
   void resetRack() {
     selected.clear();
     latest = null;
@@ -132,13 +185,16 @@ class _GameState extends State<Game> {
 
   void update(StateMap next) {
     final previous = board;
+    if (previous != null && previous['turn'] != next['turn']) click();
     board = next;
     final h = hand;
+    if (previous == null && online) restoreRack(h);
     if (previous != null &&
         s['turn'] == p &&
         s['drawn'] &&
         previous['drawn'] == false) {
       latest = h.where((t) => !slots.contains(t)).firstOrNull;
+      click(draw: true);
       HapticFeedback.selectionClick();
     } else if (!s['drawn']) latest = null;
     for (int i = 0; i < slots.length; i++) {
@@ -147,6 +203,8 @@ class _GameState extends State<Game> {
     for (final t in h) {
       if (!slots.contains(t)) slots[slots.indexOf(null)] = t;
     }
+    if (online && (previous == null || previous['rev'] != next['rev']))
+      saveRack();
     drafts.removeWhere((g) => !g.every(h.contains));
     selected.removeWhere((t) => !h.contains(t));
     if (s['winner'] != null) {
@@ -183,7 +241,9 @@ class _GameState extends State<Game> {
   String name(int seat) => seat == p
       ? 'Sen'
       : online
-          ? (seat < names.length ? names[seat] : 'Oyuncu ${seat + 1}')
+          ? (seat < names.length
+              ? '${wallet['auto']?[seat] == true ? 'BOT · ' : ''}${names[seat]}'
+              : 'Oyuncu ${seat + 1}')
           : ['Sen', 'Efe', 'Ada', 'Can'][seat];
   void start() {
     if (busy) return;
@@ -240,6 +300,7 @@ class _GameState extends State<Game> {
   void socketRefresh() {
     if (!mounted || game.isEmpty || board == null || board?['winner'] != null)
       return;
+    monitor();
     if (busy || polling) {
       refreshPending = true;
       return;
@@ -258,6 +319,7 @@ class _GameState extends State<Game> {
       return;
     }
     if (busy || quiet && polling) return;
+    final wasConnected = arena.connected;
     if (op == 'join' && extra['code'] == null && code.text.length != 8) {
       setState(() => status = '8 haneli masa kodu gir');
       return;
@@ -302,6 +364,7 @@ class _GameState extends State<Game> {
       }
       if (b['game'] == null || b['state']?['winner'] != null)
         arena.disconnect();
+      if (wasConnected != arena.connected) monitor();
       if (quiet &&
           b['state'] != null &&
           (b['messages'] as List?)?.lastOrNull?['time'] ==
@@ -309,9 +372,11 @@ class _GameState extends State<Game> {
           b['game'] != null &&
           b['game'] == game &&
           b['count'] == count &&
+          b['state']?['winner'] == board?['winner'] &&
           b['state']?['rev'] == board?['rev'] &&
           b['balance'] == chips &&
-          status != 'Sunucuya bağlanılamadı') return;
+          !status.contains('bağlanılamadı') &&
+          !status.contains('güncel')) return;
       setState(() {
         if (b['v'] == 2 && b['game'] == null) {
           directory = b;
@@ -356,13 +421,13 @@ class _GameState extends State<Game> {
             status = '';
         }
       });
-      if (!quiet || oldGame != game || board != null && arena.connected)
-        monitor();
+      if (!quiet || oldGame != game || board != null) monitor();
     } catch (err) {
       if (!mounted || e != epoch || serial != epochRequest) return;
       setState(() =>
           status = err is ArenaError ? err.message : 'Sunucuya bağlanılamadı');
       if (timer == null) monitor();
+      if (op == 'move') refreshPending = true;
     } finally {
       if (mounted && epoch == e) {
         if (quiet) {
@@ -374,7 +439,11 @@ class _GameState extends State<Game> {
         }
         if (refreshPending && !busy && !polling) {
           refreshPending = false;
-          socketRefresh();
+          if (board != null) {
+            socketRefresh();
+          } else if (online && signed) {
+            request(game.isEmpty ? 'wallet' : 'poll', null, null, true);
+          }
         }
       }
     }
@@ -828,8 +897,10 @@ class _GameState extends State<Game> {
     final tileId = data;
     if (zone is int) {
       if (zone != j) {
+        click();
         slots[j] = slots[zone];
         slots[zone] = tileId;
+        saveRack();
         final next = rackMelds(rules, slots, columns, drafts);
         if (next.length != adjacent.length ||
             next.indexed
@@ -897,7 +968,20 @@ class _GameState extends State<Game> {
       );
       final cached = slotViews[id];
       if (cached == null || cached.$1 != appearance) {
-        slotViews[id] = (appearance, slot(id));
+        final i = slots.indexOf(id);
+        slotViews[id] = (
+          appearance,
+          TweenAnimationBuilder<double>(
+              tween: Tween(begin: 1, end: 0),
+              duration: Duration(milliseconds: 170 + (i % columns) * 8),
+              curve: Curves.easeOutCubic,
+              builder: (_, distance, child) => Transform.translate(
+                  offset:
+                      Offset((7 - i % columns) * 6 * distance, -36 * distance),
+                  transformHitTests: false,
+                  child: child),
+              child: slot(id))
+        );
       }
       tiles[id] = slotViews[id]!.$2;
     }
@@ -917,8 +1001,8 @@ class _GameState extends State<Game> {
                   color: Colors.black54, blurRadius: 12, offset: Offset(0, 6))
             ]),
         child: Stack(children: [
-          const Positioned.fill(
-              child: RepaintBoundary(child: StaticArt(Timber()))),
+          Positioned.fill(
+              child: RepaintBoundary(child: StaticArt(Timber(style)))),
           const SizedBox(
               width: columns * slotWidth + 34, height: rowHeight * 2 + 4),
           for (int i = 0; i < slots.length; i++)
@@ -1148,10 +1232,17 @@ class _GameState extends State<Game> {
       ]));
   Widget spread(List groups, double w) => SingleChildScrollView(
       padding: const EdgeInsets.all(3),
-      child: Wrap(
-          spacing: 5,
-          runSpacing: 3,
-          children: [for (final g in groups) group(List<int>.from(g), w)]));
+      child: Wrap(spacing: 5, runSpacing: 3, children: [
+        for (final g in groups)
+          TweenAnimationBuilder<double>(
+              key: ValueKey(g.join('-')),
+              tween: Tween(begin: 0.80, end: 1),
+              duration: const Duration(milliseconds: 185),
+              curve: Curves.easeOutCubic,
+              builder: (_, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: group(List<int>.from(g), w))
+      ]));
   void zoom() {
     final groups = s['groups'] as List;
     showDialog<void>(
@@ -1420,6 +1511,18 @@ class _GameState extends State<Game> {
           child: Stack(alignment: Alignment.center, children: [
             Row(children: [
               button('Çık', leave),
+              IconButton(
+                  tooltip: sounds ? 'Sesi kapat' : 'Sesi aç',
+                  icon: Icon(
+                      sounds
+                          ? Icons.volume_up_outlined
+                          : Icons.volume_off_outlined,
+                      color: gold),
+                  onPressed: () {
+                    setState(() => sounds = !sounds);
+                    widget.prefs.setBool(widget.player.pref('sounds'), sounds);
+                    click();
+                  }),
               IconButton(
                   tooltip: 'Nasıl oynanır?',
                   onPressed: help,

@@ -30,11 +30,18 @@ android {
         versionName = flutter.versionName
     }
 
+    val uploadKey = System.getenv("EFSANA_UPLOAD_STORE")
+    if (!uploadKey.isNullOrBlank()) {
+        signingConfigs.create("upload") {
+            storeFile = file(uploadKey)
+            storePassword = requireNotNull(System.getenv("EFSANA_STORE_PASSWORD"))
+            keyAlias = requireNotNull(System.getenv("EFSANA_KEY_ALIAS"))
+            keyPassword = requireNotNull(System.getenv("EFSANA_KEY_PASSWORD"))
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (uploadKey.isNullOrBlank()) "debug" else "upload")
         }
     }
 }

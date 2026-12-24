@@ -10,10 +10,12 @@ button,input{border:1px solid #ffffff32;color:#fff;background:#081d26;font:inher
 <div id="setup" hidden><p>Yeni yönetici anahtarını güvenli bir yere kaydet. Bu ekran kapandığında tekrar gösterilmez.</p><code id="newkey"></code><p><button id="activate">Kaydettim, etkinleştir</button></p></div></section>
 <main hidden id="main"><div id="summary"></div>
 <section><div class="row"><h2 class="grow">Çip talepleri</h2><button class="alt" id="refresh">Yenile</button></div><div id="list"></div></section>
-<section><h2>Salonlar</h2><p id="income"></p><div id="halls"></div></section>
-<section><h2>Canlı masalar</h2><div id="rooms"></div></section>
+<section><h2>Salonlar</h2><p id="income"></p><div id="graph"></div><div id="halls"></div></section>
+<section><h2>Moderatör erişimi</h2><p>Tek anahtar ile yalnızca masa izleme ve şikâyet inceleme. Yeni anahtar eskisini iptal eder.</p>
+<button id="grant">Anahtar oluştur</button><button id="revoke" class="alt">İptal et</button><code id="grantKey"></code></section>
+<section id="live"><h2>Canlı masalar</h2><div id="watch"></div><div id="rooms"></div></section>
 <section><h2>Oyuncular</h2><input id="search" placeholder="Ad veya oyuncu kodu"><div id="users"></div><div id="rows"></div></section>
-<section><h2>Şikâyetler</h2><div id="reports"></div></section>
+<section id="cases"><h2>Şikâyetler</h2><div id="reports"></div></section>
 <section><h2>Lobi duyurusu</h2><input maxlength="180" id="notice"><button id="publish">Yayınla</button></section>
 <section><h2>Önceki sürüm için masa ayarları</h2><div class="row"><label>Giriş çipi<input id="entry" type="number" min="1" max="1000000"></label><label>Masa %<input id="table" type="number" min="0" max="99"></label><label>Kazanan %<input id="winner" type="number" min="0" max="99"></label></div>
 <p id="preview"></p><button id="save">Ayarları kaydet</button><p>Değişiklik yeni masalara uygulanır. Kesintiler tam çipe aşağı yuvarlanır. Beraberlikte girişler iade edilir.</p></section>
@@ -29,9 +31,23 @@ function action(label,fn){const el=node('button',label);el.onclick=fn;return el}
 function line(parent,label,...items){
  const row=node('article',''),title=node('span',label);title.className='grow';row.append(title,...items);$(parent).append(row)
 }
-let lastHalls='',lastNotice;
+let watching='',lastHalls='',lastNotice;
 function renderClub(d){
- if(!d.halls)return;
+ for(const k of ['rooms','reports'])$(k).replaceChildren();
+ for(const r of d.rooms){
+ const buttons=[];
+ if(r.started)buttons.push(action('İzle',()=>{watching=r.game;send('watch',{game:r.game})}));
+ if(!d.moderator)buttons.push(action('Kapat',()=>{if(confirm('Masa kapatılsın ve alınan girişler iade edilsin mi?'))send('close',{game:r.game})}));
+ line('rooms',[r.title,r.code,r.started?'Oyunda':'Bekliyor',r.count+'/4',r.config.name,r.names.filter(Boolean).join(', ')].join(' · '),...buttons)
+ }
+ for(const r of d.reports)line('reports',r.name+' ('+r.target+') · '+r.message+' · Bildiren '+r.from,action('İncelendi',()=>send('resolve',{ticket:r.ticket})));
+ if(d.moderator)return;
+ $('graph').replaceChildren();
+ for(const p of d.trend){
+ const meter=document.createElement('meter');meter.max=Math.max(1,...d.trend.map(t=>t.value));meter.value=p.value;line('graph',p.label+' · '+p.value+' çip',meter)
+ }
+ $('grant').onclick=()=>{if(confirm('Mevcut moderatör anahtarı geçersiz olacak. Devam edilsin mi?'))send('moderator',{next:Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')})};
+ $('revoke').onclick=()=>{if(confirm('Erişim iptal edilsin mi?'))send('moderator',{next:''})};
  $('income').textContent='Komisyon geliri (UTC) · '+['Bugün','Bu hafta','Bu ay'].map((label,i)=>label+' '+d.income[i]).join(' · ');
  if(lastNotice!==d.notice){lastNotice=d.notice;$('notice').value=d.notice||''}
  $('publish').onclick=()=>send('announce',{message:$('notice').value});
@@ -44,9 +60,7 @@ function renderClub(d){
  e.type=key==='name'?'text':key==='enabled'?'checkbox':'number';e.value=h[key];e.checked=!!h[key];e.style.width=key==='name'?'140px':'85px';label.append(e);labels.push(label)}
  line('halls','',...labels,action(h.id<0?'Ekle':'Kaydet',()=>send('hall',{id:h.id,version:h.version,name:fields.name.value,entry:+fields.entry.value,table:+fields.table.value,winner:+fields.winner.value,enabled:fields.enabled.checked})))
  }}
- for(const k of ['rooms','reports','users'])$(k).replaceChildren();
- for(const r of d.rooms)line('rooms',[r.title,r.code,r.started?'Oyunda':'Bekliyor',r.count+'/4',r.config.name,r.names.filter(Boolean).join(', ')].join(' · '),action('Kapat',()=>{if(confirm('Masa kapatılsın ve alınan girişler iade edilsin mi?'))send('close',{game:r.game})}));
- for(const r of d.reports)line('reports',r.name+' ('+r.target+') · '+r.message+' · Bildiren '+r.from,action('İncelendi',()=>send('resolve',{ticket:r.ticket})));
+
  $('search').oninput=()=>{
  $('users').replaceChildren();
  for(const u of d.users.filter(u=>(u.name+' '+u.id).toLocaleLowerCase('tr').includes($('search').value.toLocaleLowerCase('tr'))).slice(0,25))
@@ -57,6 +71,8 @@ function render(d,init){
  renderClub(d);
  $('login').hidden=true;$('main').hidden=$('exit').hidden=false;
  $('key').value='';$('newkey').textContent='';
+ for(const section of $('main').children)section.hidden=!!d.moderator&&!['live','cases'].includes(section.id);
+ if(d.moderator)return;
  if(init||version!==d.config.version){version=d.config.version;for(const k of ['entry','table','winner'])$(k).value=d.config[k];preview()}
  $('summary').replaceChildren();
  for(const [label,k] of [['Tamamlanan el','games'],['Masa geliri','table'],['Kazanan kesintisi','winner'],['Onaylanan çip','issued']]){
@@ -77,11 +93,17 @@ async function send(op,extra={}){
  const d=await res.json();if(!res.ok)throw Error(d.error||'İşlem tamamlanamadı');
  if(d.setup){$('setup').hidden=false;$('newkey').textContent=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');return}
  if(d.active){key=extra.next;working=false;return send('dashboard')}
+ if(d.roleUpdated){$('grantKey').textContent=extra.next||'Erişim iptal edildi';return}
+ if(op==='watch'){
+ if(watching!==extra.game)return;
+ $('watch').replaceChildren(node('b','El '+d.round+' · Kalan taş '+d.stock),action('İzlemeyi bitir',()=>{watching='';$('watch').replaceChildren()}));
+ d.seats.forEach((p,i)=>line('watch',(i===d.turn?'▶ ':'')+p.name+(p.bot?' · Bot':'')+' · '+p.count+' taş · '+p.score+' puan'));return}
  if(op==='inspect'){
  $('rows').replaceChildren(node('h2',extra.target+' · '+d.balance+' çip'));
+ for(const s of d.snapshots)line('rows',new Date(s.day*86400000).toISOString().slice(0,10)+' · Günlük kayıt '+s.value);
  for(const r of d.rows)line('rows',new Date(r.time).toLocaleString('tr-TR')+' · '+r.reason+' · '+r.delta+' → '+r.value);return}
  render(d,op==='settings');
- }catch(e){$('message').textContent=e.message}finally{working=false}
+ }catch(e){if(op==='watch'){watching='';$('watch').replaceChildren()}$('message').textContent=e.message}finally{working=false}
 }
 $('enter').onclick=()=>{key=$('key').value.trim();send('dashboard')};
 $('key').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};
@@ -89,5 +111,6 @@ $('activate').onclick=()=>send('activate',{next:$('newkey').textContent});
 $('exit').onclick=()=>location.reload();$('refresh').onclick=()=>send('dashboard');
 $('save').onclick=()=>{if(['entry','winner','table'].every(k=>$(k).value!==''&&$(k).checkValidity()))send('settings',{...values(),version});else $('message').textContent='Geçerli tam sayı gir.'};
 for(const id of ['entry','table','winner'])$(id).oninput=preview;
+setInterval(()=>{if(watching&&!document.hidden)send('watch',{game:watching})},4000);
 setInterval(()=>{if(!document.hidden&&!$('main').hidden)send('dashboard')},20000);
 </script></html>`;

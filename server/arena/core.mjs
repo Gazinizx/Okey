@@ -5,6 +5,12 @@ const uid=()=>crypto.randomUUID();
 const random=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*n);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=random(i+1);[a[i],a[j]]=[a[j],a[i]]}};
 const engine=data=>JSON.parse(globalThis.okeyMove(JSON.stringify(data)));
+// Keep the last seven daily closing balances for every changed wallet.
+export async function saveCash(db,id,value,now){
+ const day=Math.floor(now/86400000);
+ await db.put('snapshot:'+id+':'+day%7,{day,value});
+ await db.put('cash:'+id,value);
+}
 export function quote(c){
   const pot=c.entry*4;
   const tableFee=Math.floor(pot*c.table/100);
@@ -21,7 +27,7 @@ export async function dispatch(db,who,b,now=Date.now()){
  async function credit(id,amount){
    const value=(await balance(id))+amount;
    if(!valid(value,0,Number.MAX_SAFE_INTEGER))fail('Yetersiz çip',409);
-   await put('cash:'+id,value);
+   await saveCash(db,id,value,now);
  }
  const result=async()=>({config,...quote(config),totals,
    pending:[...(await db.list({prefix:'pending:',limit:100})).values()],

@@ -10,4 +10,6 @@ node server/test.mjs
 node server/accounts/test.mjs
 node server/arena/test.mjs
 node server/arena/club-test.mjs
+node server/arena/reliability-test.mjs
+node tool/load.mjs
 dart tool/replay.dart "$rounds" | node server/replay.mjs "$rounds"
