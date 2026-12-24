@@ -231,6 +231,8 @@ export async function club(db,who,b,now){
    if(!/^\d{8}$/.test(b.code))fail('8 haneli kod gir');
    const r=await get('club:'+await get('pin:'+b.code));
    if(!r||r.started||r.kicked.includes(id)||r.options.access==='invite'&&!r.invited.includes(id))fail('Masa kapalı veya davet gerekiyor');
+   if(!await expire(db,r,now))fail('Masa kapandı');
+   if(seats(r).length===4)fail('Masa dolu');
    return r;
  };
  if(op==='preview'){const r=await preview();return {...publicRoom(r),invited:r.invited.includes(id)}}
@@ -275,7 +277,7 @@ export async function club(db,who,b,now){
    }
    if(op==='again'){
      const receipt=await get('receipt:'+b.game);
-     if(!receipt?.rematch?.members.includes(id))fail('Tekrar oynanamaz');
+     if(!receipt?.rematch?.members.includes(id)||now-receipt.time>=3600000)fail('Tekrar oynanamaz');
      r=await get('club:'+receipt.rematch.next);
      if(!r&&receipt.rematch.next)fail('Tekrar masası kapandı');
      if(!r){b.options=receipt.rematch.options;b.title=receipt.rematch.title;b.classic=receipt.rematch.classic;b.members=receipt.rematch.members}
@@ -286,11 +288,13 @@ export async function club(db,who,b,now){
      candidates.sort((a,b)=>seats(b).length-seats(a).length||a.time-b.time);
      for(const candidate of candidates)if(await compatible(candidate)){r=candidate;break}
    }
+   if(r&&r.kicked.includes(id))fail('Bu masaya katılamazsın');
    if(r&&!await compatible(r))fail('Masa uygun değil');
    if(r&&!await expire(db,r,now))r=null;
    if(!r){
      if(op==='join')fail('Masa kapandı');
      const o=op==='match'?{}:b.options??{};
+     if(['teams','chat','progressive'].some(k=>o[k]!==undefined&&typeof o[k]!=='boolean'))fail('Masa ayarları geçersiz');
      const options={access:op==='again'?'invite':o.access??'public',teams:!!o.teams,progressive:!b.classic&&!!o.progressive,chat:o.chat!==false,rounds:o.rounds??1,seconds:o.seconds??30};
      if(!['public','password','invite'].includes(options.access)||![15,30,45].includes(options.seconds)||![1,3,5,7,11].includes(options.rounds))fail('Masa ayarları geçersiz');
      if(options.access==='password'&&!b.password)fail('Şifre gerekli');
@@ -321,7 +325,10 @@ export async function club(db,who,b,now){
    const p=r.players.findIndex(u=>u?.id===id);
    const mine=r.players[p];mine.seen=now;
    if(['cancel','ready','kick','seat'].includes(op)&&b.game!==r.id)fail('Yanlış masa');
-   if(op==='ready')mine.ready=!!b.ready;
+   if(op==='ready'){
+     if(typeof b.ready!=='boolean')fail('Hazır durumunu seç');
+     mine.ready=b.ready;
+   }
    if(op==='seat'){
      if(!check(b.place,0,3)||r.players[b.place])fail('Koltuk dolu');
      r.players[p]=null;r.players[b.place]=mine;mine.ready=false;

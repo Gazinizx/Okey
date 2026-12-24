@@ -1,4 +1,4 @@
-# Efsana101
+# Efsane101
 
 İki rafta toplam 30 yuva var. Taşları kendin diz. Yalnızca kendi oluşturduğun gruplar sayılır. İstediğin taşları seçip **Per yap** veya **Çift yap** ile ayrı gruplar oluşturabilirsin. Özel grubu kaldırmak için üzerine dokun. **Per aç** ya da **Çift aç** ile onayladığında gruplar aynı şekilde masaya yerleşir.
 

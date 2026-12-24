@@ -15,6 +15,7 @@ import 'entry.dart';
 import 'account.dart';
 import 'drag.dart';
 part 'club.dart';
+part 'table_setup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +28,7 @@ Future<void> main() async {
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Efsana101',
+      title: 'Efsane101',
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         colorScheme: ColorScheme.fromSeed(
           seedColor: gold,
@@ -706,7 +707,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   }
 
   Widget lobby() => online && signed && wallet['v'] == 2
-      ? clubLobby()
+      ? AbsorbPointer(absorbing: busy, child: clubLobby())
       : AbsorbPointer(
           absorbing: busy && room.isEmpty,
           child: Row(children: [

@@ -602,10 +602,10 @@ class Brand extends StatelessWidget {
         const FittedBox(
             fit: BoxFit.scaleDown,
             child: Text.rich(
-                TextSpan(text: 'Efsana', children: [
+                TextSpan(text: 'Efsane', children: [
                   TextSpan(text: '101', style: TextStyle(color: gold))
                 ]),
-                semanticsLabel: 'Efsana101',
+                semanticsLabel: 'Efsane101',
                 style: TextStyle(
                     fontSize: 60,
                     height: 1.12,

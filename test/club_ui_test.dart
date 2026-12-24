@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class FakeArena extends ArenaClient {
   bool seated = false, ready = false, playing = false;
+  StateMap submitted = {};
   int polls = 0;
   @override
   Future<void> listen(String game, String key, void Function() refresh) async {}
@@ -22,7 +23,11 @@ class FakeArena extends ArenaClient {
   };
   @override
   Future<StateMap> send(StateMap data) async {
-    if (data['op'] == 'create' || data['op'] == 'match') seated = true;
+    if (['create', 'match', 'join'].contains(data['op'])) {
+      seated = true;
+      submitted = data;
+    }
+    final preview = data['op'] == 'preview';
     if (data['op'] == 'poll') polls++;
     if (data['op'] == 'cancel') seated = false;
     if (data['op'] == 'ready') ready = data['ready'];
@@ -37,7 +42,7 @@ class FakeArena extends ArenaClient {
       'me': {'xp': 0},
       'online': 1,
       'roomCount': 0,
-      if (seated) ...{
+      if (seated || preview) ...{
         'game': 'abc',
         'title': 'Masa',
         'code': '12345678',
@@ -64,7 +69,7 @@ class FakeArena extends ArenaClient {
           'progressive': false,
           'seconds': 30,
           'rounds': 1,
-          'access': 'public',
+          'access': preview ? 'password' : 'public',
           'chat': true
         }
       }
@@ -88,7 +93,7 @@ void main() {
           home: Game(await SharedPreferences.getInstance(),
               player: const Player('id', 'Ben', 0, 'key'), arena: api)));
       Future<void> tap(String text) async {
-        await t.tap(find.text(text).first);
+        await t.tap(find.text(text).hitTestable().first);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
       }
@@ -101,10 +106,39 @@ void main() {
       await tap('Salon seç');
       await tap('Hemen oyna');
       await tap('Masa kur');
+      expect(find.text('361 çip'), findsOneWidget);
+      await tap('Eşli');
+      await tap('7');
+      await tap('45 sn');
+      await tap('Şifreli');
+      Future<void> enter(String value) async {
+        await t.enterText(find.byType(TextFormField), value);
+        await t.pumpAndSettle();
+        await tap('Tamam');
+      }
+
+      await tap('Şifre belirle');
+      await enter('4521');
       await tap('Masayı aç');
+      expect(api.submitted['passcode'], '4521');
+      expect(api.submitted['options'], containsPair('teams', true));
+      expect(api.submitted['options'], containsPair('rounds', 7));
+      expect(api.submitted['options'], containsPair('seconds', 45));
+      expect(find.text('361 çip'), findsOneWidget);
       await tap('Hazırım');
       expect(api.ready, isTrue);
       await tap('Masadan ayrıl');
+      await tap('Arkadaşlar');
+      await tap('Kodla katıl');
+      await enter('12345678');
+      await tap('Şifre gir');
+      await enter('4521');
+      await tap('Katıl');
+      expect(api.submitted['op'], 'join');
+      expect(api.submitted['code'], '12345678');
+      expect(api.submitted['passcode'], '4521');
+      await tap('Masadan ayrıl');
+      await tap('Hemen oyna');
       await tap('Rastgele eşleş');
       expect(api.seated, isTrue);
       api.playing = true;

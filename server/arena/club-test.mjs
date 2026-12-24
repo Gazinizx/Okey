@@ -51,3 +51,18 @@ await assert.rejects(doIt('b','friend',{target:'a'}));
 await expire(db,data.get('club:'+locked.game),now+36000);
 assert.equal(data.has('clubseat:a'),false);
 console.log('Club, access, seats, rejoin, deadlines, teams, rewards and moderation OK');
+// A full room must not appear joinable. A former occupant loses access after dismissal.
+await doIt('a','unblock',{target:'b'});
+const privateRoom=await doIt('a','create',{password:'test',options:{access:'password'}});
+const spec={code:privateRoom.code,game:privateRoom.game,password:'test'};
+await assert.rejects(doIt('b','join',{...spec,password:'wrong'}));
+await doIt('b','join',spec);
+await doIt('c','join',spec);
+await doIt('d','join',spec);
+await assert.rejects(doIt('e','preview',spec),/dolu/);
+await doIt('a','kick',{game:spec.game,place:1,target:'b'});
+await assert.rejects(doIt('b','join',spec));
+await doIt('e','join',spec);
+await assert.rejects(doIt('a','ready',{game:spec.game,ready:'false'}));
+assert.equal(data.get('club:'+spec.game).players[0].ready,false);
+console.log('Password, capacity, dismissal and explicit readiness OK');

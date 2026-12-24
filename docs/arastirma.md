@@ -1,4 +1,4 @@
-# Efsana101 geliştirme kaynakları
+# Efsane101 geliştirme kaynakları
 
 ## Sonuç
 
@@ -15,13 +15,13 @@ Klasik Okey ve 101 için tek Dart kural motoru korunuyor. Mobil uygulama aynı k
 | [Flutter Skills](https://github.com/flutter/skills/tree/4525385100af3536abbe04230bcf2fea265ae56d) | Widget ve entegrasyon testleri, ekran uyumu, yerleşim hataları ve mimari | BSD-3-Clause |
 | [Dart Skills](https://github.com/dart-lang/skills/tree/f8b0bb938461e87c0fd0bd440f9777b7febc6c76) | Birim testi ve statik analiz | BSD-3-Clause |
 | [Cloudflare Skills](https://github.com/cloudflare/skills/tree/632f781b4a1f889050af7dbf70e83375135ba1ad/skills/durable-objects) | Oda durumu, eşzamanlılık, depolama ve alarm testleri | Apache-2.0 |
-| [Efsana101](../.agents/skills/sedir-okey/SKILL.md) | Oyuna özgü kural, dağıtım ve doğrulama adımları | Proje içi rehber |
+| [Efsane101](../.agents/skills/sedir-okey/SKILL.md) | Oyuna özgü kural, dağıtım ve doğrulama adımları | Proje içi rehber |
 
 Kaynak sürümleri ve dosya özetleri [.agents/sources.json](../.agents/sources.json) içinde. Yeni sürüm alırken değişen talimatları, bağlantıları ve lisansları incele. Onaylanan sürümün dosyalarını ve kayıtlarını birlikte güncelle. Kaynak bütünlüğü kontrolü yerel kayıtla karşılaştırma yapar. Uzaktan kod indirmez.
 
 ## Oyun ve algoritma araştırması
 
-| Kaynak | Efsana101 için karar |
+| Kaynak | Efsane101 için karar |
 |---|---|
 | [Pagat Klasik](https://www.pagat.com/rummy/okey.html) ve [Pagat 101](https://www.pagat.com/rummy/okey101.html) | Sahte okey, yedi çift, açılış, soldan alınan taş ve son taş kontrollerini ayrı ele al. Masa varyantları farklıdır. Örneğin Sedir'de 101 destesi bittiğinde en düşük puanlı tek oyuncu kazanır. |
 | [owuzan/okey-game-engine-ts](https://github.com/owuzan/okey-game-engine-ts) | Sabit tohum ve hamle geçmişi yaklaşımı karşılaştırma testine uyarlandı. TypeScript motoruna geçilmedi. Okey değiştirme, katlamalı masa ve takım puanları ayrı kural kararları gerektirir. |

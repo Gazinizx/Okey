@@ -271,8 +271,14 @@ extension ClubScreens on _GameState {
         fit('Giriş $entry çip   ·   Masa %${wallet["config"]["table"] ?? 0}   ·   Kazanan %${wallet["config"]["winner"] ?? 0}   ·   Net ${wallet["prize"] ?? 0}',
             14),
         if (entry > 0 && directory['active'] == null)
-          button(chips < entry ? 'Yetersiz çip  •  Çip al' : 'Rastgele eşleş',
-              chips < entry ? shop : () => clubAction('match'), true)
+          SizedBox(
+              width: 250,
+              child: primary(
+                  chips < entry ? 'Yetersiz çip  •  Çip al' : 'Rastgele eşleş',
+                  chips < entry ? shop : () => clubAction('match'),
+                  icon: chips < entry
+                      ? Icons.add_circle_outline
+                      : Icons.shuffle_rounded))
       ]);
   Widget hallsView() => GridView.count(
           crossAxisCount: 2,
@@ -283,11 +289,10 @@ extension ClubScreens on _GameState {
             for (final h in directory['halls'])
               InkWell(
                   onTap: () async {
-                    repaint(() {
-                      hall = h['id'];
-                      tab = 'tables';
-                    });
-                    await clubAction('wallet');
+                    if (busy) return;
+                    await clubAction('wallet', {'hall': h['id']});
+                    if (mounted && hall == h['id'])
+                      repaint(() => tab = 'tables');
                   },
                   child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 11),
@@ -333,9 +338,15 @@ extension ClubScreens on _GameState {
           child: rooms.isEmpty
               ? Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.table_restaurant_outlined,
+                      size: 36, color: gold),
+                  const SizedBox(height: 6),
                   fit('Bu türde açık masa yok.', 16),
                   const SizedBox(height: 10),
-                  button('Masa kur', createSheet, true)
+                  SizedBox(
+                      width: 180,
+                      child: primary('Masa kur', createSheet,
+                          icon: Icons.add_circle_outline))
                 ]))
               : ListView(children: [
                   for (final r in rooms)
@@ -357,9 +368,32 @@ extension ClubScreens on _GameState {
                                 fit('${r["title"]}   ${r["count"]}/4', 16),
                                 fit(details(r), 12, Colors.white70)
                               ])),
-                          pill('${r["config"]["entry"]} çip'),
-                          button(r['count'] == 4 ? 'Dolu' : 'Katıl',
-                              () => joinSheet(r['code']), r['count'] < 4)
+                          Column(children: [
+                            Row(children: [
+                              for (int i = 0; i < 4; i++)
+                                Icon(
+                                    i < r['count']
+                                        ? Icons.person
+                                        : Icons.person_outline,
+                                    size: 18,
+                                    color:
+                                        i < r['count'] ? gold : Colors.white38)
+                            ]),
+                            fit('${r["config"]["entry"]} çip', 13, gold)
+                          ]),
+                          const SizedBox(width: 12),
+                          if (r['count'] == 4)
+                            pill('Dolu')
+                          else
+                            SizedBox(
+                                width: 104,
+                                child: primary(
+                                    chips < r['config']['entry']
+                                        ? 'Çip al'
+                                        : 'Katıl',
+                                    chips < r['config']['entry']
+                                        ? shop
+                                        : () => joinSheet(r['code'])))
                         ]))
                 ]))
     ]);
@@ -377,181 +411,6 @@ extension ClubScreens on _GameState {
           button('Özel masa kur', () => createSheet(private: true))
         ])
       ]);
-  Widget waitingRoom() {
-    final ids = wallet['players'],
-        mine = widget.player.id,
-        owner = mine == wallet['owner'];
-    return Column(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-      fit('${wallet["title"]}  •  $room  •  ${details(wallet)}', 18, gold),
-      fit('Giriş $entry çip   ·   Havuz ${wallet["pot"]}   ·   Kesintiler ${wallet["tableFee"]} + ${wallet["winFee"]}   ·   Net ${wallet["prize"]} çip',
-          14),
-      SizedBox(
-          height: 140,
-          child: Row(children: [
-            for (int i = 0; i < 4; i++)
-              Expanded(
-                  child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: well(lit: p == i),
-                      child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            fit(
-                                '${ids[i] == wallet["owner"] ? "♛  " : ""}${i + 1}. koltuk${wallet["options"]["teams"] ? i.isEven ? " · A" : " · B" : ""}',
-                                12,
-                                gold),
-                            if (ids[i] == '')
-                              button('Otur',
-                                  () => clubAction('seat', {'place': i}))
-                            else ...[
-                              face(avatars[i]),
-                              fit(names[i], 16),
-                              fit(
-                                  wallet['ready'][i] ? '✓ Hazır' : 'Bekliyor',
-                                  13,
-                                  wallet['ready'][i]
-                                      ? Colors.tealAccent
-                                      : Colors.white60),
-                              if (owner && p != i)
-                                GestureDetector(
-                                    onTap: () => clubAction(
-                                        'kick', {'place': i, 'target': ids[i]}),
-                                    child: const Text('Çıkar',
-                                        style:
-                                            TextStyle(color: Colors.redAccent)))
-                            ]
-                          ])))
-          ])),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        button('Masadan ayrıl', () => clubAction('cancel')),
-        if (owner) button('Davet et', () => social()),
-        if (wallet['startAt'] > 0) countdown(wallet['startAt']),
-        button(wallet['ready'][p] ? 'Hazır değilim' : 'Hazırım',
-            () => clubAction('ready', {'ready': !wallet['ready'][p]}), true)
-      ])
-    ]);
-  }
-
-  Future<void> createSheet({bool private = false}) async {
-    if (entry == 0 || directory['active'] != null) {
-      message('Önce salon seç veya aktif masana dön.');
-      return;
-    }
-    String title = '', pass = '', access = private ? 'password' : 'public';
-    int rounds = 1, seconds = 30;
-    bool team = false, progressive = false, chat = true, kind = classic;
-    final config = wallet['config'];
-    final yes = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => StatefulBuilder(builder: (ctx, change) {
-              Widget pick(String label, dynamic value,
-                      Map<dynamic, String> items, Function(dynamic) select) =>
-                  Row(children: [
-                    Expanded(child: Text(label)),
-                    DropdownButton<dynamic>(
-                        value: value,
-                        items: [
-                          for (final k in items.keys)
-                            DropdownMenuItem(value: k, child: Text(items[k]!))
-                        ],
-                        onChanged: (v) => change(() => select(v)))
-                  ]);
-              return AlertDialog(
-                  scrollable: true,
-                  title: Text('Masa kur • ${config["name"]}'),
-                  content: SizedBox(
-                      width: 440,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        TextField(
-                            maxLength: 24,
-                            onChanged: (v) => title = v,
-                            decoration: const InputDecoration(
-                                labelText: 'Masa adı', counterText: '')),
-                        pick(
-                            'Oyun',
-                            kind,
-                            {false: '101 Okey', true: 'Klasik Okey'},
-                            (v) => kind = v),
-                        pick(
-                            'Erişim',
-                            access,
-                            {
-                              'public': 'Açık',
-                              'password': 'Şifreli',
-                              'invite': 'Davetli'
-                            },
-                            (v) => access = v),
-                        if (access == 'password')
-                          TextField(
-                              obscureText: true,
-                              maxLength: 8,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly
-                              ],
-                              onChanged: (v) => change(() => pass = v),
-                              decoration: const InputDecoration(
-                                  labelText: '4–8 haneli şifre')),
-                        pick('Oyuncular', team, {true: 'Eşli', false: 'Tekli'},
-                            (v) => team = v),
-                        pick(
-                            'El sayısı',
-                            rounds,
-                            {
-                              for (final n in [1, 3, 5, 7, 11]) n: '$n el'
-                            },
-                            (v) => rounds = v),
-                        pick(
-                            'Hamle süresi',
-                            seconds,
-                            {
-                              for (final n in [15, 30, 45]) n: '$n sn'
-                            },
-                            (v) => seconds = v),
-                        if (!kind)
-                          SwitchListTile(
-                              title: const Text('Katlamalı'),
-                              value: progressive,
-                              onChanged: (v) => change(() => progressive = v)),
-                        SwitchListTile(
-                            title: const Text('Sohbet'),
-                            value: chat,
-                            onChanged: (v) => change(() => chat = v)),
-                        Text(
-                            'Kişi başı ${config["entry"]} çip · Havuz ${wallet["pot"]}\nMasa ${wallet["tableFee"]} · Kazanan ${wallet["winFee"]} · Net ${wallet["prize"]} çip')
-                      ])),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Vazgeç')),
-                    FilledButton(
-                        onPressed: chips < config['entry'] ||
-                                access == 'password' && pass.length < 4
-                            ? null
-                            : () => Navigator.pop(ctx, true),
-                        child: Text(chips < config['entry']
-                            ? 'Yetersiz çip'
-                            : 'Masayı aç'))
-                  ]);
-            }));
-    if (yes == true && mounted)
-      await clubAction('create', {
-        'title': title,
-        'hall': config['id'],
-        'version': config['version'],
-        'classic': kind,
-        'passcode': access == 'password' ? pass : '',
-        'options': {
-          'access': access,
-          'teams': team,
-          'progressive': progressive,
-          'chat': chat,
-          'rounds': rounds,
-          'seconds': seconds
-        }
-      });
-  }
-
   Future<String?> prompt(String title, {bool digits = false}) async {
     String value = '';
     return showDialog<String>(
@@ -574,53 +433,6 @@ extension ClubScreens on _GameState {
                       onPressed: () => Navigator.pop(ctx, value),
                       child: const Text('Tamam'))
                 ]));
-  }
-
-  Future<void> joinSheet(String? pin) async {
-    pin ??= await prompt('Masa kodu', digits: true);
-    if (pin == null || !mounted) return;
-    try {
-      final d = await query('preview', {'code': pin});
-      if (!mounted) return;
-      final locked = d['options']['access'] == 'password' && !d['invited'];
-      String pass = '';
-      final yes = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-                  scrollable: true,
-                  title: Text(d['title']),
-                  content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Text(details(d)),
-                    Text(
-                        'Kişi başı ${d["config"]["entry"]} çip · Havuz ${d["pot"]}\nMasa ${d["tableFee"]} · Kazanan ${d["winFee"]} · Net ${d["prize"]} çip'),
-                    if (locked)
-                      TextField(
-                          obscureText: true,
-                          keyboardType: TextInputType.number,
-                          onChanged: (v) => pass = v,
-                          decoration:
-                              const InputDecoration(labelText: 'Masa şifresi'))
-                  ]),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Vazgeç')),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text('Katıl'))
-                  ]));
-      if (yes == true && mounted)
-        await clubAction('join', {
-          'code': pin,
-          'passcode': pass,
-          'game': d['game'],
-          'version': d['config']['version'],
-          'hall': d['config']['id'],
-          'classic': d['classic']
-        });
-    } catch (e) {
-      message(err(e));
-    }
   }
 
   Future<void> social({bool ranking = false}) async {
