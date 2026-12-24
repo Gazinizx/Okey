@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {createHmac,pbkdf2Sync,randomBytes,createHash} from 'node:crypto';
+globalThis.self=globalThis;
+const {default:worker,Arena}=await import('./worker.mjs');
+const email='example@example.invalid',password=randomBytes(3).toString('hex');
+const salt=randomBytes(16).toString('hex');
+const proof=createHmac('sha256',pbkdf2Sync(password,salt,100000,32,'sha256')).update(email).digest('hex');
+const env={ADMIN_AUTH:JSON.stringify({salt,proof,emailHash:createHash('sha256').update(email).digest('hex')}),LIMIT:{limit:async()=>({success:true})}};
+const data=new Map();
+const db={get:k=>structuredClone(data.get(k)),put:(k,v)=>data.set(k,structuredClone(v)),delete:k=>data.delete(k),list:({prefix})=>new Map([...data].filter(([k])=>k.startsWith(prefix))),transaction:f=>f(db)};
+const instance=new Arena({storage:db},env);
+env.ARENA={idFromName:s=>s,get:()=>({fetch:(u,o)=>instance.fetch(new Request(u,o))})};
+async function send(payload,status=200){
+ const body=JSON.stringify(payload);
+ const res=await worker.fetch(new Request('https://test/admin',{method:'POST',body,headers:{'content-type':'application/json','content-length':String(Buffer.byteLength(body)),'cf-connecting-ip':'192.0.2.1'}}),env);
+ assert.equal(res.status,status);
+ return res.json();
+}
+const login={op:'login',email:email.toUpperCase(),password};
+await send({...login,email:'other@example.invalid'},403);
+await send({...login,password:'incorrect'},403);
+const {token}=await send(login);
+assert.match(token,/^[a-f0-9]{64}$/);
+assert.ok((await send({op:'dashboard',key:token})).halls);
+assert.ok(!JSON.stringify([...data]).includes(token));
+await send({op:'logout',key:token});
+await send({op:'dashboard',key:token},403);
+const activeKey=randomBytes(32).toString('hex');
+data.set('admin',createHash('sha256').update(activeKey).digest('hex'));
+const {token:token2}=await send(login);
+assert.ok((await send({op:'dashboard',key:token2})).halls);
+data.get('panelSession').until=0;
+await send({op:'dashboard',key:token2},403);
+assert.ok((await send({op:'dashboard',key:activeKey})).halls);
+for(let i=0;i<5;i++)await send({...login,password:'incorrect'},403);
+await send(login,429);
+console.log('Panel login, failure limit, legacy access, expiry and logout OK');

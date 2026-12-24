@@ -9,6 +9,7 @@ dart compile js -O2 server/bridge.dart -o server/engine.js
 node server/test.mjs
 node server/accounts/test.mjs
 node server/arena/test.mjs
+node server/arena/admin-test.mjs
 node server/arena/access-test.mjs
 node server/arena/club-test.mjs
 node server/arena/reliability-test.mjs

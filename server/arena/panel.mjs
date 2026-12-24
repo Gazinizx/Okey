@@ -3,10 +3,14 @@ export const html=`<!doctype html><html lang="tr"><meta charset="utf-8"><meta na
 *{box-sizing:border-box}body{margin:auto;background:radial-gradient(ellipse at top left,#144642,#081722 58%) fixed;color:#f4faf6;font:16px/1.5 system-ui;max-width:1100px;padding:3vw 5vw;min-height:100vh}
 header,article,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #ffffff20;padding-bottom:16px}b,small{color:#f6cf8d}header b{letter-spacing:4px}section{padding:24px;margin:20px 0;border:1px solid #ffffff24;background:#0e2430ed;border-radius:20px}
 button,input{border:1px solid #ffffff32;color:#fff;background:#081d26;font:inherit;border-radius:10px;padding:10px 14px;max-width:100%}button{cursor:pointer;background:#f5cd89;color:#132632;font-weight:700}button:hover{filter:brightness(1.15)}button.alt{background:#1f3c47;color:white}button:disabled{opacity:.55}h2{margin:0 0 14px;font-size:21px}p,label{color:#c6d8db}article{padding:12px 0;border-top:1px solid #ffffff20}article span,.grow{flex:1;min-width:166px}label input{display:block;width:145px}#login{max-width:480px;margin:12vh auto}#login input{display:block;width:100%;margin:16px 0}#message{color:#ffd192;overflow-wrap:anywhere}#summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0}#summary div{background:#ffffff0c;padding:16px;border-radius:15px}#summary strong{display:block;font-size:26px}code{user-select:all;overflow-wrap:anywhere;color:#9eeed1}small{display:block} [hidden]{display:none!important}
+#account button{width:100%}details{margin-top:20px}summary{cursor:pointer;color:#bad0d7}#login input{margin:6px 0 16px}#login{margin:8vh auto}#error{color:#ffd192}
 </style>
 <header><b>♛ Efsana101</b><span>Yönetim paneli</span><button class="alt" id="exit" hidden>Çıkış</button></header>
 <div id="message" role="status"></div>
-<section id="login"><h2>Yönetici girişi</h2><label>Yönetici veya ilk kurulum anahtarı<input type="password" id="key" autocomplete="off"></label><button id="enter">Giriş yap</button>
+<section id="login"><h2>Yönetici girişi</h2><form id="account"><label>E-posta adresi<input id="email" type="email" autocomplete="username" required maxlength="254"></label>
+<label>Şifre<input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+<button type="submit">Giriş yap</button><p id="error" role="alert"></p></form>
+<details id="legacy"><summary>Anahtarla giriş</summary><label>Yönetici veya moderatör anahtarı<input type="password" id="key" autocomplete="off"></label><button id="enter">Anahtarla gir</button></details>
 <div id="setup" hidden><p>Yeni yönetici anahtarını güvenli bir yere kaydet. Bu ekran kapandığında tekrar gösterilmez.</p><code id="newkey"></code><p><button id="activate">Kaydettim, etkinleştir</button></p></div></section>
 <main hidden id="main"><div id="summary"></div>
 <section><h2>Çip yükleme limiti</h2><label>En düşük talep (çip)<input id="minimum" type="number" step="1" min="1" max="1000000" required></label><button id="setMinimum">Limiti kaydet</button><p id="limitNote"></p></section>
@@ -24,6 +28,7 @@ button,input{border:1px solid #ffffff32;color:#fff;background:#081d26;font:inher
 <section><h2>Son işlemler</h2><div id="log"></div></section></main>
 <script nonce="NONCE">
 const $=id=>document.getElementById(id);
+let accountSession=false;
 let key='',revision=0,version=0,working=false;
 function node(type,text){const el=document.createElement(type);el.textContent=text;return el}
 const values=()=>({entry:+$('entry').value,table:+$('table').value,winner:+$('winner').value});
@@ -98,10 +103,17 @@ function render(d,init){
  const row=node('article','');row.append(node('small',new Date(r.time).toLocaleString('tr-TR')),node('span',r.type+' · '+(r.name||'')+' '+(r.amount??(r.entry+' çip, %'+r.table+' / %'+r.winner))));$('log').append(row)}
 }
 async function send(op,extra={}){
- if(working)return;working=true;$('message').textContent='';
+ if(working)return;working=true;$('message').textContent=$('error').textContent='';
  try{
  const res=await fetch('/admin?request='+crypto.randomUUID(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,key,...extra})});
- const d=await res.json();if(!res.ok)throw Error(d.error||'İşlem tamamlanamadı');
+ const d=await res.json();
+ if(res.status===403&&accountSession&&op==='dashboard'){location.reload();return}
+ if(!res.ok)throw Error(d.error||'İşlem tamamlanamadı');
+ if(d.token){
+   accountSession=true;key=d.token;$('password').value='';working=false;
+   setTimeout(()=>location.reload(),d.ttl);
+   return send('dashboard')
+ }
  if(d.setup){$('setup').hidden=false;$('newkey').textContent=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');return}
  if(d.active){key=extra.next;working=false;return send('dashboard')}
  if(d.roleUpdated){$('grantKey').textContent=extra.next||'Erişim iptal edildi';return}
@@ -114,12 +126,17 @@ async function send(op,extra={}){
  for(const s of d.snapshots)line('rows',new Date(s.day*86400000).toISOString().slice(0,10)+' · Günlük kayıt '+s.value);
  for(const r of d.rows)line('rows',new Date(r.time).toLocaleString('tr-TR')+' · '+r.reason+' · '+r.delta+' → '+r.value);return}
  render(d,op==='settings');
- }catch(e){if(op==='watch'){watching='';$('watch').replaceChildren()}$('message').textContent=e.message}finally{working=false}
+ }catch(e){if(op==='watch'){watching='';$('watch').replaceChildren()}$( $('main').hidden?'error':'message').textContent=e.message}finally{working=false}
 }
+$('account').onsubmit=e=>{e.preventDefault();key='';send('login',{email:$('email').value.trim(),password:$('password').value})};
 $('enter').onclick=()=>{key=$('key').value.trim();send('dashboard')};
 $('key').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};
 $('activate').onclick=()=>send('activate',{next:$('newkey').textContent});
-$('exit').onclick=()=>location.reload();$('refresh').onclick=()=>send('dashboard');
+$('exit').onclick=async()=>{
+ $('main').hidden=true;
+ try{if(accountSession)await fetch('/admin?request='+crypto.randomUUID(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'logout',key}),keepalive:true})}
+ finally{key='';location.reload()}
+};$('refresh').onclick=()=>send('dashboard');
 $('setMinimum').onclick=()=>{if($('minimum').reportValidity())send('minimum',{value:$('minimum').valueAsNumber,revision})};
 $('save').onclick=()=>{if(['entry','winner','table'].every(k=>$(k).value!==''&&$(k).checkValidity()))send('settings',{...values(),version});else $('message').textContent='Geçerli tam sayı gir.'};
 for(const id of ['entry','table','winner'])$(id).oninput=preview;

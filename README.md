@@ -51,7 +51,9 @@ Profil hizmetinin testleri için `node server/accounts/test.mjs`, uygulamanın t
 
 Çok oyunculu ve Arkadaşlarla modlarında oturum gereklidir. Bot jetonları çevrimiçi çip yerine geçmez. Yeni çevrimiçi hesap sıfır çiple başlar. Çip al ekranından tek bir bekleyen talep oluşturulabilir. Yönetim panelinde onaylandığında sunucu bakiyeye bir kere ekler. Çipler oyun içindir. Uygulama ödeme almaz ve nakde çevirme işlemi yapmaz.
 
-[Web yönetim paneli](https://sedir-okey-arena.y7923934.workers.dev/) ilk kurulumda tek kullanımlık anahtarı doğrular. Panelin ürettiği yeni yönetici anahtarını etkinleştirmeden önce parola yöneticine kaydet. Kurulum anahtarını koda veya APK'ya ekleme. Cloudflare'da ilk kurulum için SETUP_HASH (SHA-256 özeti) ve SETUP_UNTIL (milisaniye) gerekir. İlk etkinleştirmeden sonra kurulum anahtarı geçersizdir. Yönetici çıkışı sayfadaki oturumu kapatır.
+[Web yönetim paneli](https://sedir-okey-arena.y7923934.workers.dev/) yönetici e-postası ve şifresiyle açılır. Oyuncu hesabı yönetici yetkisi sağlamaz. Tek aktif oturum 30 dakika geçerlidir. Yeni giriş önceki oturumu iptal eder. Beş hatalı şifre denemesi, ilk denemeden başlayan 15 dakikalık pencerenin sonuna kadar parola girişini durdurur. Önceden etkinleştirilmiş anahtarlar için **Anahtarla giriş** seçeneği korunur.
+
+Cloudflare Worker güncellemelerinde `ADMIN_AUTH` gizli değişkenini koru. E-posta ve şifreyi kaynak koda ekleme. Bu değişken varken ilk kurulum anahtarıyla yeni yönetici oluşturulmaz. Gizli değişkenin biçimi ve geçici verilerle oluşturma örneği `server/arena/admin-test.mjs` dosyasındadır. Parola değişikliğinde yeni rastgele tuz kullan.
 
 Her dört kişilik çevrimiçi masa için giriş ve kesinti oranları oluşturulma anında sabitlenir. Varsayılan 100 çip girişte 400 çipten önce %5 masa, kalan 380 çipten %5 kazanan kesintisi düşer. Kazanana 361 çip aktarılır. Beklerken kesinti yapılmaz. 35 saniye bağlantısı kesilen oyuncu bekleme listesinden çıkar. Başlamış elde lobiye dönülüp Masaya dön seçilebilir. Beraberlikte, yönetici masayı kapattığında veya art arda dört süre aşımında girişler iade edilir. Yönetim panelindeki oranlar tam sayıdır. Sıfır oran kesintiyi kapatır.
 

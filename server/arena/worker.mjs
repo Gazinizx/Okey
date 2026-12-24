@@ -8,6 +8,29 @@ import {html} from './panel.mjs';
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const reply=(data,status=200)=>Response.json(data,{status,headers});
 const digest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),x=>x.toString(16).padStart(2,'0')).join('');
+const encode=value=>new TextEncoder().encode(value);
+async function panelLogin(db,auth,body,now){
+ const invalid={denied:true,error:'E-posta veya şifre hatalı.'};
+ if(!auth||typeof body.email!=='string'||typeof body.password!=='string'||body.password.length>128)return invalid;
+ const {salt,proof,emailHash}=JSON.parse(auth);
+ const email=body.email.trim().toLowerCase();
+ if(await digest(email)!==emailHash)return invalid;
+ const previous=await db.get('panelFailures');
+ const attempts=previous?.until>now?previous:{count:0,until:now+900000};
+ if(attempts.count>=5)return {limited:true,error:'Çok fazla deneme. 15 dakika sonra tekrar dene.'};
+ const base=await crypto.subtle.importKey('raw',encode(body.password),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:encode(salt),iterations:100000,hash:'SHA-256'},base,{name:'HMAC',hash:'SHA-256',length:256},false,['verify']);
+ const signature=Uint8Array.from(proof.match(/../g),x=>parseInt(x,16));
+ if(!await crypto.subtle.verify('HMAC',key,signature,encode(email))){
+   await db.put('panelFailures',{...attempts,count:attempts.count+1});
+   return invalid;
+ }
+ await db.delete('panelFailures');
+ const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+ const ttl=30*60*1000;
+ await db.put('panelSession',{hash:await digest(token),until:now+ttl,salt});
+ return {token,ttl};
+}
 export default {
  async fetch(req,env){
    const path=new URL(req.url).pathname;
@@ -24,6 +47,9 @@ export default {
    const ip=req.headers.get('cf-connecting-ip');
    if(!ip||!(await env.LIMIT.limit({key:ip+path})).success)return reply({error:'Biraz bekle'},429);
    const b=socket?{op:'connect',v:2,key:req.headers.get('authorization')?.replace(/^Bearer /,''),game:new URL(req.url).searchParams.get('game')}:await req.json().catch(()=>null);
+   if(path==='/admin'&&b?.op==='login'){
+     return env.ARENA.get(env.ARENA.idFromName('ledger-v1')).fetch('https://ledger/panel-login',{method:'POST',body:JSON.stringify({email:b.email,password:b.password})});
+   }
    if(path==='/api'&&['register','signIn','linkLogin'].includes(b?.op))return access(env,b);
    if(path==='/api'&&['create','join','match'].includes(b?.op)&&b.v!==2)return reply({error:'Güvenli eşleşme için uygulamayı güncelle.'},409);
    if(typeof b?.key!=='string'||!/^[a-f0-9]{32,64}$/.test(b.key))return reply({error:'Giriş gerekli'},403);
@@ -68,6 +94,11 @@ export default {
 export class Arena{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(req){
+   if(new URL(req.url).pathname==='/panel-login'){
+     const body=await req.json();
+     const result=await this.ctx.storage.transaction(db=>panelLogin(db,this.env.ADMIN_AUTH,body,Date.now()));
+     return reply(result,result.limited?429:result.denied?403:200);
+   }
    if(new URL(req.url).pathname==='/session'){
      const body=await req.json();
      return this.ctx.blockConcurrencyWhile(()=>session(this.ctx.storage,this.env,body));
@@ -87,15 +118,18 @@ export class Arena{
        if(who.secret)return backup(db,who.id,who.secret);
        if(who.admin){
          const active=await db.get('admin');
-         if(!active&&who.hash===this.env.SETUP_HASH&&now<Number(this.env.SETUP_UNTIL)){
+         const login=await db.get('panelSession');
+         const signed=login?.hash===who.hash&&login?.until>now&&this.env.ADMIN_AUTH&&login.salt===JSON.parse(this.env.ADMIN_AUTH).salt;
+         if(signed&&b.op==='logout'){await db.delete('panelSession');return {loggedOut:true}}
+         if(!this.env.ADMIN_AUTH&&!active&&who.hash===this.env.SETUP_HASH&&now<Number(this.env.SETUP_UNTIL)){
            if(nextHash&&nextHash!==who.hash){
              await db.put('admin',nextHash);
              return {active:true};
            }
            return {setup:true};
          }
-         const mod=active&&active!==who.hash&&who.hash===await db.get('moderator');
-         if(active&&(active===who.hash||mod)&&b.op==='watch'){
+         const mod=(active||this.env.ADMIN_AUTH)&&!signed&&active!==who.hash&&who.hash===await db.get('moderator');
+         if((signed||active&&active===who.hash||mod)&&b.op==='watch'){
            const r=await db.get('club:'+b.game);return {watch:r?.started?r.id:null};
          }
          if(mod){
@@ -103,7 +137,7 @@ export class Arena{
            const {rooms,reports}=await club(db,who,b,now);
            return {moderator:true,rooms,reports};
          }
-         if(!active||active!==who.hash)return {error:'Yönetici anahtarı geçersiz',denied:true};
+         if(!signed&&(!active||active!==who.hash))return {error:'Yönetici anahtarı geçersiz',denied:true};
        }
        if(who.admin){
          if(b.op==='moderator'){
