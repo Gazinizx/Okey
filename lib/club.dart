@@ -244,11 +244,13 @@ extension ClubScreens on _GameState {
                               ? status
                               : waiting
                                   ? 'Dört oyuncu hazır olduğunda 5 saniye içinde başlar.'
-                                  : (wallet['notice'] ?? '').isNotEmpty
-                                      ? wallet['notice']
-                                      : wallet['ticket'] != null
-                                          ? '${wallet["ticket"]["amount"]} çip · ${wallet["ticket"]["status"]}'
-                                          : 'Giriş çipleri oyun başladığında kesilir.',
+                                  : (wallet['reviews'] ?? 0) > 0
+                                      ? '${wallet["reviews"]} maç yönetici incelemesinde. Sonuçlanınca bakiye güncellenir.'
+                                      : (wallet['notice'] ?? '').isNotEmpty
+                                          ? wallet['notice']
+                                          : wallet['ticket'] != null
+                                              ? '${wallet["ticket"]["amount"]} çip · ${wallet["ticket"]["status"]}'
+                                              : 'Giriş çipleri oyun başladığında kesilir.',
                       13,
                       Colors.white70)))
         ]));

@@ -32,24 +32,47 @@ async function record(db,id,delta,reason,game,now){
  await saveCash(db,id,value,now);
  await db.put('movement:'+id+':'+now+':'+uuid(),{time:now,delta,reason,game,value});
 }
-export async function settle(db,game,winners,now){
- const r=await db.get('club:'+game);
+export async function settle(db,game,winners,now,review=null){
+ const r=review?.room??await db.get('club:'+game);
  if(!r)return await db.get('receipt:'+game);
  const fees=quote(r.config), payout={};
  const totals=await db.get('totals')??{games:0,issued:0,winner:0,table:0};
- const refund=!winners?.length;
+ let held=false;
+ if(!Array.isArray(winners)||winners.some(i=>!check(i,0,3)))fail('Geçersiz sonuç');
+ const refund=!winners.length;
+ if(r.started&&(seats(r).length!==4||new Set(seats(r).map(u=>u.id)).size!==4))fail('Oyuncu kayıtları tutarsız');
+ if(!refund&&(r.options.teams? winners.length!==2||winners[1]!==winners[0]+2 : winners.length!==1))fail('Kazanan listesi geçersiz');
  if(!refund&&!r.started)fail('El başlamadı');
  if(r.started){
-   if(!refund){
+   if(!refund&&!review){
      const pattern='series:'+r.players.map(u=>u.id).sort().join('.');
      const winnerIds=winners.map(i=>r.players[i].id).sort().join('.');
      const prior=await db.get(pattern);
      const count=prior?.winnerIds===winnerIds&&now-prior.time<3600000?prior.count+1:1;
      await db.put(pattern,{winnerIds,count,time:now});
+     let reason=count>=4?'Aynı dört kişiyle art arda '+count+' galibiyet':'';
+     for(const w of winners){
+       const winner=r.players[w];
+       if((await db.get('user:'+winner.id))?.banned)reason='Engelli kazanan';
+       for(const [j,loser] of r.players.entries()){
+         if(winners.includes(j))continue;
+         const k='pairRisk:'+winner.id+':'+loser.id;
+         const recent=(await db.get(k)??[]).filter(t=>now-t<3600000).slice(-5);
+         recent.push(now);await db.put(k,recent);
+         if(!reason&&recent.length>=6)reason='Bir saatte aynı rakibe karşı en az altı galibiyet';
+       }
+     }
+     if(reason){
+       held=true;
+       const room={id:r.id,title:r.title,classic:r.classic,config:r.config,players:r.players.map(({id,name})=>({id,name})),options:r.options,started:r.started};
+       await db.put('hold:'+game,{room,winners,reason,time:now,prize:fees.prize});
+     }
      if(count===4){
        const ticket=uuid(),u=r.players[winners[0]];
        await db.put('report:'+ticket,{ticket,from:'Sistem',target:u.id,name:u.name,message:'Aynı dört oyuncuyla art arda dört galibiyet. İnceleme önerilir.',time:now});
      }
+   }
+   if(!refund&&!held){
      totals.games++;totals.table+=fees.tableFee;totals.winner+=fees.winFee;
      await db.put('totals',totals);
      for(const [i,key] of period(now).entries()){
@@ -57,7 +80,7 @@ export async function settle(db,game,winners,now){
        await db.put(k,(await db.get(k)??0)+fees.tableFee+fees.winFee);
      }
    }
-   for(const [i,u] of r.players.entries()){
+   if(!held)for(const [i,u] of r.players.entries()){
      const rank=refund?-1:winners.indexOf(i);
      const share=refund?r.config.entry:rank<0?0:Math.floor(fees.prize/winners.length)+(rank<fees.prize%winners.length?1:0);
      payout[u.id]=share;
@@ -78,15 +101,19 @@ export async function settle(db,game,winners,now){
      }
    }
  }
- for(const u of seats(r)){
+ if(!review)for(const u of seats(r)){
    await db.delete('clubseat:'+u.id);
    await db.put('recentClub:'+u.id,r.id);
  }
- const receipt={payout,refund,time:now,winners:winners??[],game};
+ if(held||review)for(const u of seats(r)){
+   const key='reviews:'+u.id;
+   await db.put(key,Math.max(0,(await db.get(key)??0)+(held?1:-1)));
+ }
+ const receipt={payout,held,refund,time:now,winners:winners??[],game};
  if(r.started)receipt.rematch={members:r.players.map(u=>u.id),hall:r.config.id,options:r.options,title:r.title,classic:r.classic};
  await db.put('receipt:'+game,receipt);
- await db.delete('club:'+game);await db.delete('pin:'+r.code);
- await db.put('log:'+now+':'+uuid(),{time:now,type:refund?'Masa kapandı':'Ödül',name:r.title,amount:r.started?(refund?fees.pot:fees.prize):0,game});
+ if(!review){await db.delete('club:'+game);await db.delete('pin:'+r.code)}else await db.delete('hold:'+game);
+ await db.put('log:'+now+':'+uuid(),{time:now,type:held?'İncelemede':refund?'İade':'Ödül',name:r.title,amount:r.started?(refund?fees.pot:fees.prize):0,game});
  return receipt;
 }
 export async function expire(db,r,now){
@@ -108,7 +135,13 @@ export async function club(db,who,b,now){
  const {id,name,avatar}=who,op=b.op;
  const roomFor=async pid=>{const key=await get('clubseat:'+pid);return key?get('club:'+key):null};
  if(who.admin){
-   if(op==='hall'){
+   if(op==='review'){
+     const pending=await get('hold:'+b.game);
+     if(!pending||typeof b.approve!=='boolean')fail('İnceleme bulunamadı');
+     if(b.approve)for(const i of pending.winners)if((await find(pending.room.players[i].id))?.banned)fail('Engelli hesaba ödül verilemez');
+     await settle(db,b.game,b.approve?pending.winners:[],now,pending);
+     await log(b.approve?'Ödül serbest bırakıldı':'Girişler iade edildi',b.game,pending.prize);
+   }else if(op==='hall'){
      if(!check(b.entry,1,1000000)||!check(b.table,0,99)||!check(b.winner,0,99)||!text(b.name,22)||typeof b.enabled!=='boolean')fail('Geçersiz salon');
      const index=b.id===-1?halls.length:b.id;
      if(!check(index,0,31)||index>halls.length||(halls[index]?.version??0)!==b.version)fail('Salonu yenile');
@@ -132,7 +165,7 @@ export async function club(db,who,b,now){
    }
    const users=await directory(db);
    const trend=await Promise.all(Array.from({length:7},async(_,i)=>{const t=now-(6-i)*day;return {label:new Date(t).toISOString().slice(5,10),value:await get('income:0:'+period(t)[0])??0}}));
-   return {trend,halls,rooms:(await list(db,'club:')).map(publicRoom),reports:await list(db,'report:',100),
+   return {holds:await list(db,'hold:',100),trend,halls,rooms:(await list(db,'club:')).map(publicRoom),reports:await list(db,'report:',100),
      users:users.map(({id,name,banned,games,wins,seen})=>({id,name,banned,games,wins,online:now-seen<45000})),
      notice:await get('notice'),income:await Promise.all(period(now).map(async(t,j)=>await get('income:'+j+':'+t)??0))};
  }
@@ -206,7 +239,7 @@ export async function club(db,who,b,now){
    const users=[...(await db.list({prefix:'online:',start:'online:'+String(now-45000)})).values()];
    const rooms=await list(db,'club:');
    const hall=halls.find(h=>h.id===b.hall&&h.enabled)??halls.find(h=>h.enabled);
-   return {v:2,active:a?.id,balance:await cash(),ticket:await get('last:'+id),halls:halls.filter(h=>h.enabled),
+   return {v:2,reviews:await get('reviews:'+id)??0,minimum:(await get("chipPolicy"))?.minimum??100,active:a?.id,balance:await cash(),ticket:await get('last:'+id),halls:halls.filter(h=>h.enabled),
      config:hall??{entry:0},...(hall?quote(hall):{}),notice:await get('notice'),online:users.length,
      roomCount:rooms.length,rooms:rooms.filter(r=>!r.started&&r.options.access!=='invite'&&!r.kicked.includes(id)).map(publicRoom),
      me:personal(),unread:me.incoming.length+me.invites.filter(i=>now-i.time<300000).length};

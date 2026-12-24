@@ -9,7 +9,9 @@ button,input{border:1px solid #ffffff32;color:#fff;background:#081d26;font:inher
 <section id="login"><h2>Yönetici girişi</h2><label>Yönetici veya ilk kurulum anahtarı<input type="password" id="key" autocomplete="off"></label><button id="enter">Giriş yap</button>
 <div id="setup" hidden><p>Yeni yönetici anahtarını güvenli bir yere kaydet. Bu ekran kapandığında tekrar gösterilmez.</p><code id="newkey"></code><p><button id="activate">Kaydettim, etkinleştir</button></p></div></section>
 <main hidden id="main"><div id="summary"></div>
+<section><h2>Çip yükleme limiti</h2><label>En düşük talep (çip)<input id="minimum" type="number" step="1" min="1" max="1000000" required></label><button id="setMinimum">Limiti kaydet</button><p id="limitNote"></p></section>
 <section><div class="row"><h2 class="grow">Çip talepleri</h2><button class="alt" id="refresh">Yenile</button></div><div id="list"></div></section>
+<section><h2>İncelemedeki maçlar</h2><div id="holds"></div></section>
 <section><h2>Salonlar</h2><p id="income"></p><div id="graph"></div><div id="halls"></div></section>
 <section><h2>Moderatör erişimi</h2><p>Tek anahtar ile yalnızca masa izleme ve şikâyet inceleme. Yeni anahtar eskisini iptal eder.</p>
 <button id="grant">Anahtar oluştur</button><button id="revoke" class="alt">İptal et</button><code id="grantKey"></code></section>
@@ -22,7 +24,7 @@ button,input{border:1px solid #ffffff32;color:#fff;background:#081d26;font:inher
 <section><h2>Son işlemler</h2><div id="log"></div></section></main>
 <script nonce="NONCE">
 const $=id=>document.getElementById(id);
-let key='',version=0,working=false;
+let key='',revision=0,version=0,working=false;
 function node(type,text){const el=document.createElement(type);el.textContent=text;return el}
 const values=()=>({entry:+$('entry').value,table:+$('table').value,winner:+$('winner').value});
 function preview(){const c=values(),p=c.entry*4,a=Math.floor(p*c.table/100),b=Math.floor((p-a)*c.winner/100);$('preview').textContent='Havuz '+p+'  ·  Masa kesintisi '+a+'  ·  Kazanan kesintisi '+b+'  ·  Net ödül '+(p-a-b)}
@@ -73,13 +75,22 @@ function render(d,init){
  $('key').value='';$('newkey').textContent='';
  for(const section of $('main').children)section.hidden=!!d.moderator&&!['live','cases'].includes(section.id);
  if(d.moderator)return;
+ if(revision!==d.revision){
+ revision=d.revision;$('minimum').value=d.minimum;
+ $('limitNote').textContent='Alt sınır '+d.minimum+' çip. Üst sınır 1.000.000 çip. Değişiklik yeni taleplere uygulanır.'}
  if(init||version!==d.config.version){version=d.config.version;for(const k of ['entry','table','winner'])$(k).value=d.config[k];preview()}
+ $('holds').replaceChildren();
+ if(!d.holds.length)$('holds').append(node('p','İnceleme bekleyen maç yok.'));
+ for(const h of d.holds){
+ const info=[new Date(h.time).toLocaleString('tr-TR'),h.room.title,h.reason,h.room.players.map((p,i)=>(h.winners.includes(i)?'★ ':'')+p.name+' '+p.id.slice(0,8)).join(', '),'Ödül '+h.prize].join(' · ');
+ line('holds',info,...[true,false].map(approve=>action(approve?'Ödülü aktar':'Girişleri iade et',()=>{if(confirm(info+' — '+(approve?'Ödül aktarılsın mı?':'Dört giriş iade edilsin mi?')))send('review',{game:h.room.id,approve})})))
+ }
  $('summary').replaceChildren();
  for(const [label,k] of [['Tamamlanan el','games'],['Masa geliri','table'],['Kazanan kesintisi','winner'],['Onaylanan çip','issued']]){
  const box=node('div',label);box.append(node('strong',d.totals[k].toLocaleString('tr-TR')));$('summary').append(box)}
  $('list').replaceChildren();if(!d.pending.length)$('list').append(node('p','Bekleyen talep yok.'));
  for(const t of d.pending){
- const row=node('article',''),name=node('span',t.name+' · '+t.amount+' çip');name.append(node('small',new Date(t.time).toLocaleString('tr-TR')+' · '+t.id.slice(0,8)));row.append(name);
+ const row=node('article',''),name=node('span',t.name+' · '+t.amount+' çip');name.append(node('small',new Date(t.time).toLocaleString('tr-TR')+' · '+t.id+' · Talep '+t.ticket.slice(-8)));row.append(name);
  for(const yes of [true,false]){
  const btn=node('button',yes?'Onayla':'Reddet');if(!yes)btn.className='alt';
  btn.onclick=()=>{if(confirm(t.name+' · '+t.amount+' çip talebini '+(yes?'onaylıyor':'reddediyor')+' musun?'))send('decide',{ticket:t.ticket,approve:yes})};row.append(btn)}$('list').append(row)}
@@ -109,6 +120,7 @@ $('enter').onclick=()=>{key=$('key').value.trim();send('dashboard')};
 $('key').onkeydown=e=>{if(e.key==='Enter')$('enter').click()};
 $('activate').onclick=()=>send('activate',{next:$('newkey').textContent});
 $('exit').onclick=()=>location.reload();$('refresh').onclick=()=>send('dashboard');
+$('setMinimum').onclick=()=>{if($('minimum').reportValidity())send('minimum',{value:$('minimum').valueAsNumber,revision})};
 $('save').onclick=()=>{if(['entry','winner','table'].every(k=>$(k).value!==''&&$(k).checkValidity()))send('settings',{...values(),version});else $('message').textContent='Geçerli tam sayı gir.'};
 for(const id of ['entry','table','winner'])$(id).oninput=preview;
 setInterval(()=>{if(watching&&!document.hidden)send('watch',{game:watching})},4000);

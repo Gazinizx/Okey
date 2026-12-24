@@ -37,6 +37,17 @@ for(let i=0;i<6;i++){
  map.set('club:'+game,{id:game,started:true,config:{entry:100,table:5,winner:5,id:0},title:'Test',players,options:{teams:false}});
  for(let j=0;j<2;j++)await settle(db,game,[0],1700000000000+i);
 }
+const admin={admin:true};
+assert.equal(map.get('cash:10'),361*3);
+assert.equal((await club(db,admin,{op:'dashboard'},1700000000010)).holds.length,3);
+map.set('clubseat:10','next');
+for(let i=3;i<6;i++){
+ const op={op:'review',game:'career'+i,approve:true};
+ await club(db,admin,op,1700000000010+i);
+ await assert.rejects(club(db,admin,op,1700000000010+i));
+}
+assert.equal(map.get('clubseat:10'),'next');
+map.delete('clubseat:10');
 const profile=(await act('10','wallet')).me;
 assert.equal(profile.xp,180);
 assert.equal(profile.cup.games,5);
@@ -46,3 +57,15 @@ assert.equal(profile.recent[0].delta,261);
 assert.equal((await club(db,{admin:true},{op:'dashboard'},1700000000010)).reports.length,1);
 assert.equal((await club(db,{admin:true},{op:'inspect',target:'10'},1700000000010)).snapshots[0].value,361*6);
 console.log('XP, weekly cup, match history, repeated victories and wallet snapshots OK');
+const pending={id:'review-test',started:true,config:{entry:100,table:5,winner:5,id:0},title:'Review',players:[10,11,12,13].map(id=>({id:String(id),name:String(id)})),options:{teams:false}};
+map.set('club:'+pending.id,pending);
+await assert.rejects(settle(db,pending.id,[0,0],1700000000030));
+await assert.rejects(settle(db,pending.id,[8],1700000000030));
+const balances=pending.players.map(u=>map.get('cash:'+u.id)??0);
+assert.equal((await settle(db,pending.id,[0],1700000000030)).held,true);
+assert.equal((await act('10','wallet')).reviews,1);
+await club(db,admin,{op:'review',game:pending.id,approve:false},1700000000040);
+await assert.rejects(club(db,admin,{op:'review',game:pending.id,approve:true},1700000000040));
+assert.equal((await act('10','wallet')).reviews,0);
+assert.deepEqual(pending.players.map(u=>map.get('cash:'+u.id)),balances.map(v=>v+100));
+console.log('Held award, review notice, duplicate denial and exact refunds OK');

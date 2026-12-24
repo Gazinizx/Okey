@@ -215,11 +215,13 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
         widget.prefs.setInt(widget.player.pref('coins'), coins);
       }
       if (online && wallet['winners'] != null) {
-        status = winner < 0
-            ? 'Giriş çipleri iade edildi'
-            : wallet['winners'].contains(p)
-                ? 'Kazandın  +${wallet["payout"]} çip'
-                : '${name(winner)} kazandı  −$entry çip';
+        status = wallet['held'] == true
+            ? 'Ödül yönetici incelemesinde'
+            : winner < 0
+                ? 'Giriş çipleri iade edildi'
+                : wallet['winners'].contains(p)
+                    ? 'Kazandın  +${wallet["payout"]} çip'
+                    : '${name(winner)} kazandı  −$entry çip';
         return;
       }
       status = winner == -1
@@ -427,7 +429,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
       setState(() =>
           status = err is ArenaError ? err.message : 'Sunucuya bağlanılamadı');
       if (timer == null) monitor();
-      if (op == 'move') refreshPending = true;
+      if (op == 'move' || op == 'chips') refreshPending = true;
     } finally {
       if (mounted && epoch == e) {
         if (quiet) {
@@ -458,7 +460,12 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
     if (busy) return;
     final ticket = wallet['ticket'];
     final pending = ticket?['status'] == 'Bekliyor';
-    int amount = 500;
+    final minimum = (wallet['minimum'] as int?) ?? 100;
+    int amount = max(minimum, 500), selection = 0;
+    final choices = {minimum, 500, 1000, 5000, 10000}
+        .where((n) => n >= minimum)
+        .toList()
+      ..sort();
     final answer = await showDialog<int>(
         context: context,
         builder: (ctx) => StatefulBuilder(
@@ -475,14 +482,36 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                                 'Son talep  •  ${ticket["amount"]} çip  ·  ${ticket["status"]}',
                                 style: const TextStyle(color: gold)),
                           const SizedBox(height: 12),
-                          if (!pending)
+                          if (!pending) ...[
+                            TextFormField(
+                                key: ValueKey(selection),
+                                initialValue: amount.toString(),
+                                keyboardType: TextInputType.number,
+                                onChanged: (v) => change(() => amount =
+                                    RegExp(r'^[0-9]{1,7}$').hasMatch(v)
+                                        ? int.parse(v)
+                                        : 0),
+                                decoration: InputDecoration(
+                                    labelText: 'Çip miktarı',
+                                    suffixText: 'çip',
+                                    helperText:
+                                        'En az $minimum · En çok 1.000.000',
+                                    errorText: amount < minimum ||
+                                            amount > 1000000
+                                        ? '$minimum – 1.000.000 arası tam sayı gir'
+                                        : null,
+                                    border: const OutlineInputBorder())),
                             Wrap(spacing: 8, children: [
-                              for (final n in [100, 500, 1000, 5000])
+                              for (final n in choices)
                                 ChoiceChip(
                                     label: Text('$n'),
                                     selected: amount == n,
-                                    onSelected: (_) => change(() => amount = n))
-                            ]),
+                                    onSelected: (_) => change(() {
+                                          amount = n;
+                                          selection++;
+                                        }))
+                            ])
+                          ],
                           const SizedBox(height: 8),
                           const Text(
                               'Çipler yönetici onayından sonra hesabına eklenir. Bu ekranda ödeme alınmaz.',
@@ -493,8 +522,10 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                           onPressed: () => Navigator.pop(ctx),
                           child: const Text('Kapat')),
                       FilledButton(
-                          onPressed: () =>
-                              Navigator.pop(ctx, pending ? 0 : amount),
+                          onPressed: !pending &&
+                                  (amount < minimum || amount > 1000000)
+                              ? null
+                              : () => Navigator.pop(ctx, pending ? 0 : amount),
                           child: Text(pending ? 'Yenile' : 'Talep gönder'))
                     ])));
     if (!mounted || answer == null) return;

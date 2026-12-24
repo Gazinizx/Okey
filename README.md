@@ -30,9 +30,18 @@ Sunucu süre dolduğunda hamleyi tamamlar. Dört tur üst üste süre aşımınd
 
 [Geliştirme kaynakları, beceriler ve doğrulama](docs/arastirma.md)
 
+## 0.15 kayıt ve çip güvenliği
+
+- Yeni hesap için e-posta veya cep telefonu ve 10–128 karakterli parola gir. Türkiye numaralarında 05 ile başlayan biçim ve +90 biçimi aynı kimliğe gider. Yurt dışı için ülke koduyla birlikte + kullan. E-postalar küçük harfe çevrilir.
+- Önceden açılan hesapta profilden **E-posta veya telefon bağla** seçeneğini kullan. Aynı kimliği aynı hesapta yeniden kaydetmek parolayı değiştirir. Diğer giriş yöntemleri çalışmaya devam eder. İletişim bilgisi giriş adı olarak kullanılır. E-posta veya SMS doğrulaması ve bu kanallarla parola sıfırlama yoktur. Başkasının önceden kullandığı bir giriş adının sahipliği bu sistemle doğrulanamaz.
+- Kimlik kaydı için ayrı Durable Object kullanılır. Kaydın adresi normalleştirilmiş giriş adından türetilir. Ham telefon, e-posta ve parola kalıcı kayda yazılmaz. Profil anahtarı rastgele tuz ile PBKDF2 ve AES-GCM kullanılarak saklanır. Altı hatalı denemeden sonra beş dakikalık pencere dolana kadar parola girişi sınırlanır.
+- **Çip al** ekranında hazır tutar seç veya elle tam sayı yaz. Yeni taleplerin varsayılan alt sınırı 100 çip, üst sınırı 1.000.000 çiptir. Yönetici panelindeki **Çip yükleme limiti** yeni taleplere uygulanır. Bekleyen tutar değiştirilemez. Tekrarlanan karar bakiyeyi değiştirmez. Hesap engelliyken talep onaylanamaz.
+- Aynı dört kişiyle birer saatten kısa aralıklarla art arda dört galibiyet, bir saat içinde aynı rakibe karşı altı galibiyet veya engelli bir kazanan varsa ödül ve komisyon bekletilir. **İncelemedeki maçlar** bölümünde yönetici ödülü serbest bırakabilir veya tüm oyuncuların girişlerini iade edebilir. Bu sinyaller tek başına hile kanıtı sayılmaz. Moderatör ve oyuncu bu işlemleri yapamaz.
+- Yeni çevrimiçi masa açmak ve katılmak için v2 protokolü gerekir. Eski v1 masalarında başlatılmış maçların tamamlanması desteklenir.
+
 ## Giriş ve profil
 
-Misafir girişi çevrimdışı çalışır. Hesap oluşturduğunda verilen özel anahtarın bir kopyasını güvenli bir yerde sakla. Anahtara sahip olan kişi hesabını kullanabilir. Başka cihazda giriş için bu anahtarı kullan. Profilinden önceden tek kullanımlık kurtarma kodu alabilirsin. Anahtarını kaybedersen kodu Giriş yap ekranındaki alana yazıp kurtarma seçeneğine dokun. Yeni kod önceki kodu iptal eder. Giriş anahtarı, kayıtlı oturum ve kurtarma kodu birlikte kaybolursa hesap geri alınamaz.
+Misafir girişi çevrimdışı çalışır. Hesap oluşturduğunda verilen özel anahtarın bir kopyasını güvenli bir yerde sakla. Anahtara sahip olan kişi hesabını kullanabilir. Başka cihazda giriş için bu anahtarı kullan. Profilinden önceden tek kullanımlık kurtarma kodu alabilirsin. Anahtarını kaybedersen kodu Giriş yap ekranındaki alana yazıp kurtarma seçeneğine dokun. Yeni kod önceki kodu iptal eder. Parolalı giriş de kullanılamıyorsa giriş anahtarı, kayıtlı oturum ve kurtarma kodu birlikte kaybolduğunda hesap geri alınamaz.
 
 Profil adı ve avatar, sedir-okey-login Worker üzerinde saklanır. Masa sunucusu bundan bağımsızdır. Bot jetonları ve masa rengi cihazda profil bazında saklanır. Çevrimiçi çipler sunucuda tutulur. Misafir eski cihaz bakiyesini kullanır. Android 6 ve sonrasında oturum anahtarı Android Keystore ile şifrelenir. Çıkış yapmak cihazda kayıtlı anahtarı siler.
 

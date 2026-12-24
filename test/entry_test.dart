@@ -58,6 +58,7 @@ void main() {
 
       expect(find.text("Efsana101", findRichText: true), findsOneWidget);
       await tap('Hesap oluştur');
+      await tap('Yalnızca anahtarla kayıt ol');
       await tap('Hesabımı oluştur');
       expect(api.calls, 0);
       await t.enterText(find.byType(TextField), 'Bora');
@@ -77,6 +78,7 @@ void main() {
       await tap('Çıkış yap');
       expect(api.stored, isEmpty);
       await tap('Giriş yap');
+      await tap('Anahtar veya kurtarma kodu kullan');
       await t.enterText(find.byType(TextField), 'b' * 32);
       await tap('Giriş yap');
       expect(find.text('Giriş anahtarı geçersiz.'), findsOneWidget);

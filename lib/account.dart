@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'arena.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
@@ -33,6 +34,26 @@ class AccountService {
           false;
     } on PlatformException {
       return false;
+    }
+  }
+
+  Future<Player> credentials(String op, String login, String password,
+      {String key = '', String name = '', int avatar = 0}) async {
+    final client = ArenaClient();
+    try {
+      final data = await client.send({
+        'op': op,
+        'login': login,
+        'password': password,
+        'key': key,
+        'name': name,
+        'avatar': avatar
+      });
+      return Player(data['id'], data['name'], data['avatar'], data['key']);
+    } on ArenaError catch (e) {
+      throw FormatException(e.message);
+    } finally {
+      client.close();
     }
   }
 

@@ -1,4 +1,5 @@
 import '../engine.js';
+import {access,session} from './access.mjs';
 import {backup,recover} from './recovery.mjs';
 import {club,expire,settle} from './club.mjs';
 export {Match} from './match.mjs';
@@ -23,6 +24,8 @@ export default {
    const ip=req.headers.get('cf-connecting-ip');
    if(!ip||!(await env.LIMIT.limit({key:ip+path})).success)return reply({error:'Biraz bekle'},429);
    const b=socket?{op:'connect',v:2,key:req.headers.get('authorization')?.replace(/^Bearer /,''),game:new URL(req.url).searchParams.get('game')}:await req.json().catch(()=>null);
+   if(path==='/api'&&['register','signIn','linkLogin'].includes(b?.op))return access(env,b);
+   if(path==='/api'&&['create','join','match'].includes(b?.op)&&b.v!==2)return reply({error:'Güvenli eşleşme için uygulamayı güncelle.'},409);
    if(typeof b?.key!=='string'||!/^[a-f0-9]{32,64}$/.test(b.key))return reply({error:'Giriş gerekli'},403);
    const secret=b.key;
    const hash=await digest(b.key);
@@ -65,6 +68,10 @@ export default {
 export class Arena{
  constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(req){
+   if(new URL(req.url).pathname==='/session'){
+     const body=await req.json();
+     return this.ctx.blockConcurrencyWhile(()=>session(this.ctx.storage,this.env,body));
+   }
    if(new URL(req.url).pathname==='/finish'){
      const {game,winners}=await req.json();
      const result=await this.ctx.storage.transaction(db=>settle(db,game,winners,Date.now()));
@@ -106,7 +113,7 @@ export class Arena{
            await db.put('log:'+now+':role',{time:now,type:'Moderatör',name:b.next?'Yeni erişim':'İptal',amount:''});
            return {roleUpdated:true};
          }
-         if(['hall','close','ban','announce','resolve','inspect'].includes(b.op)){
+         if(['review','hall','close','ban','announce','resolve','inspect'].includes(b.op)){
            const details=await club(db,who,b,now);
            if(b.op==='inspect')return details;
            return {...await dispatch(db,who,{op:'dashboard'},now),...details};

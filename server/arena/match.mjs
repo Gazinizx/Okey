@@ -118,11 +118,13 @@ export class Match{
    }
    if(!input)return;
    const view=run({state:m.state,p}).view;
-   const payout=m.receipt?.payout[input.id]??0;
+   const receipt=input.receipt??m.receipt;
+   const payout=receipt?.payout[input.id]??0;
+   if(receipt?.refund)view.winner=-1;
    return {v:2,game:m.id,p,code:m.code,classic:m.classic,options:m.options,config:m.config,...quote(m.config),
      count:4,names:m.players.map(u=>u.name),avatars:m.players.map(u=>u.avatar),players:m.players.map(u=>u.id),
      auto:m.auto,state:view,round:m.round,scores:m.scores,history:m.history,deadline:m.deadline,now,
-     payout,winners:m.winners,balance:input.balance+(input.receipt?0:payout),
+     held:receipt?.held??false,payout,winners:receipt?.winners??m.winners,balance:input.balance+(input.receipt?0:payout),
      messages:m.messages.filter(x=>!input.blocked.includes(m.players[x.p].id))};
  }
 }

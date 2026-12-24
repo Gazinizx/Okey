@@ -29,12 +29,19 @@ export async function dispatch(db,who,b,now=Date.now()){
    if(!valid(value,0,Number.MAX_SAFE_INTEGER))fail('Yetersiz çip',409);
    await saveCash(db,id,value,now);
  }
- const result=async()=>({config,...quote(config),totals,
+ let {minimum,revision}=await get('chipPolicy')??{minimum:100,revision:1};
+ const result=async()=>({minimum,revision,config,...quote(config),totals,
    pending:[...(await db.list({prefix:'pending:',limit:100})).values()],
    history:[...(await db.list({prefix:'log:',limit:25,reverse:true})).values()]});
  const log=row=>put('log:'+now+':'+uid(),{...row,time:now});
  if(who.admin===true){
-   if(b.op==='settings'){
+   if(b.op==='minimum'){
+     if(!valid(b.value,1,1000000))fail('1 ile 1.000.000 arasında tam sayı gir');
+     if(b.revision!==revision)fail('Limit değişti. Paneli yenile.',409);
+     minimum=b.value;revision++;
+     await put('chipPolicy',{minimum,revision});
+     await log({type:'En düşük yükleme',amount:minimum});
+   }else if(b.op==='settings'){
      const {entry,table,winner,version}=b;
      if(version!==config.version)fail('Ayarlar değişti. Yenile.',409);
      if(!valid(entry,1,1000000)||!valid(table,0,99)||!valid(winner,0,99))fail('Geçersiz değer');
@@ -46,6 +53,9 @@ export async function dispatch(db,who,b,now=Date.now()){
      const k='pending:'+b.ticket;
      const row=await get(k);
      if(!row)fail('Talep zaten işlendi',409);
+     const latest=await get('last:'+row.id);
+     if(latest?.ticket!==row.ticket||row.status!=='Bekliyor'||!valid(row.amount,1,1000000))fail('Talep tutarsız',409);
+     if(b.approve&&(await get('user:'+row.id))?.banned)fail('Engellenen hesaba çip aktarılamaz',409);
      row.status=b.approve?'Onaylandı':'Reddedildi';
      if(b.approve){
        await credit(row.id,row.amount);
@@ -86,14 +96,20 @@ export async function dispatch(db,who,b,now=Date.now()){
    await del('active:'+m.id);
    await put('end:'+m.id,m);
  }
- const info=async()=>({balance:await balance(id),config,...quote(config),ticket:await get('last:'+id)});
+ const info=async()=>({minimum,balance:await balance(id),config,...quote(config),ticket:await get('last:'+id)});
  if(b.op==='chips'){
-   if(!valid(b.amount,1,1000000))fail('1 ile 1.000.000 arası çip seç');
+   if(!valid(b.amount,minimum,1000000))fail('En az '+minimum+', en çok 1.000.000 çip gir');
+   if(typeof b.requestId!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(b.requestId))fail('İstek kodu gerekli');
    const old=await get('last:'+id);
+   if(old?.requestId===b.requestId){
+     if(old.amount!==b.amount)fail('İstek tutarı değişti',409);
+     return info();
+   }
    if(old?.status==='Bekliyor')fail('Bekleyen talebin var',409);
-   if(!b.requestId||typeof b.requestId!=='string'||b.requestId.length>64)fail('İstek kodu gerekli');
-   if(old?.requestId===b.requestId)return info();
-   const row={id,name,amount:b.amount,time:now,status:'Bekliyor',ticket:now+'-'+uid(),requestId:b.requestId};
+   const unique='chipRequest:'+id+':'+b.requestId;
+   if(await get(unique))fail('Bu istek daha önce işlendi',409);
+   await put(unique,now);
+   const row={id,name,amount:b.amount,minimum,time:now,status:'Bekliyor',ticket:now+'-'+uid(),requestId:b.requestId};
    await put('pending:'+row.ticket,row);
    await put('last:'+id,row);
    return info();
