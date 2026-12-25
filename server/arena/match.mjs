@@ -49,6 +49,7 @@ export function step(m,p,b,now){
  }else if(b.op==='move'){
    if(b.rev!==s.rev||typeof b.action!=='string'||b.action.length>80||!Array.isArray(b.ids)||b.ids.length>22||
       !b.ids.every(v=>Number.isInteger(v)&&v>=0&&v<=105))fail('Hamle güncel değil');
+   if(['aç','çift','işle'].includes(b.action))fail('Perleri ve hedefi kendin seç. Uygulamayı güncelle.');
    const next=run({state:s,p,action:b.action,ids:b.ids});
    if(next.error)fail(next.error);
    m.auto[p]=false;

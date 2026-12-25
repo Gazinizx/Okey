@@ -662,21 +662,36 @@ extension ClubScreens on _GameState {
                 ]));
   }
 
-  Future<void> exchangeJoker() async {
+  Future<void> chooseGroup(bool exchange) async {
+    if (!exchange && !(s['groups'] as List).any((g) => g.length >= 3)) {
+      message('Masada seri yok');
+      return;
+    }
+    final rev = s["rev"], session = epoch;
+    final id = selected.single;
     final groups = s['groups'] as List;
     final index = await showDialog<int>(
         context: context,
-        builder: (ctx) =>
-            SimpleDialog(title: const Text('Okeyi alacağın per'), children: [
-              for (int i = 0; i < groups.length; i++)
-                if (List<int>.from(groups[i]).any(rules.joker))
-                  SimpleDialogOption(
-                      onPressed: () => Navigator.pop(ctx, i),
-                      child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: group(List<int>.from(groups[i]), 28)))
-            ]));
-    if (mounted && index != null) await move('okey:$index');
+        builder: (ctx) => SimpleDialog(
+                title: Text(
+                    exchange ? 'Okeyi alacağın per' : 'Taşı işleyeceğin per'),
+                children: [
+                  for (int i = 0; i < groups.length; i++)
+                    if (exchange
+                        ? List<int>.from(groups[i]).any(rules.joker)
+                        : groups[i].length >= 3)
+                      SimpleDialogOption(
+                          onPressed: () => Navigator.pop(ctx, i),
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: group(List<int>.from(groups[i]), 28)))
+                ]));
+    if (mounted &&
+        index != null &&
+        epoch == session &&
+        board?['rev'] == rev &&
+        selected.contains(id))
+      await move('${exchange ? "okey" : "işle"}:$index', id);
   }
 }
 

@@ -5,37 +5,34 @@ import 'package:okey_game/rack_melds.dart';
 void main() {
   final rules = Rules({'classic': false, 'indicator': 102});
   test('runs respect direction, gaps and shelf boundaries', () {
-    expect(rackMelds(rules, [4, 2, 0, null, 8, 10, 12, 16, 14], 6, []), [
-      [4, 2, 0]
-    ]);
-    expect(rackMelds(rules, [0, 4, 2, null, 8, 10], 6, []), isEmpty);
-    expect(rackMelds(rules, [0, 2, 4, 6, 8, 10], 15, []), [
+    expect(
+        rackBlocks(rules, [4, 2, 0, null, 8, 10, 12, 16, 14], 6, pairs: false),
+        [
+          [4, 2, 0]
+        ]);
+    expect(rackBlocks(rules, [0, 4, 2, null, 8, 10], 6, pairs: false), isEmpty);
+    expect(rackBlocks(rules, [0, 2, 4, 6, 8, 10], 15, pairs: false), [
       [0, 2, 4, 6, 8, 10]
     ]);
   });
-  test('touching run and set never reuse a physical tile', () {
-    final slots = [0, 2, 4, 6, 32, 58];
-    expect(rackMelds(rules, slots, 15, []), [
+  test('touching groups are never split by the app', () {
+    expect(rackBlocks(rules, [0, 2, 4, 6, 32, 58], 16, pairs: false), isEmpty);
+    expect(rackBlocks(rules, [0, 2, 4, null, 6, 32, 58], 16, pairs: false), [
       [0, 2, 4],
       [6, 32, 58]
     ]);
-    expect(
-        rackMelds(rules, slots, 15, [
-          [0, 2, 4]
-        ]),
-        [
-          [6, 32, 58]
-        ]);
-    expect(rackMelds(rules, [0, 1, 26], 15, []), isEmpty);
+    expect(rackBlocks(rules, [0, 1, 2, 3, null, 4, 5], 16, pairs: true), [
+      [4, 5]
+    ]);
   });
   test('joker, false joker and classic wrap', () {
-    expect(rackMelds(rules, [0, 78, 4], 15, []), [
+    expect(rackBlocks(rules, [0, 78, 4], 15, pairs: false), [
       [0, 78, 4]
     ]);
-    expect(rackMelds(rules, [0, 104, 4], 15, []), isEmpty);
-    expect(rackMelds(rules, [22, 24, 0], 15, []), isEmpty);
+    expect(rackBlocks(rules, [0, 104, 4], 15, pairs: false), isEmpty);
+    expect(rackBlocks(rules, [22, 24, 0], 15, pairs: false), isEmpty);
     final classic = Rules({'classic': true, 'indicator': 102});
-    expect(rackMelds(classic, [0, 24, 22], 15, []), [
+    expect(rackBlocks(classic, [0, 24, 22], 15, pairs: false), [
       [0, 24, 22]
     ]);
   });

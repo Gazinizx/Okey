@@ -150,7 +150,7 @@ class Rules {
       final int t = src.removeLast();
       h.add(t);
       s['drawn'] = true;
-      if (action == 'sol' && !classic && opened == 0) s['taken'] = t;
+      if (action == 'sol' && !classic) s['taken'] = t;
     } else {
       if (!s['drawn']) return 'Önce taş çek';
       if (action == 'at') {
@@ -174,6 +174,8 @@ class Rules {
       } else {
         if (classic || ids.isEmpty || ids.length >= h.length)
           return 'Son taşı atmak için ayır';
+        if (s['taken'] != null && !ids.contains(s['taken']))
+          return 'Soldan alınan taşı kullan veya iade et';
         if (action.startsWith('okey:') &&
             opened != 0 &&
             ids.length == 1 &&
@@ -189,12 +191,16 @@ class Rules {
             return 'Taş okeyin yerine geçmiyor';
           groups[index] = next;
           h.add(original[j]);
-        } else if (action == 'işle' && opened != 0 && ids.length == 1) {
-          final i = groups.indexWhere(
-            (g) =>
-                g.length >= 3 && score([...List<int>.from(g), ids.first]) > 0,
-          );
-          if (i < 0) return 'Uygun per yok';
+        } else if ((action == 'işle' || action.startsWith('işle:')) &&
+            opened != 0 &&
+            ids.length == 1) {
+          bool accepts(dynamic g) =>
+              g.length >= 3 && score([...List<int>.from(g), ids.first]) > 0;
+          final i = action == 'işle'
+              ? groups.indexWhere(accepts)
+              : int.tryParse(action.substring(5));
+          if (i == null || i < 0 || i >= groups.length || !accepts(groups[i]))
+            return 'Taş bu pere işlenemez';
           groups[i].add(ids.first);
         } else {
           // Optional group lengths preserve the player's exact partition.
@@ -206,8 +212,6 @@ class Rules {
           if (opened == 2 && !pairs ||
               opened == 1 && pairs && !s['opened'].contains(2))
             return 'Açılış türü uygun değil';
-          if (s['taken'] != null && !ids.contains(s['taken']))
-            return 'Soldan alınan taşı kullan';
           final direct = !pairs &&
               opened == 0 &&
               groups.isEmpty &&
@@ -238,8 +242,7 @@ class Rules {
               pos += k;
             }
             if (pos != ids.length) return 'Geçersiz per';
-            if (total < target)
-              return 'Açmak için ${target - total} puan eksik';
+            if (total < target) return 'Açılış barajı sağlanmadı';
           }
           if (parts == null)
             return opened == 0
@@ -255,8 +258,8 @@ class Rules {
           }
           groups.addAll(parts);
           if (opened == 0) s['opened'][p] = pairs ? 2 : 1;
-          s.remove('taken');
         }
+        s.remove('taken');
         h.removeWhere(ids.contains);
       }
     }

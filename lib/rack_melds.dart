@@ -1,41 +1,26 @@
 import 'rules.dart';
 
-// Check only adjacent, already ordered tiles. Never rearrange the hand.
-List<List<int>> rackMelds(
-    Rules rules, List<int?> slots, int columns, Iterable<List<int>> manual) {
-  if (manual.isNotEmpty && manual.first.length == 2) return [];
-  final reserved = manual.expand((g) => g).toSet();
-  // Two runs may touch. Prefer covering both over extending the first
-  // into the second. Equal coverage prefers one continuous long run.
-  final covered = List.filled(slots.length + 1, 0);
-  final lengths = List.filled(slots.length, 0);
-  for (var i = slots.length - 1; i >= 0; i--) {
-    covered[i] = covered[i + 1];
-    final rowEnd = (i ~/ columns + 1) * columns;
-    final group = <int>[];
-    for (var j = i; j < rowEnd && j < slots.length && group.length < 13; j++) {
-      final id = slots[j];
-      if (id == null || reserved.contains(id)) break;
-      group.add(id);
-      if (group.length < 3) continue;
-      if (!_ordered(rules, group)) break;
-      final count = group.length + covered[j + 1];
-      if (count >= covered[i]) {
-        lengths[i] = group.length;
-        covered[i] = count;
-      }
+// Read only entire blocks separated by the player. Never search within a
+// block, combine rows, or reorder a hand. Called only on an opening request.
+List<List<int>> rackBlocks(Rules rules, List<int?> slots, int columns,
+    {required bool pairs}) {
+  final parts = <List<int>>[];
+  var block = <int>[];
+  for (int i = 0; i < slots.length; i++) {
+    final id = slots[i];
+    if (id != null) block.add(id);
+    if (id == null || (i + 1) % columns == 0 || i == slots.length - 1) {
+      if (pairs
+          ? block.length == 2 && rules.score(block) == 0
+          : block.length >= 3 && orderedRackGroup(rules, block))
+        parts.add(block);
+      block = <int>[];
     }
   }
-  final result = <List<int>>[];
-  for (var i = 0; i < slots.length;) {
-    final n = lengths[i];
-    if (n > 0) result.add(slots.sublist(i, i + n).cast<int>());
-    i += n == 0 ? 1 : n;
-  }
-  return result;
+  return parts;
 }
 
-bool _ordered(Rules rules, List<int> group) {
+bool orderedRackGroup(Rules rules, List<int> group) {
   if (rules.score(group) < 0) return false;
   final fixed = group.where((t) => !rules.joker(t));
   if (fixed.map(rules.n).toSet().length == 1) return true;

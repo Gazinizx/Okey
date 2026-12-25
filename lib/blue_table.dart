@@ -101,56 +101,6 @@ extension Sapphire on _GameState {
     return offset == 3 && pile.isNotEmpty ? source('sol', well) : well;
   }
 
-  void orderRack(bool pairs) {
-    // This is a user-triggered stable sort. No joker substitution or meld search.
-    final rule = rules;
-    final ordered = slots.nonNulls.toList();
-    int rank(int id) => pairs ? rule.n(id) * 4 + rule.c(id) : rule.face(id);
-    ordered.sort((a, b) {
-      final d = rank(a) - rank(b);
-      return d == 0 ? a - b : d;
-    });
-    repaint(() {
-      slots.fillRange(0, slots.length, null);
-      slots.setRange(0, ordered.length, ordered);
-      selected.clear();
-      latest = null;
-      saveRack();
-    });
-    click();
-  }
-
-  Widget sorting(bool pairs) => Semantics(
-      button: true,
-      label: pairs ? 'Çift diz' : 'Seri diz',
-      child: GestureDetector(
-          onTap: () => orderRack(pairs),
-          child: Container(
-              decoration: panel(keycap: true),
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    SizedBox(
-                        height: 32,
-                        child: Stack(alignment: Alignment.center, children: [
-                          for (final i in pairs ? [0, 1] : [0, 1, 2])
-                            Transform.translate(
-                                offset:
-                                    Offset((i - (pairs ? 0.5 : 1.0)) * 15, 0),
-                                child: Transform.rotate(
-                                    angle: (i - (pairs ? 0.5 : 1.0)) * .23,
-                                    child: porcelain(pairs ? '5' : '${i + 1}',
-                                        const Color(0xffbc1b28), 20)))
-                        ])),
-                    for (final word in [pairs ? 'ÇİFT' : 'SERİ', 'DİZ'])
-                      SizedBox(
-                          height: 38,
-                          width: 40,
-                          child: FittedBox(
-                              fit: BoxFit.fill, child: label(word, 24)))
-                  ]))));
-
   // Align a run to its starting number, filling missing positions with jokers.
   (int, List<int>) orderedGroup(List<int> ids) {
     final rule = rules;
@@ -219,16 +169,10 @@ extension Sapphire on _GameState {
                 }))));
   }
 
-  Widget blueTable(List groups, String notice, int count, bool pairs,
-      int points, bool ready, Widget actions) {
+  Widget blueTable(List groups, String notice, Widget actions) {
     final club = online && wallet['v'] == 2;
     final options = club ? wallet['options'] : null;
     final over = s['winner'] != null;
-    final mode = s['opened'][p];
-    final rule = rules;
-    final remaining = hand.fold<int>(
-            0, (sum, id) => sum + (rule.joker(id) ? 101 : rule.n(id))) *
-        (mode == 2 ? 2 : 1);
     final badges = [
       options?['teams'] == true ? 'Eşli' : 'Tek',
       '101 Okey',
@@ -361,30 +305,6 @@ extension Sapphire on _GameState {
                         child: fit('${s['deck']}', 20, ink)))
               ]))),
       at(415, 387, 192, 38, plate(0)),
-      at(616, 390, 56, 31,
-          Center(child: fit('$count ${pairs ? "çift" : "per"}', 16))),
-      at(
-          678,
-          389,
-          88,
-          33,
-          Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.all(4),
-              decoration: panel(keycap: ready && mode == 0).copyWith(
-                  gradient: ready && mode == 0
-                      ? null
-                      : const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0xffb84943), Color(0xff5a1222)])),
-              child: fit(
-                  mode != 0
-                      ? '$remaining puan'
-                      : pairs
-                          ? '$count / ${s["pairsMin"] ?? 5}'
-                          : '$points puan',
-                  19))),
       if (groups.isNotEmpty)
         at(
             775,
@@ -423,10 +343,8 @@ extension Sapphire on _GameState {
                           const Icon(Icons.close, size: 16, color: gold)
                         ]))
                 ])))),
-      at(83, 382, 327, 44, actions),
+      at(78, 382, 331, 44, actions),
       at(79, 426, 866, 148, RepaintBoundary(key: rackKey, child: rack())),
-      at(8, 428, 62, 135, sorting(true)),
-      at(954, 428, 62, 135, sorting(false))
     ]);
   }
 }

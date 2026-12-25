@@ -189,6 +189,7 @@ export async function dispatch(db,who,b,now=Date.now()){
  }else if(b.op==='move'&&!m.done){
    if(b.game!==m.id||b.rev!==m.state.rev||typeof b.action!=='string'||b.action.length>80||
      !Array.isArray(b.ids)||b.ids.length>22||!b.ids.every(v=>valid(v,0,105)))fail('Hamle güncel değil',409);
+   if(['aç','çift','işle'].includes(b.action))fail('Perleri ve hedefi kendin seç. Uygulamayı güncelle.',409);
    const next=engine({state:m.state,p,action:b.action,ids:b.ids});
    if(next.error)fail(next.error,409);
    m.state=next.state;

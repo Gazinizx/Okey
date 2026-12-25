@@ -936,17 +936,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
         slots[j] = slots[zone];
         slots[zone] = tileId;
         saveRack();
-        final next = rackMelds(rules, slots, columns, drafts);
-        if (next.length != adjacent.length ||
-            next.indexed
-                .any((entry) => !listEquals(entry.$2, adjacent[entry.$1]))) {
-          setState(() {
-            selected.removeAll(adjacent.expand((g) => g));
-            adjacent = next;
-          });
-        } else {
-          rackRevision.value++;
-        }
+        rackRevision.value++;
       }
     } else if (zone == DropZone.discard && acting) {
       await move('at', tileId);
@@ -963,9 +953,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
             data: t,
             face: () => tile(t),
             onTap: () => setState(() {
-                  final group = [...drafts, ...adjacent]
-                      .where((g) => g.contains(t))
-                      .firstOrNull;
+                  final group = drafts.where((g) => g.contains(t)).firstOrNull;
                   if (group != null) {
                     final deselect = group.every(selected.contains);
                     selected.clear();
@@ -1027,7 +1015,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   }
 
   Widget rackLayout(Map<int, Widget> tiles) {
-    final marks = [...drafts, ...adjacent];
+    final marks = drafts;
     return Container(
         decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(9),
@@ -1142,8 +1130,8 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                 'Seri aynı renkten en az üç ardışık taşla kurulur. Grup aynı sayının üç veya dört farklı renginden oluşur.',
                 classic
                     ? '14 taşını perlere veya yedi çifte tamamla. 12-13-1 serisi geçerlidir. Fazla taşı attığında el otomatik denetlenir.'
-                    : 'Perlerini tek tek oluştur. Toplam 101 puana ulaştığında Per aç düğmesine bas. Alternatif olarak en az beş çift aç. 13’ten 1’e dönülmez. Açmadan soldan aldığın taşı açılışta kullan veya iade et. İşle düğmesi tek taşı ilk uygun pere ekler. Deste biterse en düşük puan kazanır. Açmayan 202, açan elindeki sayıların toplamını alır. Elde kalan okey 101 puan, çift açanın cezası iki kattır.',
-                'Aynı sırada yan yana dizdiğin perlerin altı çizilir. Bir taşa dokunarak perin tamamını seçebilir, taşı sürükleyerek ayırabilirsin. Atmak için taşı sağdaki alana bırak. Kapalı taşı veya soldaki son taşı rafa sürükleyebilirsin.',
+                    : 'Perlerini tek tek oluştur. Toplam 101 puana ulaştığında Per aç düğmesine bas. Alternatif olarak en az beş çift aç. 13’ten 1’e dönülmez. Soldan aldığın taşı açarken veya işlerken kullan ya da iade et. İşle düğmesiyle hedef peri kendin seç. Deste biterse en düşük puan kazanır. Açmayan 202, açan elindeki sayıların toplamını alır. Elde kalan okey 101 puan, çift açanın cezası iki kattır.',
+                'Taşları sürükleyerek diz. 101’de aynı raftaki perler arasında boşluk bırak. Atmak için taşı sağdaki alana bırak. Kapalı taşı veya soldaki son taşı rafa sürükleyebilirsin.',
                 if (!classic)
                   'Yan yana olmayan bir perin taşlarını seçip Per yap veya Çift yap düğmesine dokun. Her grubu ayrı oluştur. Özel gruba dokunarak grubu kaldırabilirsin. Hazır olduğunda Per aç veya Çift aç ile onayla.',
               ].join('\n\n')),
@@ -1300,10 +1288,9 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
             ])));
   }
 
-  List<List<int>> adjacent = [];
   final drafts = <List<int>>[];
   void pick(int t, {bool toggle = true}) {
-    if ([...drafts, ...adjacent].any((g) => g.every(selected.contains))) {
+    if (drafts.any((g) => g.every(selected.contains))) {
       selected.clear();
     }
     drafts.removeWhere((g) => g.contains(t));
@@ -1337,29 +1324,25 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
         parts.expand((g) => g).toList());
   }
 
+  void openRack(bool pairs) {
+    if (drafts.isNotEmpty) {
+      openGroups(List.of(drafts));
+      return;
+    }
+    final parts = rackBlocks(rules, slots, columns, pairs: pairs);
+    if (parts.isEmpty) {
+      setState(() => status = 'Perleri aynı rafta boşlukla ayır veya elle seç');
+      return;
+    }
+    openGroups(parts);
+  }
+
   Widget centre() {
     final groups = s['groups'] as List;
     final ids = selected;
     final mode = s['opened'][p];
-    final parts = drafts.isNotEmpty && drafts.first.length == 2
-        ? drafts
-        : [...drafts, ...adjacent];
     final whole =
-        parts.any((g) => g.length == ids.length && g.every(ids.contains));
-    final isPair = parts.isNotEmpty && parts.first.length == 2;
-    final pts = parts.fold<int>(0, (sum, g) => sum + rules.score(g));
-    final tiles = parts.expand((g) => g).toList();
-    final ready = parts.isNotEmpty &&
-        tiles.length < hand.length &&
-        (s['taken'] == null || tiles.contains(s['taken'])) &&
-        (isPair
-            ? (mode == 0
-                ? parts.length >= (s['pairsMin'] ?? 5)
-                : mode == 2 || s['opened'].contains(2))
-            : mode != 2 &&
-                (mode != 0 ||
-                    pts >= (s['seriesMin'] ?? 101) ||
-                    groups.isEmpty && tiles.length == hand.length - 1));
+        drafts.any((g) => g.length == ids.length && g.every(ids.contains));
     final privateGroups = !classic && drafts.isNotEmpty;
     final notice = s['progressive'] == true &&
             mode == 0 &&
@@ -1408,22 +1391,25 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                             })),
                   if (ids.length >= 2 && !whole)
                     button(ids.length == 2 ? 'Çift yap' : 'Per yap', saveGroup),
-                  if (acting && parts.isNotEmpty && (ids.isEmpty || whole))
-                    button(isPair ? 'Çift aç' : 'Per aç',
-                        () => openGroups(parts), ready),
+                  if (acting && (ids.isEmpty || whole)) ...[
+                    if (mode != 2 &&
+                        (drafts.isEmpty || drafts.first.length != 2))
+                      button('Per aç', () => openRack(false)),
+                    if ((mode != 1 || s['opened'].contains(2)) &&
+                        (drafts.isEmpty || drafts.first.length == 2))
+                      button('Çift aç', () => openRack(true)),
+                  ],
                   if (acting &&
                       mode != 0 &&
                       ids.length == 1 &&
                       groups.any((g) => List<int>.from(g).any(rules.joker)))
-                    button('Okey al', exchangeJoker),
+                    button('Okey al', () => chooseGroup(true)),
                   if (acting && mode != 0 && ids.length == 1)
-                    button('İşle', () => move('işle'), true),
+                    button('İşle', () => chooseGroup(false)),
                 ],
               ]
             ])));
-    if (!classic)
-      return blueTable(
-          groups, notice, parts.length, isPair, pts, ready, actions);
+    if (!classic) return blueTable(groups, notice, actions);
     return Column(children: [
       SizedBox(height: 32, child: Center(child: fit(notice))),
       Expanded(
@@ -1437,7 +1423,6 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   }
 
   Widget table() {
-    adjacent = rackMelds(rules, slots, columns, drafts);
     if (!classic) return centre();
     return Column(children: [
       Container(

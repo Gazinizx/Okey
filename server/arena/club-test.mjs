@@ -66,3 +66,22 @@ await doIt('e','join',spec);
 await assert.rejects(doIt('a','ready',{game:spec.game,ready:'false'}));
 assert.equal(data.get('club:'+spec.game).players[0].ready,false);
 console.log('Password, capacity, dismissal and explicit readiness OK');
+
+{
+ const m=init(seed,now);
+ const s=m.state;
+ Object.assign(s,{indicator:102,drawn:false,groups:[[0,2,4],[1,3,5]],opened:[2,0,0,0]});
+ s.piles[3]=[6];s.hands[0]=[7,10,12];
+ const move=(action,ids=[])=>step(m,0,{op:'move',action,ids,rev:m.state.rev},now);
+ move('sol');
+ const snapshot=structuredClone(m.state);
+ for(const action of ['işle','aç','çift','at','işle:8'])assert.throws(()=>move(action,[6]));
+ assert.throws(()=>move('işle:0',[7]));
+ assert.deepEqual(m.state,snapshot);
+ move('işle:1',[6]);
+ assert.deepEqual(m.state.groups,[[0,2,4],[1,3,5,6]]);
+ assert.equal(m.state.taken,undefined);
+ move('at',[12]);
+ assert.equal(m.state.turn,1);
+ console.log('Manual target and mandatory left pickup OK');
+}

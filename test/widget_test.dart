@@ -53,8 +53,8 @@ void main() {
       await t.pumpAndSettle();
       expect(state.local['groups'], isEmpty);
     }
-    expect(find.text('4 per'), findsOneWidget);
-    expect(find.text('113 puan'), findsOneWidget);
+    expect(find.text('4 per'), findsNothing);
+    expect(find.text('113 puan'), findsNothing);
     await t.tap(find.text('Per aç'));
     await t.pumpAndSettle();
     expect(state.local['groups'], [
@@ -64,7 +64,7 @@ void main() {
       [44, 46, 48, 50]
     ]);
     expect(state.local['hands'][0], [60]);
-    expect(find.text('5 puan'), findsOneWidget);
+    expect(find.text('5 puan'), findsNothing);
     expect(t.takeException(), isNull);
   });
 
@@ -175,8 +175,8 @@ void main() {
     for (final text in ['Per bul', 'Çift bul']) {
       expect(find.text(text), findsNothing);
     }
-    expect(find.text('DİZ'), findsNWidgets(2));
-    expect(find.text('3 per'), findsOneWidget);
+    expect(find.text('DİZ'), findsNothing);
+    expect(find.text('3 per'), findsNothing);
     Finder tile(int id) =>
         find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id);
     for (final id in [0, 6, 14]) {
@@ -190,20 +190,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(tile(20));
     await tester.pumpAndSettle();
-    expect(state.selected, {18, 20, 22, 24});
-    expect(find.text('138 puan'), findsOneWidget);
-    await tester.tap(tile(24));
+    expect(state.selected, {20});
+    expect(find.text('138 puan'), findsNothing);
+    await tester.tap(tile(20));
     await tester.pumpAndSettle();
-    expect(state.selected, isEmpty);
-    await tester.drag(
-        tile(20), tester.getCenter(tile(82)) - tester.getCenter(tile(20)));
+    await tester.tap(find.text('Per aç'));
     await tester.pumpAndSettle();
-    expect(find.text('2 per'), findsOneWidget);
-    expect(find.text('92 puan'), findsOneWidget);
-    await tester.drag(
-        tile(20), tester.getCenter(tile(82)) - tester.getCenter(tile(20)));
+    expect(state.local['groups'], isEmpty);
+    state.slots.fillRange(0, 32, null);
+    state.slots.setRange(
+        0, 14, [18, 20, 22, 24, null, 44, 46, 48, 50, null, 70, 72, 74, 76]);
+    state.slots.setRange(16, 26, [0, 2, 6, 8, 14, 28, 32, 66, 82, 92]);
+    state.repaint(() => state.status = '');
     await tester.pumpAndSettle();
-    expect(find.text('138 puan'), findsOneWidget);
+    expect(find.text('138 puan'), findsNothing);
     expect(state.local['groups'], isEmpty);
     await tester.tap(find.text('Per aç'));
     await tester.pumpAndSettle();
@@ -213,7 +213,7 @@ void main() {
     expect(find.textContaining('Açılan perler'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('16 columns, sort controls and separate pair grid', (t) async {
+  testWidgets('16 columns, no assistance and separate pair grid', (t) async {
     SharedPreferences.setMockInitialValues({});
     await t.pumpWidget(
         MaterialApp(home: Game(await SharedPreferences.getInstance())));
@@ -223,7 +223,7 @@ void main() {
     final before = List<int>.from(st.hand);
     expect(st.slots.length, 32);
     for (final key in ['SERİ', 'ÇİFT']) {
-      await t.tap(find.text(key));
+      expect(find.text(key), findsNothing);
       await t.pumpAndSettle();
       expect((st.slots as List<int?>).nonNulls, unorderedEquals(before));
       expect(st.local['groups'], isEmpty);
@@ -251,7 +251,7 @@ void main() {
               of: find.byKey(ValueKey(key)), matching: find.text('3')),
           key == 'pair-grid' ? findsNWidgets(2) : findsNothing);
     }
-    expect(find.text('14 puan'), findsOneWidget);
+    expect(find.text('14 puan'), findsNothing);
   });
   for (final size in [
     const Size(568, 320),

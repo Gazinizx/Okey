@@ -48,3 +48,7 @@ bash tool/verify.sh
 Her iki modda 0–99 tohumları çalışır. Dart botları hamleleri üretir. Node, aynı başlangıç durumunu ve hamleleri derlenmiş motorla yeniden oynatır. Her adımda hata sonucu, tüm oyun durumu, kapalı deste sayısı ve diğer oyuncuların ellerinin gizliliği kontrol edilir. Bot kararları ikinci kez hesaplanmaz. Bu kontrol iki motorun tutarlılığını ölçer. Kural doğruluğu ayrıca örnek testlere dayanır.
 
 Kapsam raporu coverage/lcov.info içine yazılır. Bu rapor Flutter testlerinin çalıştırdığı satırları içerir. JavaScript ve canlı ağ kapsamını göstermez.
+
+## 101 yardımsız masa
+
+[101 Okey Plus destek merkezi](https://zyngasupport.zendesk.com/hc/tr/categories/115000413172-101-Okey-Plus) üzerinden karşılaştırılan kurallar arasında [yardım sayacı](https://zyngasupport.zendesk.com/hc/tr/articles/115003537992), [perler arasında boşluk ve katlama](https://zyngasupport.zendesk.com/hc/tr/articles/115003539492), [soldan alınan taşı kullanma](https://zyngasupport.zendesk.com/hc/tr/articles/115003520231), [çiften seriye işleme](https://zyngasupport.zendesk.com/hc/tr/articles/115003521391), [okeyle bitiş](https://zyngasupport.zendesk.com/hc/tr/articles/115003539052) ve [eşli puanlama](https://zyngasupport.zendesk.com/hc/tr/articles/115003521511) yer alır. Efsane101'de elle seçilen gruplar ayrı kaydedilebilir. Boşlukla ayrılan gruplar yalnızca açma isteğinde denetlenir.
