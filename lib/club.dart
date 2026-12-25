@@ -226,12 +226,16 @@ extension ClubScreens on _GameState {
                         if (directory['active'] != null)
                           button('Masaya dön', () => clubAction('poll'), true),
                         Expanded(
-                            child: switch (tab) {
-                          'halls' => hallsView(),
-                          'tables' => tablesView(),
-                          'friends' => friendsView(),
-                          _ => quickView(),
-                        })
+                            child: _Arrival(
+                                switch (tab) {
+                                  'halls' => hallsView(),
+                                  'tables' => tablesView(),
+                                  'friends' => friendsView(),
+                                  _ => quickView(),
+                                },
+                                key: ValueKey(tab),
+                                dx: 12,
+                                dy: 0))
                       ]))
                     ])),
           SizedBox(

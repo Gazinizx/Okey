@@ -65,5 +65,28 @@ Future<void> main() async {
     ..sort();
   print(
       'fps ${189000000 / span}, p95 build ${build[180]}us raster ${raster[180]}us');
+  for (final winner in [0, 1, -1]) {
+    frames.clear();
+    state.local['winner'] = winner;
+    state.local['scores'] = [12, 28, 53, 45];
+    state.repaint(() => state.update(view(state.local, 0)));
+    await Future<void>.delayed(const Duration(milliseconds: 2250));
+    if (frames.length < 2) throw StateError('No result frames');
+    final elapsed =
+        frames.last.timestampInMicroseconds(FramePhase.rasterFinish) -
+            frames.first.timestampInMicroseconds(FramePhase.rasterFinish);
+    final costs = frames
+        .map((f) => max(
+            f.rasterDuration.inMicroseconds, f.buildDuration.inMicroseconds))
+        .toList()
+      ..sort();
+    print(
+        'result $winner: ${((frames.length - 1) * 1000000 / elapsed).toStringAsFixed(1)} fps, p95 ${costs[(costs.length * .95).floor()]}us, worst ${costs.last}us');
+    if (winner != -1) {
+      state.leave();
+      state.start();
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    }
+  }
   exit(0);
 }
