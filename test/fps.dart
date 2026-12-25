@@ -16,7 +16,7 @@ Future<void> main() async {
   final dynamic state = key.currentState;
   state.start();
   state.local = deal(false, Random(101));
-  state.slots.fillRange(0, 30, null);
+  state.slots.fillRange(0, state.slots.length, null);
   state.update(view(state.local, 0));
   await binding.endOfFrame;
   await Future<void>.delayed(const Duration(milliseconds: 350));

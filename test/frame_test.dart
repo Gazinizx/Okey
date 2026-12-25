@@ -21,7 +21,7 @@ void main() {
     final dynamic state = t.state(find.byType(Game));
     state.local['indicator'] = 102;
     state.local['hands'][0] = List<int>.generate(22, (i) => i * 4);
-    state.slots.fillRange(0, 30, null);
+    state.slots.fillRange(0, state.slots.length, null);
     state.update(view(state.local, 0));
     await t.tap(find.byTooltip('Masa rengi'));
     await t.pumpAndSettle();
@@ -50,7 +50,10 @@ void main() {
       await t.pump(const Duration(milliseconds: 8));
       if (i >= 2) {
         final point = Offset.lerp(start, end, i / 16)!;
-        expect(t.getCenter(feedback), point + const Offset(0, -17));
+        expect(
+            (t.getCenter(feedback) - point - const Offset(0, -17 * 400 / 576))
+                .distance,
+            lessThan(.01));
       }
       if (const bool.fromEnvironment('RASTER')) {
         await t.runAsync(() async {

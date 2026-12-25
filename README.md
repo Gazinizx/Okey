@@ -1,6 +1,6 @@
 # Efsane101
 
-İki rafta toplam 30 yuva var. Taşları kendin diz. Yalnızca kendi oluşturduğun gruplar sayılır. İstediğin taşları seçip **Per yap** veya **Çift yap** ile ayrı gruplar oluşturabilirsin. Özel grubu kaldırmak için üzerine dokun. **Per aç** ya da **Çift aç** ile onayladığında gruplar aynı şekilde masaya yerleşir.
+İki rafta toplam 32 yuva var. Taşları kendin diz veya Çift diz ile sayıya, Seri diz ile renge göre sırala. Bu düğmeler el açmaz. Yalnızca kendi oluşturduğun gruplar sayılır. İstediğin taşları seçip **Per yap** veya **Çift yap** ile ayrı gruplar oluşturabilirsin. Özel grubu kaldırmak için üzerine dokun. **Per aç** ya da **Çift aç** ile onayladığında gruplar aynı şekilde masaya yerleşir.
 
 Flutter 3.29.3 ve Android SDK 35 ile yatay oynanan, klasik Okey ve 101 Okey.
 

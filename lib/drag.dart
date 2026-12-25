@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 
-Widget boardFit(Widget child, {Key? key}) => SafeArea(
-    child: Center(
-        child: FittedBox(
-            child: SizedBox(key: key, width: 820, height: 400, child: child))));
+Widget boardFit(Widget child, {Key? key, Size size = const Size(820, 400)}) =>
+    SafeArea(
+        child: Center(
+            child: FittedBox(
+                child: SizedBox(
+                    key: key,
+                    width: size.width,
+                    height: size.height,
+                    child: child))));
 
-const columnCount = 15;
+const columnCount = 16;
 const slotWidth = 52.0;
-const rowHeight = 66.0;
+const rowHeight = 72.0;
 const rackPadding = EdgeInsets.fromLTRB(17, 3, 17, 1);
 
 enum DropZone { discard, meld }
@@ -52,12 +57,14 @@ class DragBoard extends StatefulWidget {
       {super.key,
       required this.child,
       required this.background,
+      required this.size,
       required this.rack,
       required this.discard,
       required this.meld,
       required this.onDrop,
       required this.canDiscard,
       required this.canMeld});
+  final Size size;
   final Widget background;
   final GlobalKey rack, discard, meld;
   final bool canDiscard, canMeld;
@@ -147,7 +154,7 @@ class _DragBoardState extends State<DragBoard>
       rack.left + rackPadding.left + (i % columnCount) * slotWidth,
       rack.top + rackPadding.top + (i ~/ columnCount) * rowHeight,
       slotWidth,
-      60);
+      68);
   Rect? area(Object? zone) => zone is int
       ? slot(zone)
       : zone == DropZone.discard
@@ -234,20 +241,23 @@ class _DragBoardState extends State<DragBoard>
             autoresize: true,
             child: Stack(children: [
               Positioned.fill(child: widget.background),
-              boardFit(widget.child, key: surface),
+              boardFit(widget.child, key: surface, size: widget.size),
             ])),
         if (face != null)
           Positioned.fill(
               child: IgnorePointer(
-                  child: boardFit(RepaintBoundary(
-                      child: Stack(fit: StackFit.expand, children: [
-            RepaintBoundary(
-                child: CustomPaint(painter: _TargetPainter(highlight))),
-            Flow(
-                clipBehavior: Clip.none,
-                delegate: _Feedback(offset),
-                children: [face!])
-          ])))))
+                  child: boardFit(
+                      RepaintBoundary(
+                          child: Stack(fit: StackFit.expand, children: [
+                        RepaintBoundary(
+                            child: CustomPaint(
+                                painter: _TargetPainter(highlight))),
+                        Flow(
+                            clipBehavior: Clip.none,
+                            delegate: _Feedback(offset),
+                            children: [face!])
+                      ])),
+                      size: widget.size)))
       ]);
 }
 

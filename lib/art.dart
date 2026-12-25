@@ -105,13 +105,6 @@ class Timber extends CustomPainter {
     final rect = Offset.zero & size;
     final p = Paint();
     void gradient(Rect r, List<Color> colors) {
-      if (style != 0)
-        colors = colors
-            .map((base) => Color.lerp(
-                base,
-                style == 1 ? const Color(0xff182630) : const Color(0xff510b22),
-                style == 1 ? 0.67 : 0.48)!)
-            .toList();
       canvas.drawRect(
           r,
           Paint()
@@ -122,24 +115,37 @@ class Timber extends CustomPainter {
                 .createShader(r));
     }
 
-    const trim = [
-      Color(0xffedb271),
-      Color(0xffb66932),
-      Color(0xff7f3e1b),
-      Color(0xff44200f)
-    ];
-    canvas.clipRRect(RRect.fromRectAndRadius(rect, const Radius.circular(9)));
-    gradient(rect, trim);
-    for (double top in [3, 69]) {
-      gradient(Rect.fromLTWH(12, top, w - 24, 61), const [
-        Color(0xff35180b),
-        Color(0xff84441f),
-        Color(0xffb36c34),
-        Color(0xff87421e),
-        Color(0xff522811)
+    canvas.clipRRect(RRect.fromRectAndRadius(rect, const Radius.circular(5)));
+    canvas.drawRect(rect, p..color = const Color(0xff653301));
+    for (final y in [0.0, 72.0]) {
+      gradient(Rect.fromLTWH(0, y, w, 73), const [
+        Color(0xffffed93),
+        Color(0xffeca31a),
+        Color(0xffc8800c),
+        Color(0xff9d5804),
+        Color(0xff763600)
       ]);
-      gradient(Rect.fromLTWH(0, top + 60, w, 7), trim);
+      gradient(Rect.fromLTWH(0, y, w, 4),
+          const [Color(0xfffff7b0), Color(0xffffbd25), Color(0xffd48005)]);
+      final text = TextPainter(
+          text: TextSpan(
+              text: y == 0 ? '101' : 'E F S A N E 1 0 1',
+              style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontFamily: "Roboto",
+                  fontSize: y == 0 ? 42 : 31,
+                  color: const Color(0x50502a08),
+                  shadows: const [
+                    Shadow(color: Color(0x5cffda7a), offset: Offset(0, 1))
+                  ])),
+          textDirection: TextDirection.ltr)
+        ..layout();
+      text.paint(
+          canvas, Offset((w - text.width) / 2, y + (72 - text.height) / 2));
+      text.dispose();
     }
+    gradient(Rect.fromLTWH(0, h - 5, w, 5),
+        const [Color(0xffffe088), Color(0xffe58605), Color(0xff653105)]);
     final r = Random(11);
     for (int i = 0; i < 300; i++) {
       final y = r.nextDouble() * h, x = r.nextDouble() * w;
@@ -152,7 +158,7 @@ class Timber extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = r.nextDouble() * .9
             ..color =
-                i % 4 == 0 ? const Color(0x38ffdf9c) : const Color(0x36281104));
+                i % 4 == 0 ? const Color(0x20ffdf9c) : const Color(0x18281104));
     }
     p.style = PaintingStyle.fill;
     for (final x in [0.0, w - 14]) {
@@ -161,15 +167,15 @@ class Timber extends CustomPainter {
           rail,
           Paint()
             ..shader = const LinearGradient(colors: [
-              Color(0xff5f2d14),
-              Color(0xffdf995b),
-              Color(0xff85421e),
-              Color(0xff491e0b)
+              Color(0xff665745),
+              Color(0xffeee6da),
+              Color(0xffb0a48f),
+              Color(0xff77644e)
             ]).createShader(rail));
-      for (final y in [10.0, h - 10]) {
+      for (final y in [36.0, h - 40]) {
         canvas.drawCircle(
-            Offset(x + 7, y), 4, p..color = const Color(0xff582c12));
-        canvas.drawCircle(Offset(x + 7, y - 1), 3, p..color = gold);
+            Offset(x + 7, y), 2.5, p..color = const Color(0xff582c12));
+        canvas.drawCircle(Offset(x + 7, y - 1), 1.5, p..color = Colors.black54);
       }
     }
   }
@@ -355,3 +361,122 @@ class _StaticArtState extends State<StaticArt> {
     super.dispose();
   }
 }
+
+class Brocade extends CustomPainter {
+  final int style;
+  const Brocade(this.style);
+  @override
+  bool shouldRepaint(Brocade old) => style != old.style;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final colors = style == 1
+        ? const [Color(0xff2593b1), Color(0xff17668a), Color(0xff082f47)]
+        : themes[style];
+    canvas.drawRect(
+        r,
+        Paint()
+          ..shader = RadialGradient(
+                  colors: colors, radius: 1.36, center: const Alignment(0, .1))
+              .createShader(r));
+    canvas.scale(size.height / 576);
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.35;
+    final path = Path();
+    for (int i = 0; i < 3; i++) {
+      for (int j = 0; j <= 54; j++) {
+        final t = j / 54, a = 10 * t + i * .105, radius = 3 + 25 * t;
+        final x = radius * cos(a), y = radius * sin(a);
+        if (j == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+    }
+    path.moveTo(-24, -10);
+    path.cubicTo(-15, -46, 37, -37, 32, 8);
+    path.cubicTo(26, 41, -19, 38, -36, 56);
+    for (int row = 0; row < 10; row++) {
+      for (int col = -1; col < size.aspectRatio * 8 + 2; col++) {
+        canvas.save();
+        canvas.translate(col * 76 + row % 2 * 38.0, row * 68.0);
+        canvas.scale(col.isEven ? 1 : -1, row.isEven ? 1 : -1);
+        canvas.drawPath(path, pen..color = const Color(0x16001a33));
+        canvas.translate(0, 1.4);
+        canvas.drawPath(path, pen..color = const Color(0x07ffffff));
+        canvas.restore();
+      }
+    }
+  }
+}
+
+Widget porcelain(String value, Color ink, double w, {bool selected = false}) =>
+    Container(
+        width: w,
+        height: w * 1.3,
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(.085 * w),
+            border: Border.all(
+                width: selected ? 2 : .65,
+                color: selected ? gold : const Color(0xffada89f)),
+            gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xffe4e2e0),
+                  Colors.white,
+                  Color(0xfff7f6f4),
+                  Color(0xffdcd9d8)
+                ],
+                stops: [
+                  0,
+                  .18,
+                  .60,
+                  1
+                ]),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black54,
+                  offset: Offset(0, w * .036),
+                  blurRadius: w * .035),
+              if (selected) const BoxShadow(color: Colors.amber, blurRadius: 7)
+            ]),
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned(
+              top: w * .07,
+              height: w * .75,
+              width: w * .9,
+              child: FittedBox(
+                  child: Text(value,
+                      style: TextStyle(
+                          decoration: TextDecoration.none,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 36,
+                          fontFamily: 'Roboto',
+                          shadows: [
+                            Shadow(color: ink, offset: const Offset(.65, 0))
+                          ],
+                          letterSpacing: -1.7,
+                          height: 1.12,
+                          color: ink)))),
+          Positioned(
+              bottom: w * .12,
+              child: Container(
+                  width: w * .33,
+                  height: w * .33,
+                  decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xffbcb9b8),
+                            Color(0xffe2e1df),
+                            Color(0xffeeedeb)
+                          ]),
+                      boxShadow: [
+                        BoxShadow(color: Colors.white, offset: Offset(0, 1))
+                      ])))
+        ]));

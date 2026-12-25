@@ -15,6 +15,7 @@ import 'entry.dart';
 import 'account.dart';
 import 'drag.dart';
 part 'club.dart';
+part 'blue_table.dart';
 part 'table_setup.dart';
 
 Future<void> main() async {
@@ -136,11 +137,13 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   void restoreRack(List<int> hand) {
     final saved = widget.prefs.getStringList(rackStorage);
     if (saved == null ||
-        saved.length != slots.length + 2 ||
+        (saved.length != slots.length + 2 && saved.length != 32) ||
         saved[0] != game ||
         saved[1] != '${wallet['round']}') return;
-    for (int i = 0; i < slots.length; i++) {
-      final id = int.tryParse(saved[i + 2]);
+    final oldWidth = (saved.length - 2) ~/ 2;
+    for (int j = 0; j < oldWidth * 2; j++) {
+      final i = j % oldWidth + (j ~/ oldWidth) * columns;
+      final id = int.tryParse(saved[j + 2]);
       if (id != null && hand.contains(id) && !slots.contains(id)) slots[i] = id;
     }
   }
@@ -591,7 +594,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
           fontWeight: FontWeight.w600,
         ),
       );
-  late int style = (widget.prefs.getInt(widget.player.pref('felt')) ?? 0) % 3;
+  late int style = (widget.prefs.getInt(widget.player.pref('felt')) ?? 1) % 3;
   void changeStyle(int value) {
     setState(() => style = value);
     widget.prefs.setInt(widget.player.pref('felt'), style);
@@ -901,13 +904,13 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                             Colors.white70)
                     ]))
           ]));
-  Widget tile(int t, {double w = 46}) => ivory(
+  Widget tile(int t, {double w = 52}) => porcelain(
       t >= 104 ? '★' : '${rules.n(t)}',
       const [
-        Color(0xff172332),
-        Color(0xffc52925),
-        Color(0xff1555ad),
-        Color(0xffd67700)
+        Color(0xff101013),
+        Color(0xffbe1f24),
+        Color(0xff059dc9),
+        Color(0xffdcb624)
       ][rules.c(t)],
       w,
       selected: selected.contains(t) ||
@@ -955,7 +958,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   Widget slot(int t) {
     return SizedBox(
         width: slotWidth,
-        height: 60,
+        height: 68,
         child: DragPiece<int>(
             data: t,
             face: () => tile(t),
@@ -1053,7 +1056,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                         (i % columns == 0 || !marks[n].contains(slots[i - 1])
                             ? 5
                             : 0),
-                    top: 64 + (i ~/ columns) * rowHeight,
+                    top: 70 + (i ~/ columns) * rowHeight,
                     width: slotWidth -
                         (i % columns == 0 || !marks[n].contains(slots[i - 1])
                             ? 5
@@ -1178,7 +1181,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
         data: action,
         onTap: () => move(action),
         face: () => action == 'çek'
-            ? stockBack(style)
+            ? (classic ? stockBack(style) : porcelain('', Colors.black, 52))
             : tile(s['piles'][(p + 3) % 4].last),
         child: child);
   }
@@ -1365,170 +1368,77 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
         : status == 'Sıra sende' && privateGroups
             ? ''
             : status;
+    final actions = SizedBox(
+        height: 49,
+        child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (s['winner'] != null) ...[
+                if (s['scores'] != null)
+                  button(
+                      'Puanlar',
+                      () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => SimpleDialog(
+                                  title: const Text('El puanları'),
+                                  children: [
+                                    for (int seat = 0; seat < 4; seat++)
+                                      ListTile(
+                                          title: Text(name(seat)),
+                                          trailing: Text(
+                                              s['scores'][seat].toString()))
+                                  ]))),
+                if (online && wallet['v'] == 2) ...[
+                  button('Sonuçlar', scoresSheet),
+                  button('Tekrar oyna', () => clubAction('again'), true),
+                ],
+                button('Lobi', leave, true)
+              ] else ...[
+                if (turn && s['taken'] != null)
+                  button('İade', () => move('iade')),
+                if (!classic) ...[
+                  if (ids.isNotEmpty || drafts.isNotEmpty)
+                    button(
+                        'Temizle',
+                        () => setState(() {
+                              selected.clear();
+                              drafts.clear();
+
+                              status = '';
+                            })),
+                  if (ids.length >= 2 && !whole)
+                    button(ids.length == 2 ? 'Çift yap' : 'Per yap', saveGroup),
+                  if (acting && parts.isNotEmpty && (ids.isEmpty || whole))
+                    button(isPair ? 'Çift aç' : 'Per aç',
+                        () => openGroups(parts), ready),
+                  if (acting &&
+                      mode != 0 &&
+                      ids.length == 1 &&
+                      groups.any((g) => List<int>.from(g).any(rules.joker)))
+                    button('Okey al', exchangeJoker),
+                  if (acting && mode != 0 && ids.length == 1)
+                    button('İşle', () => move('işle'), true),
+                ],
+              ]
+            ])));
+    if (!classic)
+      return blueTable(
+          groups, notice, parts.length, isPair, pts, ready, actions);
     return Column(children: [
-      SizedBox(
-          height: 32,
-          child: Row(children: [
-            if (groups.isNotEmpty)
-              GestureDetector(
-                  onTap: zoom,
-                  child: Row(children: [
-                    const Icon(Icons.zoom_out_map, size: 17, color: gold),
-                    const SizedBox(width: 5),
-                    fit('AÇILAN PERLER', 11, gold),
-                    label('  ${groups.length}', 12, gold)
-                  ])),
-            Expanded(child: Center(child: fit(notice, 14))),
-            if (!classic || parts.isNotEmpty)
-              Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: well(radius: 8),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (privateGroups)
-                      const Padding(
-                          padding: EdgeInsets.only(right: 5),
-                          child:
-                              Icon(Icons.lock_outline, size: 13, color: gold)),
-                    label(
-                        '${parts.length} ${isPair ? "çift" : "per"}', 13, gold),
-                    if (!classic && !isPair) ...[
-                      const SizedBox(width: 9),
-                      label('$pts puan', 13,
-                          ready ? const Color(0xff89ffd2) : Colors.white)
-                    ]
-                  ]))
-          ])),
+      SizedBox(height: 32, child: Center(child: fit(notice))),
       Expanded(
           child: Builder(
               key: meldKey,
-              builder: (_) {
-                if (classic)
-                  return Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [markers(), drawStack()]);
-                return Container(
-                    margin: const EdgeInsets.symmetric(vertical: 3),
-                    decoration: BoxDecoration(
-                        color: Colors.black12,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white12)),
-                    child: Column(children: [
-                      if (groups.isNotEmpty)
-                        Expanded(
-                            child: spread(groups, privateGroups ? 19 : 24)),
-                      if (privateGroups)
-                        Expanded(
-                            child: Container(
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                    color: Colors.black12,
-                                    borderRadius: BorderRadius.circular(10)),
-                                child: Center(
-                                    child: SingleChildScrollView(
-                                        child: Wrap(
-                                            alignment: WrapAlignment.center,
-                                            spacing: 5,
-                                            runSpacing: 4,
-                                            children: [
-                                      for (final g in drafts)
-                                        GestureDetector(
-                                            onTap: () => setState(() {
-                                                  drafts.remove(g);
-                                                }),
-                                            child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 3),
-                                                decoration: BoxDecoration(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            7),
-                                                    border: Border.all(
-                                                        color: drafts
-                                                                .contains(g)
-                                                            ? gold
-                                                            : Colors.white24)),
-                                                child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      group(
-                                                          g,
-                                                          groups.isEmpty
-                                                              ? 24
-                                                              : 19),
-                                                      if (!isPair)
-                                                        label(
-                                                            ' ${rules.score(g)} ',
-                                                            12,
-                                                            gold),
-                                                      const Icon(Icons.close,
-                                                          size: 14,
-                                                          color: Colors.white70)
-                                                    ])))
-                                    ])))))
-                    ]));
-              })),
-      SizedBox(
-          height: 49,
-          child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (s['winner'] != null) ...[
-                  if (s['scores'] != null)
-                    button(
-                        'Puanlar',
-                        () => showDialog<void>(
-                            context: context,
-                            builder: (ctx) => SimpleDialog(
-                                    title: const Text('El puanları'),
-                                    children: [
-                                      for (int seat = 0; seat < 4; seat++)
-                                        ListTile(
-                                            title: Text(name(seat)),
-                                            trailing: Text(
-                                                s['scores'][seat].toString()))
-                                    ]))),
-                  if (online && wallet['v'] == 2) ...[
-                    button('Sonuçlar', scoresSheet),
-                    button('Tekrar oyna', () => clubAction('again'), true),
-                  ],
-                  button('Lobi', leave, true)
-                ] else ...[
-                  if (turn && s['taken'] != null)
-                    button('İade', () => move('iade')),
-                  if (!classic) ...[
-                    if (ids.isNotEmpty || drafts.isNotEmpty)
-                      button(
-                          'Temizle',
-                          () => setState(() {
-                                selected.clear();
-                                drafts.clear();
-
-                                status = '';
-                              })),
-                    if (ids.length >= 2 && !whole)
-                      button(
-                          ids.length == 2 ? 'Çift yap' : 'Per yap', saveGroup),
-                    if (acting && parts.isNotEmpty && (ids.isEmpty || whole))
-                      button(isPair ? 'Çift aç' : 'Per aç',
-                          () => openGroups(parts), ready),
-                    if (acting &&
-                        mode != 0 &&
-                        ids.length == 1 &&
-                        groups.any((g) => List<int>.from(g).any(rules.joker)))
-                      button('Okey al', exchangeJoker),
-                    if (acting && mode != 0 && ids.length == 1)
-                      button('İşle', () => move('işle'), true),
-                  ],
-                ]
-              ])))
+              builder: (_) => Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [markers(), drawStack()]))),
+      actions
     ]);
   }
 
   Widget table() {
     adjacent = rackMelds(rules, slots, columns, drafts);
+    if (!classic) return centre();
     return Column(children: [
       Container(
           height: 51,
@@ -1627,8 +1537,10 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
             ])
           : DragBoard(
               key: ValueKey(epoch),
-              background:
-                  RepaintBoundary(child: StaticArt(SurfaceArt(style, false))),
+              size: classic ? const Size(872, 420) : const Size(1024, 576),
+              background: classic
+                  ? RepaintBoundary(child: StaticArt(SurfaceArt(style, false)))
+                  : RepaintBoundary(child: StaticArt(Brocade(style))),
               rack: rackKey,
               discard: discardKey,
               meld: meldKey,

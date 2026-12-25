@@ -34,7 +34,7 @@ void main() {
     state.local['indicator'] = 102;
     state.local['hands']
         [0] = [0, 6, 18, 44, 2, 8, 20, 46, 4, 10, 22, 48, 60, 24, 50];
-    state.slots.fillRange(0, 30, null);
+    state.slots.fillRange(0, state.slots.length, null);
     state.update(view(state.local, 0));
     await t.tap(find.byTooltip('Masa rengi'));
     await t.pumpAndSettle();
@@ -64,6 +64,7 @@ void main() {
       [44, 46, 48, 50]
     ]);
     expect(state.local['hands'][0], [60]);
+    expect(find.text('5 puan'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -165,15 +166,16 @@ void main() {
       82,
       92
     ];
-    state.slots.fillRange(0, 30, null);
+    state.slots.fillRange(0, state.slots.length, null);
     state.update(view(state.local, 0));
     await tester.tap(find.byTooltip("Masa rengi"));
     await tester.pumpAndSettle();
     expect(find.text('Nasıl açılır?'), findsNothing);
     expect(find.text('Taş at'), findsNothing);
-    for (final text in ['Per bul', 'Çift bul', 'DİZ']) {
+    for (final text in ['Per bul', 'Çift bul']) {
       expect(find.text(text), findsNothing);
     }
+    expect(find.text('DİZ'), findsNWidgets(2));
     expect(find.text('3 per'), findsOneWidget);
     Finder tile(int id) =>
         find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id);
@@ -211,6 +213,46 @@ void main() {
     expect(find.textContaining('Açılan perler'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('16 columns, sort controls and separate pair grid', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await t.pumpWidget(
+        MaterialApp(home: Game(await SharedPreferences.getInstance())));
+    await t.tap(find.text('Oyuna başla'));
+    await t.pumpAndSettle();
+    final dynamic st = t.state(find.byType(Game));
+    final before = List<int>.from(st.hand);
+    expect(st.slots.length, 32);
+    for (final key in ['SERİ', 'ÇİFT']) {
+      await t.tap(find.text(key));
+      await t.pumpAndSettle();
+      expect((st.slots as List<int?>).nonNulls, unorderedEquals(before));
+      expect(st.local['groups'], isEmpty);
+    }
+    st.local['indicator'] = 102;
+    st.local['hands'][0] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12];
+    st.slots.fillRange(0, 32, null);
+    st.repaint(() => st.update(view(st.local, 0)));
+    await t.pumpAndSettle();
+    for (int i = 0; i < 10; i += 2) {
+      for (final id in [i, i + 1]) {
+        await t.tap(
+            find.byWidgetPredicate((w) => w is DragPiece<int> && w.data == id));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.text('Çift yap'));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.text('Çift aç'));
+    await t.pumpAndSettle();
+    expect(st.local['opened'][0], 2);
+    for (final key in ['pair-grid', 'run-grid']) {
+      expect(
+          find.descendant(
+              of: find.byKey(ValueKey(key)), matching: find.text('3')),
+          key == 'pair-grid' ? findsNWidgets(2) : findsNothing);
+    }
+    expect(find.text('14 puan'), findsOneWidget);
+  });
   for (final size in [
     const Size(568, 320),
     const Size(915, 412),
@@ -232,7 +274,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Çık'));
       await tester.pumpAndSettle();
-      expect(find.text('Safir masa'), findsOneWidget);
+      expect(find.text('Yakut masa'), findsOneWidget);
       await tester.tap(find.text('Arkadaşlarla'));
       await tester.pumpAndSettle();
       expect(find.text('Masa kur'), findsOneWidget);
