@@ -53,8 +53,8 @@ void main() {
       await t.pumpAndSettle();
       expect(state.local['groups'], isEmpty);
     }
-    expect(find.text('4 per'), findsNothing);
-    expect(find.text('113 puan'), findsNothing);
+    expect(find.text('4 per'), findsOneWidget);
+    expect(find.text('113 puan'), findsOneWidget);
     await t.tap(find.text('Per aç'));
     await t.pumpAndSettle();
     expect(state.local['groups'], [
@@ -203,7 +203,18 @@ void main() {
     state.slots.setRange(16, 26, [0, 2, 6, 8, 14, 28, 32, 66, 82, 92]);
     state.repaint(() => state.status = '');
     await tester.pumpAndSettle();
-    expect(find.text('138 puan'), findsNothing);
+    expect(find.text('138 puan'), findsOneWidget);
+    expect(find.text('3 per'), findsOneWidget);
+    await tester.tap(tile(20));
+    await tester.pumpAndSettle();
+    expect(state.selected, {18, 20, 22, 24});
+    for (final expected in [92, 138]) {
+      await tester.drag(
+          tile(20), tester.getCenter(tile(82)) - tester.getCenter(tile(20)));
+      await tester.pumpAndSettle();
+      expect(find.text('$expected puan'), findsOneWidget);
+      expect(state.selected, isEmpty);
+    }
     expect(state.local['groups'], isEmpty);
     await tester.tap(find.text('Per aç'));
     await tester.pumpAndSettle();

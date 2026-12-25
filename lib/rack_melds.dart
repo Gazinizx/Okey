@@ -1,7 +1,7 @@
 import 'rules.dart';
 
 // Read only entire blocks separated by the player. Never search within a
-// block, combine rows, or reorder a hand. Called only on an opening request.
+// block, combine rows, or reorder a hand.
 List<List<int>> rackBlocks(Rules rules, List<int?> slots, int columns,
     {required bool pairs}) {
   final parts = <List<int>>[];
@@ -37,4 +37,17 @@ bool orderedRackGroup(Rules rules, List<int> group) {
         rules.n(item.$2) == (start + step * item.$1 - 1) % 13 + 1)) return true;
   }
   return false;
+}
+
+// Explicit drafts own their physical tiles. A whole block either counts once
+// or stays unmarked. Removing a draft must not join unrelated rack fragments.
+List<List<int>> rackGroups(
+    Rules rules, List<int?> slots, int columns, List<List<int>> drafts) {
+  final reserved = drafts.expand((group) => group).toSet();
+  return [
+    ...drafts,
+    for (final pairs in [false, true])
+      for (final block in rackBlocks(rules, slots, columns, pairs: pairs))
+        if (!block.any(reserved.contains)) block
+  ];
 }

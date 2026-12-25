@@ -25,6 +25,25 @@ void main() {
       [4, 5]
     ]);
   });
+  test('manual and arranged groups count each physical tile only once', () {
+    final slots = <int?>[0, 2, 4, null, 12, 38, 64, null, 8, 9, null, 10];
+    final before = List.of(slots);
+    expect(
+        rackGroups(rules, slots, 16, [
+          [0, 2, 4]
+        ]),
+        [
+          [0, 2, 4],
+          [12, 38, 64],
+          [8, 9]
+        ]);
+    expect(slots, before);
+    slots[6] = null;
+    expect(rackGroups(rules, slots, 16, []), [
+      [0, 2, 4],
+      [8, 9]
+    ]);
+  });
   test('joker, false joker and classic wrap', () {
     expect(rackBlocks(rules, [0, 78, 4], 15, pairs: false), [
       [0, 78, 4]

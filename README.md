@@ -1,6 +1,6 @@
 # Efsane101
 
-İki rafta toplam 32 yuva var. Taşları kendin diz. Perleri aynı rafta en az bir boşlukla ayır. Oyun bitişik perleri bölmez ve canlı puan hesabı göstermez. Yalnızca kendi oluşturduğun gruplar sayılır. İstediğin taşları seçip **Per yap** veya **Çift yap** ile ayrı gruplar oluşturabilirsin. Özel grubu kaldırmak için üzerine dokun. **Per aç** ya da **Çift aç** ile onayladığında gruplar aynı şekilde masaya yerleşir.
+İki rafta toplam 32 yuva var. Taşları kendin diz. Perleri aynı rafta en az bir boşlukla ayır. Geçerli perlerin altı hemen çizilir. Per sayısı, toplam puan ve çift sayısı ıstakanın üstünde görünür. Grubun bir taşına dokunarak tamamını seçebilirsin. Oyun taşları dizmez veya bitişik perleri bölmez. Yalnızca kendi oluşturduğun gruplar sayılır. İstediğin taşları seçip **Per yap** veya **Çift yap** ile ayrı gruplar oluşturabilirsin. Özel grubu kaldırmak için üzerine dokun. **Per aç** ya da **Çift aç** ile onayladığında gruplar aynı şekilde masaya yerleşir.
 
 Flutter 3.29.3 ve Android SDK 35 ile yatay oynanan, klasik Okey ve 101 Okey.
 

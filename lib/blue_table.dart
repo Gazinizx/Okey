@@ -170,6 +170,9 @@ extension Sapphire on _GameState {
   }
 
   Widget blueTable(List groups, String notice, Widget actions) {
+    final runs = marked.where((g) => g.length >= 3).toList();
+    final pairs = marked.length - runs.length;
+    final points = runs.fold<int>(0, (sum, g) => sum + rules.score(g));
     final club = online && wallet['v'] == 2;
     final options = club ? wallet['options'] : null;
     final over = s['winner'] != null;
@@ -305,6 +308,24 @@ extension Sapphire on _GameState {
                         child: fit('${s['deck']}', 20, ink)))
               ]))),
       at(415, 387, 192, 38, plate(0)),
+      if (marked.isNotEmpty)
+        at(
+            615,
+            388,
+            156,
+            36,
+            Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: panel(),
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      if (runs.isNotEmpty)
+                        Flexible(child: fit('${runs.length} per', 15)),
+                      if (pairs > 0) Flexible(child: fit('$pairs çift', 15)),
+                      if (runs.isNotEmpty)
+                        Flexible(flex: 2, child: fit('$points puan', 16, gold))
+                    ]))),
       if (groups.isNotEmpty)
         at(
             775,
