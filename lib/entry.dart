@@ -19,6 +19,8 @@ class _EntryState extends State<Entry> {
   final field = TextEditingController();
   final loginField = TextEditingController(),
       passwordField = TextEditingController();
+  bool challenge = false;
+  final otp = TextEditingController();
   bool byKey = false, reveal = false;
   _Page page = _Page.welcome;
   Player player = const Player.guest();
@@ -38,6 +40,7 @@ class _EntryState extends State<Entry> {
   void dispose() {
     loginField.dispose();
     passwordField.dispose();
+    otp.dispose();
     field.dispose();
     super.dispose();
   }
@@ -49,6 +52,8 @@ class _EntryState extends State<Entry> {
       avatar = next == _Page.edit ? player.avatar : 0;
       loginField.clear();
       passwordField.clear();
+      otp.clear();
+      challenge = false;
       byKey = false;
       reveal = false;
       page = next;
@@ -159,6 +164,7 @@ class _EntryState extends State<Entry> {
                           : op,
                   loginField.text.trim(),
                   passwordField.text,
+                  code: challenge ? otp.text.trim() : "",
                   key: key,
                   name: op == 'create' ? name : '',
                   avatar: avatar)
@@ -184,6 +190,12 @@ class _EntryState extends State<Entry> {
       if (op == 'linkLogin')
         ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Parolalı giriş kaydedildi.')));
+    } on ArenaError catch (e) {
+      if (mounted)
+        setState(() {
+          challenge = e.verification;
+          error = e.message;
+        });
     } on FormatException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
@@ -303,6 +315,14 @@ class _EntryState extends State<Entry> {
         TextField(
             key: const ValueKey('contact'),
             controller: loginField,
+            enabled: !busy,
+            onChanged: (_) {
+              if (challenge)
+                setState(() {
+                  challenge = false;
+                  otp.clear();
+                });
+            },
             maxLength: 254,
             autocorrect: false,
             enableSuggestions: false,
@@ -332,9 +352,27 @@ class _EntryState extends State<Entry> {
                     onPressed: () => setState(() => reveal = !reveal),
                     icon: Icon(
                         reveal ? Icons.visibility_off : Icons.visibility)))),
-        if (op != 'login')
+        if (challenge) ...[
+          TextField(
+              controller: otp,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onSubmitted: (_) => submit(op),
+              decoration: const InputDecoration(
+                  labelText: 'Doğrulama kodu',
+                  prefixIcon: Icon(Icons.lock_clock))),
+          TextButton(
+              onPressed: busy
+                  ? null
+                  : () {
+                      otp.clear();
+                      submit(op);
+                    },
+              child: const Text('Yeni kod iste'))
+        ] else if (op != 'login')
           note(
-              'Bu bilgi yalnızca giriş için kullanılır. SMS veya e-posta doğrulaması yapılmaz.')
+              'Bu bilgiyi giriş için kullanacaksın. Hesap anahtarını güvenli bir yerde sakla.')
       ];
   List<Widget> content() {
     switch (page) {

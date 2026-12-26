@@ -63,10 +63,15 @@ class Game extends StatefulWidget {
 
 class _GameState extends State<Game> with WidgetsBindingObserver {
   late bool sounds = widget.prefs.getBool(widget.player.pref('sounds')) ?? true;
-  void click({bool draw = false}) {
+  int groupCount = 0;
+  void click({bool draw = false, bool meld = false}) {
     if (sounds)
       unawaited(const OptionalMethodChannel('efsana/tiles')
-          .invokeMethod<void>(draw ? 'draw' : 'drop')
+          .invokeMethod<void>(meld
+              ? 'meld'
+              : draw
+                  ? 'draw'
+                  : 'drop')
           .catchError((Object _) {}));
   }
 
@@ -191,7 +196,11 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
 
   void update(StateMap next) {
     final previous = board;
-    if (previous != null && previous['turn'] != next['turn']) click();
+    final total = (next['groups'] as List?)?.length ?? 0;
+    if (previous != null && total > groupCount) {
+      click(meld: true);
+    } else if (previous != null && previous['turn'] != next['turn']) click();
+    groupCount = total;
     board = next;
     final h = hand;
     if (previous == null && online) restoreRack(h);

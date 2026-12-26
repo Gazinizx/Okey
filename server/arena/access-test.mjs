@@ -32,3 +32,33 @@ for(const v of stores.values()){
  for(const s of [account.key,b.password,b.login,linked.login])assert.ok(!all.includes(s));
 }
 console.log('Email, phone, binding, private storage and throttling OK');
+const oldFetch=globalThis.fetch;
+let sent;
+globalThis.fetch=async (_,opts)=>{
+ sent=JSON.parse(opts.body);
+ return new Response(null,{status:204});
+};
+env.VERIFY_URL='https://example.invalid/otp';
+const test={...b,login:'verify@example.org'};
+assert.equal((await access(env,test)).status,503);
+env.VERIFY_TOKEN='fixture';
+assert.equal((await access(env,test)).status,428);
+assert.equal(sent.contact,test.login);
+assert.match(sent.code,/^\d{6}$/);
+const first=sent;
+assert.equal((await access(env,test)).status,428);
+assert.equal(sent,first);
+assert.equal((await access(env,{...test,code:'bad'})).status,428);
+assert.equal((await access(env,{...linked,login:test.login,code:sent.code})).status,428);
+assert.equal((await access(env,{...test,code:sent.code})).status,200);
+assert.equal((await access(env,{...test,op:'signIn'})).status,200);
+const phone={...linked,login:'05320000001'};
+assert.equal((await access(env,phone)).status,428);
+assert.equal((await access(env,{...phone,code:sent.code})).status,200);
+assert.equal((await access(env,{...phone,code:sent.code})).status,428);
+const limited={...test,login:'limit@example.org'};
+await access(env,limited);
+for(let i=0;i<5;i++)await access(env,{...limited,code:'invalid'});
+assert.equal((await access(env,{...limited,code:sent.code})).status,428);
+globalThis.fetch=oldFetch;
+console.log('Conditional OTP, scope, rate limits and single use OK');

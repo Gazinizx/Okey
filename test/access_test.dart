@@ -13,10 +13,15 @@ class AccountFixture extends FakeAccount {
   final ops = <String>[];
   @override
   Future<Player> credentials(String op, String login, String password,
-      {String key = '', String name = '', int avatar = 0}) async {
+      {String code = '',
+      String key = '',
+      String name = '',
+      int avatar = 0}) async {
     expect(login, op == 'register' ? 'test@example.org' : '05320000000');
     expect(password, 'test-only-123');
     if (op == 'linkLogin') expect(key, 'a' * 32);
+    if (op == 'register' && code != '123456')
+      throw const ArenaError('Kod gir', verification: true);
     ops.add(op);
     return Player('test', 'Ada', 1, 'a' * 32);
   }
@@ -87,6 +92,8 @@ void main() {
       await tap('Hesap oluştur');
       await t.enterText(find.byType(TextField).first, 'Ada');
       await fill('test@example.org');
+      await tap('Hesabımı oluştur');
+      await t.enterText(find.byType(TextField).last, '123456');
       await tap('Hesabımı oluştur');
       await tap('Lobiye geç');
       await tap('Ada');

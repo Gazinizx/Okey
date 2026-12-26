@@ -45,10 +45,17 @@ class MainActivity : FlutterActivity() {
                 .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
         pool = sounds
         val tile = sounds.load(this, R.raw.tile, 1)
+        val meld = sounds.load(this, R.raw.meld, 1)
+        val pickup = sounds.load(this, R.raw.pickup, 1)
         MethodChannel(messenger, "efsana/tiles").setMethodCallHandler { call, result ->
             val draw = call.method == "draw"
             val volume = if (draw) 0.38f else 0.52f
-            pool?.play(tile, volume, volume, 1, 0, if (draw) 1.15f else 0.95f)
+            val sample = when (call.method) {
+                "meld" -> meld
+                "draw" -> pickup
+                else -> tile
+            }
+            pool?.play(sample, volume, volume, 1, 0, 1f)
             result.success(null)
         }
         MethodChannel(messenger, "sedir/vault", io.flutter.plugin.common.StandardMethodCodec.INSTANCE,

@@ -38,15 +38,41 @@ extension ClubScreens on _GameState {
         context: context,
         builder: (ctx) => AlertDialog(
                 scrollable: true,
-                title: Text('${widget.player.name}  ·  $tier'),
+                title: Row(children: [
+                  face(widget.player.avatar),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Text(widget.player.name,
+                          overflow: TextOverflow.ellipsis)),
+                  pill(tier)
+                ]),
                 content: SizedBox(
                     width: 420,
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                              '$games maç   ·   $wins galibiyet   ·   %${games == 0 ? 0 : (wins * 100 / games).round()} başarı'),
+                          Container(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              decoration: BoxDecoration(
+                                  color: const Color(0xff0b2335),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Colors.white12)),
+                              child: Row(children: [
+                                for (final (label, value) in [
+                                  ('Maç', '$games'),
+                                  ('Galibiyet', '$wins'),
+                                  (
+                                    'Başarı',
+                                    '%${games == 0 ? 0 : (wins * 100 / games).round()}'
+                                  )
+                                ])
+                                  Expanded(
+                                      child: Column(children: [
+                                    fit(value, 22, gold),
+                                    fit(label, 13)
+                                  ]))
+                              ])),
                           const SizedBox(height: 12),
                           Text('Seviye ${xp ~/ 100 + 1}   ·   $xp XP',
                               style: const TextStyle(color: gold)),

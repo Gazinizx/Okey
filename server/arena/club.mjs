@@ -51,6 +51,16 @@ export async function settle(db,game,winners,now,review=null){
      const count=prior?.winnerIds===winnerIds&&now-prior.time<3600000?prior.count+1:1;
      await db.put(pattern,{winnerIds,count,time:now});
      let reason=count>=4?'Aynı dört kişiyle art arda '+count+' galibiyet':'';
+     // Eight consecutive losses to a small rotating pool, even across tables.
+     for(const [i,player] of r.players.entries()){
+       const k='lossRisk:'+player.id;
+       if(winners.includes(i)){await db.delete(k);continue}
+       const history=(await db.get(k)??[]).filter(x=>now-x.time<3600000).slice(-7);
+       history.push({time:now,winnerIds});
+       await db.put(k,history);
+       if(!reason&&history.length===8&&new Set(history.map(x=>x.winnerIds)).size<=2)
+         reason='Bir saat içinde en fazla iki kazanan gruba sekiz ardışık kayıp';
+     }
      for(const w of winners){
        const winner=r.players[w];
        if((await db.get('user:'+winner.id))?.banned)reason='Engelli kazanan';

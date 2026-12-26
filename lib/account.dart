@@ -38,19 +38,24 @@ class AccountService {
   }
 
   Future<Player> credentials(String op, String login, String password,
-      {String key = '', String name = '', int avatar = 0}) async {
+      {String code = '',
+      String key = '',
+      String name = '',
+      int avatar = 0}) async {
     final client = ArenaClient();
     try {
       final data = await client.send({
         'op': op,
         'login': login,
         'password': password,
+        if (code.isNotEmpty) 'code': code,
         'key': key,
         'name': name,
         'avatar': avatar
       });
       return Player(data['id'], data['name'], data['avatar'], data['key']);
     } on ArenaError catch (e) {
+      if (e.verification) rethrow;
       throw FormatException(e.message);
     } finally {
       client.close();

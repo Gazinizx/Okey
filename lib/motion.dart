@@ -276,9 +276,9 @@ class _Spotlight extends CustomPainter {
     c.drawRect(
         rect,
         Paint()
-          ..shader = RadialGradient(
-              center: const Alignment(0, -.4),
-              radius: 1.0,
+          ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
               colors: [
                 tint,
                 const Color(0xff0b2134),

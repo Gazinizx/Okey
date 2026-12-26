@@ -33,10 +33,10 @@ Sunucu süre dolduğunda hamleyi tamamlar. Dört tur üst üste süre aşımınd
 ## 0.15 kayıt ve çip güvenliği
 
 - Yeni hesap için e-posta veya cep telefonu ve 10–128 karakterli parola gir. Türkiye numaralarında 05 ile başlayan biçim ve +90 biçimi aynı kimliğe gider. Yurt dışı için ülke koduyla birlikte + kullan. E-postalar küçük harfe çevrilir.
-- Önceden açılan hesapta profilden **E-posta veya telefon bağla** seçeneğini kullan. Aynı kimliği aynı hesapta yeniden kaydetmek parolayı değiştirir. Diğer giriş yöntemleri çalışmaya devam eder. İletişim bilgisi giriş adı olarak kullanılır. E-posta veya SMS doğrulaması ve bu kanallarla parola sıfırlama yoktur. Başkasının önceden kullandığı bir giriş adının sahipliği bu sistemle doğrulanamaz.
+- Önceden açılan hesapta profilden **E-posta veya telefon bağla** seçeneğini kullan. Aynı kimliği aynı hesapta yeniden kaydetmek parolayı değiştirir. Diğer giriş yöntemleri çalışmaya devam eder. İletişim bilgisi giriş adı olarak kullanılır. Gönderim servisi yapılandırılmamışsa SMS ve e-posta doğrulaması kapalıdır. Bu kanallarla parola sıfırlama yoktur. Başkasının önceden kullandığı bir giriş adının sahipliği bu sistemle doğrulanamaz.
 - Kimlik kaydı için ayrı Durable Object kullanılır. Kaydın adresi normalleştirilmiş giriş adından türetilir. Ham telefon, e-posta ve parola kalıcı kayda yazılmaz. Profil anahtarı rastgele tuz ile PBKDF2 ve AES-GCM kullanılarak saklanır. Altı hatalı denemeden sonra beş dakikalık pencere dolana kadar parola girişi sınırlanır.
 - **Çip al** ekranında hazır tutar seç veya elle tam sayı yaz. Yeni taleplerin varsayılan alt sınırı 100 çip, üst sınırı 1.000.000 çiptir. Yönetici panelindeki **Çip yükleme limiti** yeni taleplere uygulanır. Bekleyen tutar değiştirilemez. Tekrarlanan karar bakiyeyi değiştirmez. Hesap engelliyken talep onaylanamaz.
-- Aynı dört kişiyle birer saatten kısa aralıklarla art arda dört galibiyet, bir saat içinde aynı rakibe karşı altı galibiyet veya engelli bir kazanan varsa ödül ve komisyon bekletilir. **İncelemedeki maçlar** bölümünde yönetici ödülü serbest bırakabilir veya tüm oyuncuların girişlerini iade edebilir. Bu sinyaller tek başına hile kanıtı sayılmaz. Moderatör ve oyuncu bu işlemleri yapamaz.
+- Aynı dört kişiyle birer saatten kısa aralıklarla art arda dört galibiyet, bir saat içinde aynı rakibe karşı altı galibiyet, bir saatte en fazla iki kazanan gruba sekiz ardışık kayıp veya engelli bir kazanan varsa ödül ve komisyon bekletilir. **İncelemedeki maçlar** bölümünde yönetici ödülü serbest bırakabilir veya tüm oyuncuların girişlerini iade edebilir. Bu sinyaller tek başına hile kanıtı sayılmaz. Moderatör ve oyuncu bu işlemleri yapamaz.
 - Yeni çevrimiçi masa açmak ve katılmak için v2 protokolü gerekir. Eski v1 masalarında başlatılmış maçların tamamlanması desteklenir.
 
 ## Giriş ve profil
@@ -69,3 +69,7 @@ Tüm testler için `bash tool/verify.sh`, Linux yazılım çizimiyle sürükleme
 - Aynı dört kişi arka arkaya birer saatten kısa aralıklarla oynar ve aynı oyuncu veya ekip dört kez kazanırsa panelde inceleme kaydı açılır. Otomatik ceza verilmez.
 - Cüzdan değişiklikleri için aynı veri deposunda UTC gününe göre dönüşümlü yedi bakiye kaydı ve ayrıca hareket geçmişi tutulur. Bu özellik harici sunucu yedeği sağlamaz.
 - `node tool/load.mjs` derlenmiş motor ve bellek içi depoyla 400 sentetik oyuncuyu 100 masada çalıştırır. Ağ ve canlı Cloudflare kapasitesini ölçmez.
+
+### İsteğe bağlı iletişim doğrulaması
+
+Arena Worker üzerinde VERIFY_URL ve VERIFY_TOKEN birlikte ayarlanırsa yeni kayıt ve hesap bağlama sırasında altı haneli kod gerekir. Yalnızca bir değer ayarlanırsa bu işlemler durur. HTTPS gönderim hizmeti Bearer yetkisiyle JSON POST alır, contact alanında normalleştirilmiş adres veya numara, code alanında kod bulunur. Başarı yanıtı 2xx olmalıdır. Kod beş dakika ve beş deneme için geçerlidir. Aynı adrese dakikada bir, 24 saatte sekiz gönderim sınırı vardır. Eski hesaplar geriye dönük doğrulanmaz.

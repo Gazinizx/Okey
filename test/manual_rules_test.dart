@@ -16,6 +16,15 @@ void main() {
     expect(jsonEncode(s), before);
   }
 
+  test('draw and return do not accept extra tiles', () {
+    s['drawn'] = false;
+    final ids = <int>[s['hands'][0][0]];
+    s['piles'][3].add(2);
+    rejected('çek', ids);
+    rejected('sol', ids);
+    expect(r.play(0, 'sol', []), isNull);
+    rejected('iade', ids);
+  });
   test('opened players must use the physical left tile or return it', () {
     s['opened'][0] = 2;
     s['groups'] = [

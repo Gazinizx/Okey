@@ -135,6 +135,9 @@ class Rules {
   }
 
   String? play(int p, String action, List<int> ids) {
+    if (p < 0 || p > 3) return 'Geçersiz oyuncu';
+    if (ids.isNotEmpty && const {'çek', 'sol', 'iade'}.contains(action))
+      return 'Geçersiz taş';
     if (p != s['turn'] || s['winner'] != null) return 'Sıra sende değil';
     final h = s['hands'][p] as List;
     final deck = s['deck'] as List;

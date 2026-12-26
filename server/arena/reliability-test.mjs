@@ -69,3 +69,11 @@ await assert.rejects(club(db,admin,{op:'review',game:pending.id,approve:true},17
 assert.equal((await act('10','wallet')).reviews,0);
 assert.deepEqual(pending.players.map(u=>map.get('cash:'+u.id)),balances.map(v=>v+100));
 console.log('Held award, review notice, duplicate denial and exact refunds OK');
+for(let i=0;i<8;i++){
+ const game='rotate'+i;
+ const players=[210,211,212,220+i].map(id=>({id:String(id),name:String(id)}));
+ map.set('club:'+game,{id:game,started:true,config:{entry:100,table:5,winner:5,id:0},title:'Test',players,options:{teams:false}});
+ await settle(db,game,[i%2],1700000000000+i);
+ assert.equal(map.has('hold:'+game),i===7);
+}
+assert.match(map.get('hold:rotate7').reason,/sekiz/);

@@ -142,8 +142,25 @@ extension Sapphire on _GameState {
                     final (start, ids) = pairs ? (0, g) : orderedGroup(g);
                     final x = (i ~/ rows * (pairs ? 2 : 13) + start) * w;
                     for (final (j, id) in ids.indexed) {
-                      pieces.add(at(x + j * w, i % rows * h, w, h,
-                          FittedBox(fit: BoxFit.fill, child: tile(id, w: 24))));
+                      final face =
+                          FittedBox(fit: BoxFit.fill, child: tile(id, w: 24));
+                      pieces.add(Positioned(
+                          key: ValueKey(id),
+                          left: x + j * w,
+                          top: i % rows * h,
+                          width: w,
+                          height: h,
+                          child: MediaQuery.disableAnimationsOf(context)
+                              ? face
+                              : TweenAnimationBuilder<double>(
+                                  tween: Tween(begin: 0, end: 1),
+                                  duration: Duration(
+                                      milliseconds: 140 + min(j, 6) * 12),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (_, t, child) => Transform.translate(
+                                      offset: Offset(0, (1 - t) * h * .65),
+                                      child: child),
+                                  child: face)));
                     }
                   }
                   return Stack(fit: StackFit.expand, children: [
