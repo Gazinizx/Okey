@@ -11,13 +11,13 @@ export default {
     const ip = req.headers.get('CF-Connecting-IP');
     if (!ip || !(await env.LIMIT.limit({key:ip})).success) return reply({},429);
     const body = await req.json().catch(()=>null);
-    if (!['create','login','update','delete'].includes(body?.op)) return reply({},400);
+    if (!['login','update','delete'].includes(body?.op)) return reply({},400);
     const {op, name, avatar} = body;
-    if (op==='create' || op==='update') {
+    if (op==='update') {
       if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,15}$/u.test(name) ||
           !Number.isInteger(avatar) || avatar < 0 || avatar > 3) return reply({},400);
     }
-    const key = op==='create' ? crypto.randomUUID().replaceAll('-','') : body.key;
+    const key = body.key;
     if (typeof key !== 'string' || !/^[a-f0-9]{32}$/.test(key)) return reply({},403);
     const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
     const id = Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
@@ -25,7 +25,7 @@ export default {
     const res = await store.fetch('https://internal/',{method:'POST',body:JSON.stringify({op,name,avatar})});
     if (!res.ok) return reply({},res.status);
     const profile = await res.json();
-    return reply(op==='create' ? {...profile,key} : profile);
+    return reply(profile);
   }
 };
 

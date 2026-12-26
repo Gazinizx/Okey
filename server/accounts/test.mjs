@@ -17,7 +17,12 @@ const send = data => {
 };
 const create={op:'create',name:'Deneme',avatar:2};
 assert.equal((await send({...create,avatar:10})).status,400);
-const {key,id}=await (await send(create)).json();
+assert.equal((await send(create)).status,400);
+// Accounts are now created only through Arena's internal Profile binding.
+const key=crypto.randomUUID().replaceAll('-','');
+const hash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))).toString('hex');
+const {id}=await (await env.PROFILE.get(hash).fetch('https://internal/',{method:'POST',body:JSON.stringify(create)})).json();
+assert.equal((await send({...create,op:'update',key,avatar:10})).status,400);
 assert.equal(key.length,32);
 assert.equal(JSON.stringify([...records]).includes(key),false);
 assert.equal((await send({op:'login',key:'0'.repeat(32)})).status,403);

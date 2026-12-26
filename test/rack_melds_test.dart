@@ -3,6 +3,36 @@ import 'package:okey_game/rules.dart';
 import 'package:okey_game/rack_melds.dart';
 
 void main() {
+  test('insert shifts occupied neighbors on either shelf without swapping', () {
+    final s = <int?>[0, 1, 2, 3, 4, 5, null, null, 8, 9];
+    insertOnRack(s, 5, 0, 3);
+    expect(s, [1, 2, 3, 0, 4, 5, null, null, 8, 9]);
+    insertOnRack(s, 5, 4, 1);
+    expect(s, [1, 4, 2, 3, 0, 5, null, null, 8, 9]);
+    insertOnRack(s, 5, 0, 9);
+    expect(s, [null, 4, 2, 3, 0, 5, null, 8, 9, 1]);
+    insertOnRack(s, 5, 3, 6);
+    expect(s, [null, 4, 2, null, 0, 5, 3, 8, 9, 1]);
+    insertOnRack(s, 5, 1, 5);
+    expect(s, [null, 1, 2, null, 0, 4, 5, 3, 8, 9]);
+  });
+  test('selected run stays together at a shelf edge', () {
+    final s = <int?>[0, 2, 4, null, null, 5, 6, 7, 8, 9];
+    insertOnRack(s, 5, 1, 9, width: 3, grip: 1);
+    expect(s, [5, 6, 7, null, null, 8, 9, 0, 2, 4]);
+  });
+  test('all pairs of slots preserve the hand and place the picked tile', () {
+    for (final length in [15, 22, 32]) {
+      for (int i = 0; i < length; i++) {
+        for (int j = 0; j < 32; j++) {
+          final s = List<int?>.generate(32, (k) => k < length ? k : null);
+          insertOnRack(s, 16, i, j);
+          expect(s[j], i);
+          expect(s.nonNulls.toList()..sort(), List.generate(length, (k) => k));
+        }
+      }
+    }
+  });
   final rules = Rules({'classic': false, 'indicator': 102});
   test('runs respect direction, gaps and shelf boundaries', () {
     expect(

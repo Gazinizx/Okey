@@ -10,11 +10,6 @@ class Player {
   const Player(this.id, this.name, this.avatar, this.secret);
   const Player.guest() : this('', 'Misafir', 0, '');
   String pref(String key) => id.isEmpty ? key : 'player.$id.$key';
-  String get formatted => RegExp('.{4}')
-      .allMatches(secret)
-      .map((m) => m[0])
-      .join('-')
-      .toUpperCase();
 }
 
 class AccountService {
@@ -38,7 +33,8 @@ class AccountService {
   }
 
   Future<Player> credentials(String op, String login, String password,
-      {String code = '',
+      {String phone = '',
+      String code = '',
       String key = '',
       String name = '',
       int avatar = 0}) async {
@@ -47,9 +43,10 @@ class AccountService {
       final data = await client.send({
         'op': op,
         'login': login,
+        if (op != 'signIn') 'phone': phone,
         'password': password,
         if (code.isNotEmpty) 'code': code,
-        'key': key,
+        if (op == 'linkLogin') 'key': key,
         'name': name,
         'avatar': avatar
       });
@@ -66,25 +63,19 @@ class AccountService {
       {String key = '', String name = '', int avatar = 0}) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
     try {
-      final req = await client.postUrl(
-          Uri.https('sedir-okey-login.y7923934.workers.dev', '/profile'));
-      final payload = utf8.encode(
-          jsonEncode({'op': op, 'name': name, 'avatar': avatar, 'key': key}));
-      req.followRedirects = false;
-      req.headers.contentType = ContentType.json;
-      req.contentLength = payload.length;
-      req.add(payload);
-      final res = await req.close().timeout(const Duration(seconds: 8));
-      if (res.statusCode == 403)
-        throw const FormatException('Giriş anahtarı geçersiz.');
-      if (res.statusCode == 429)
+      final (status, raw) = await postJson(
+          client,
+          'sedir-okey-login.y7923934.workers.dev',
+          '/profile',
+          {'op': op, 'name': name, 'avatar': avatar, 'key': key});
+      if (status == 403)
+        throw const FormatException(
+            'Oturum geçersiz. E-posta ve şifrenle giriş yap.');
+      if (status == 429)
         throw const FormatException('Bir dakika sonra tekrar dene.');
-      if (res.statusCode != 200) throw const HttpException('account');
+      if (status != 200) throw const HttpException('account');
       if (op == 'delete') return const Player.guest();
-      final data = jsonDecode(await utf8.decoder
-          .bind(res)
-          .join()
-          .timeout(const Duration(seconds: 6)));
+      final data = jsonDecode(raw);
       return Player(
           data['id'], data['name'], data['avatar'], data['key'] ?? key);
     } finally {

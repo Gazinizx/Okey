@@ -193,7 +193,12 @@ extension Lounge on _GameState {
         for (final m in [
           ('Botlarla oyna', !online, false, false),
           ('Çok oyunculu', online && randomTable, true, true),
-          ('Arkadaşlarla', online && !randomTable, true, false)
+          (
+            unread > 0 ? 'Arkadaşlarla  •  $unread' : 'Arkadaşlarla',
+            online && !randomTable,
+            true,
+            false
+          )
         ])
           Expanded(
               child: GestureDetector(

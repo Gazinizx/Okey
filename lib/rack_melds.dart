@@ -51,3 +51,49 @@ List<List<int>> rackGroups(
         if (!block.any(reserved.contains)) block
   ];
 }
+
+// Insert into a fixed-width shelf. Consume the closest gaps, keeping the
+// relative order of the other tiles. Only overflow can cross shelves.
+void insertOnRack(List<int?> slots, int columns, int source, int target,
+    {int width = 1, int grip = 0}) {
+  final first = source - grip;
+  if (source == target ||
+      width < 1 ||
+      grip < 0 ||
+      grip >= width ||
+      first < 0 ||
+      target < 0 ||
+      target >= slots.length ||
+      first + width > slots.length ||
+      first ~/ columns != (first + width - 1) ~/ columns) return;
+  final moving = slots.sublist(first, first + width);
+  if (moving.contains(null)) return;
+  final base = target ~/ columns * columns;
+  final start = (target - base - grip).clamp(0, columns - width);
+  final end = start + width - 1;
+  slots.fillRange(first, first + width, null);
+  final row = slots.sublist(base, base + columns);
+  final gaps = [
+    for (int i = 0; i < columns; i++)
+      if (row[i] == null) i
+  ];
+  int cost(int i) => i < start
+      ? start - i
+      : i > end
+          ? i - end
+          : 0;
+  gaps.sort((a, b) =>
+      cost(a) == cost(b) ? b.compareTo(a) : cost(a).compareTo(cost(b)));
+  final consumed = gaps.take(width).toList()..sort();
+  for (final i in consumed.reversed) {
+    row.removeAt(i);
+  }
+  final overflow = width - consumed.length;
+  if (overflow > 0) {
+    final edge = start > columns - 1 - end ? 0 : row.length - overflow;
+    slots.setRange(first, first + overflow, row, edge);
+    row.removeRange(edge, edge + overflow);
+  }
+  row.insertAll(start, moving);
+  slots.setRange(base, base + columns, row);
+}

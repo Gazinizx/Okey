@@ -23,6 +23,24 @@ class FakeArena extends ArenaClient {
   };
   @override
   Future<StateMap> send(StateMap data) async {
+    if (['social', 'friend', 'withdraw'].contains(data['op'])) {
+      final player = {
+        'id': 'abc12345',
+        'name': 'Deniz',
+        'avatar': 0,
+        'online': true,
+        'xp': 50
+      };
+      return {
+        'sent': data['op'] == 'friend' ? [player] : [],
+        'requests': [],
+        'invites': [],
+        'blocked': [],
+        'friends': [],
+        'results':
+            data['query'] == 'Deniz' && data['op'] == 'social' ? [player] : []
+      };
+    }
     if (['create', 'match', 'join'].contains(data['op'])) {
       seated = true;
       submitted = data;
@@ -93,6 +111,10 @@ void main() {
           home: Game(await SharedPreferences.getInstance(),
               player: const Player('id', 'Ben', 0, 'key'), arena: api)));
       Future<void> tap(String text) async {
+        if (find.text(text).hitTestable().evaluate().isEmpty) {
+          await t.ensureVisible(find.text(text).last);
+          await t.pumpAndSettle();
+        }
         await t.tap(find.text(text).hitTestable().first);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
@@ -129,6 +151,14 @@ void main() {
       expect(api.ready, isTrue);
       await tap('Masadan ayrıl');
       await tap('Arkadaşlar');
+      await tap('Arkadaş ekle');
+      await t.enterText(find.byType(TextFormField), 'Deniz');
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pumpAndSettle();
+      await tap('Arkadaş ekle');
+      expect(find.text('Gönderilen istekler'), findsOneWidget);
+      await tap('İsteği geri çek');
+      await tap('Kapat');
       await tap('Kodla katıl');
       await enter('12345678');
       await tap('Şifre gir');

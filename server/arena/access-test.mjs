@@ -16,20 +16,25 @@ for(const [kind,Class] of [['ARENA',Arena],['PROFILE',Profile]]){
 assert.equal(identifier('0532 000 00 00'),'+905320000000');
 assert.equal(identifier('x@bad'),'');
 assert.equal(identifier('1@hello.example'),'1@hello.example');
-const b={op:'register',name:'Öykü',avatar:1,login:'ADA@example.org',password:crypto.randomUUID()};
+const b={op:'register',phone:'05320000000',name:'Öykü',avatar:1,login:'ADA@example.org',password:crypto.randomUUID()};
+for(const phone of [undefined,'','bad','a@a.org','+905'])assert.equal((await access(env,{...b,phone})).status,400);
+assert.equal((await access(env,{...b,login:b.phone})).status,400);
 const account=await (await access(env,b)).json();
 assert.ok(account.key);
+assert.ok(!('phone' in account));
+assert.ok([...stores.values()].some(s=>s.get('login')?.contact?.box));
+assert.equal((await access(env,{...b,op:'signIn',login:b.phone})).status,403);
 assert.equal((await access(env,b)).status,409);
 const signin={...b,op:'signIn',login:'ada@example.org'};
 assert.equal((await (await access(env,signin)).json()).key,account.key);
-const linked={...b,op:'linkLogin',key:account.key,login:'0532 000 00 00'};
+const linked={...b,op:'linkLogin',key:account.key,login:'old@example.org'};
 assert.equal((await (await access(env,linked)).json()).id,account.id);
-assert.equal((await (await access(env,{...b,op:'signIn',login:'+905320000000'})).json()).id,account.id);
+assert.equal((await (await access(env,{...b,op:'signIn',login:'old@example.org'})).json()).id,account.id);
 for(let i=0;i<6;i++)assert.equal((await access(env,{...signin,password:crypto.randomUUID()})).status,403);
 assert.equal((await access(env,signin)).status,429);
 for(const v of stores.values()){
  const all=JSON.stringify([...v]);
- for(const s of [account.key,b.password,b.login,linked.login])assert.ok(!all.includes(s));
+ for(const s of [account.key,b.password,b.login,b.phone,identifier(b.phone),linked.login])assert.ok(!all.includes(s));
 }
 console.log('Email, phone, binding, private storage and throttling OK');
 const oldFetch=globalThis.fetch;
@@ -52,7 +57,7 @@ assert.equal((await access(env,{...test,code:'bad'})).status,428);
 assert.equal((await access(env,{...linked,login:test.login,code:sent.code})).status,428);
 assert.equal((await access(env,{...test,code:sent.code})).status,200);
 assert.equal((await access(env,{...test,op:'signIn'})).status,200);
-const phone={...linked,login:'05320000001'};
+const phone={...linked,login:'new@example.org'};
 assert.equal((await access(env,phone)).status,428);
 assert.equal((await access(env,{...phone,code:sent.code})).status,200);
 assert.equal((await access(env,{...phone,code:sent.code})).status,428);

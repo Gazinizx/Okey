@@ -13,11 +13,13 @@ class AccountFixture extends FakeAccount {
   final ops = <String>[];
   @override
   Future<Player> credentials(String op, String login, String password,
-      {String code = '',
+      {String phone = '',
+      String code = '',
       String key = '',
       String name = '',
       int avatar = 0}) async {
-    expect(login, op == 'register' ? 'test@example.org' : '05320000000');
+    expect(login, 'test@example.org');
+    expect(phone, op == 'signIn' ? '' : '05320000000');
     expect(password, 'test-only-123');
     if (op == 'linkLogin') expect(key, 'a' * 32);
     if (op == 'register' && code != '123456')
@@ -84,6 +86,8 @@ void main() {
       }
 
       Future<void> fill(String id) async {
+        if (find.byKey(const ValueKey('phone')).evaluate().isNotEmpty)
+          await t.enterText(find.byKey(const ValueKey('phone')), '05320000000');
         await t.enterText(find.byKey(const ValueKey('contact')), id);
         await t.enterText(
             find.byKey(const ValueKey('password')), 'test-only-123');
@@ -95,14 +99,14 @@ void main() {
       await tap('Hesabımı oluştur');
       await t.enterText(find.byType(TextField).last, '123456');
       await tap('Hesabımı oluştur');
-      await tap('Lobiye geç');
+
       await tap('Ada');
-      await tap('E-posta veya telefon bağla');
-      await fill('05320000000');
+      await tap('E-posta ve şifre');
+      await fill('test@example.org');
       await tap('Kaydet');
       await tap('Çıkış yap');
       await tap('Giriş yap');
-      await fill('05320000000');
+      await fill('test@example.org');
       await tap('Giriş yap');
       expect(service.ops, ['register', 'linkLogin', 'signIn']);
       await tap('Çok oyunculu');

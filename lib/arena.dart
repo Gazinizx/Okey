@@ -3,27 +3,50 @@ import 'dart:convert';
 import 'dart:io';
 import 'rules.dart';
 
-class ArenaClient {
-  final HttpClient http = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 6);
-  Future<StateMap> send(StateMap data) async {
-    final req = await http
-        .postUrl(Uri.https('sedir-okey-arena.y7923934.workers.dev', '/api',
+// Only retry explicit edge routing rejections. A timeout or Worker exception
+// may follow a committed move, payment request or registration.
+Future<(int, String)> withRoutingRetry(
+    Future<(int, String)> Function() send) async {
+  for (int attempt = 0;; attempt++) {
+    final result = await send();
+    if (attempt >= 2 ||
+        result.$1 != 404 ||
+        result.$2.trim() != 'error code: 1042') return result;
+    await Future<void>.delayed(Duration(milliseconds: 300 << attempt));
+  }
+}
+
+Future<(int, String)> postJson(
+    HttpClient client, String host, String path, StateMap data) {
+  final bytes = utf8.encode(jsonEncode(data));
+  const timeout = Duration(seconds: 8);
+  return withRoutingRetry(() async {
+    final req = await client
+        .postUrl(Uri.https(host, path,
             {'request': DateTime.now().microsecondsSinceEpoch.toString()}))
-        .timeout(const Duration(seconds: 8));
-    final bytes = utf8.encode(jsonEncode(data));
+        .timeout(timeout);
     req.followRedirects = false;
     req.headers.contentType = ContentType.json;
     req.contentLength = bytes.length;
     req.add(bytes);
-    final res = await req.close().timeout(const Duration(seconds: 8));
-    final body = jsonDecode(await utf8.decoder
-        .bind(res)
-        .join()
-        .timeout(const Duration(seconds: 8)));
-    if (res.statusCode != 200)
+    final res = await req.close().timeout(timeout);
+    final raw = await utf8.decoder.bind(res).join().timeout(timeout);
+    return (res.statusCode, raw);
+  });
+}
+
+class ArenaClient {
+  final HttpClient http = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 6);
+  Future<StateMap> send(StateMap data) async {
+    final (status, raw) = await postJson(
+        http, 'sedir-okey-arena.y7923934.workers.dev', '/api', data);
+    if (!raw.trimLeft().startsWith('{'))
+      throw const ArenaError('Sunucuya ulaşılamadı. Tekrar dene.');
+    final body = jsonDecode(raw);
+    if (status != 200)
       throw ArenaError(body['error'] ?? 'Tekrar dene',
-          verification: res.statusCode == 428);
+          verification: status == 428);
     return StateMap.from(body);
   }
 

@@ -9,6 +9,20 @@ class FakeAccount extends AccountService {
   String stored = '';
   int calls = 0;
   @override
+  Future<Player> credentials(String op, String login, String password,
+      {String phone = '',
+      String code = '',
+      String key = '',
+      String name = '',
+      int avatar = 0}) async {
+    calls++;
+    if (password != 'sample-12345')
+      throw const FormatException('E-posta veya şifre hatalı.');
+    if (op == 'register') expect(phone, '05320000000');
+    return Player('test', name.isEmpty ? 'Bora' : name, avatar, 'a' * 32);
+  }
+
+  @override
   Future<String?> read() async => stored;
   @override
   Future<bool> remember(String key) async {
@@ -58,17 +72,23 @@ void main() {
 
       expect(find.text("Efsane101", findRichText: true), findsOneWidget);
       await tap('Hesap oluştur');
-      await tap('Yalnızca anahtarla kayıt ol');
+      expect(find.textContaining('anahtar'), findsNothing);
       await tap('Hesabımı oluştur');
       expect(api.calls, 0);
-      await t.enterText(find.byType(TextField), 'Bora');
+      await t.enterText(find.byKey(const ValueKey('username')), 'Bora');
+      await t.enterText(
+          find.byKey(const ValueKey('contact')), 'bora@example.org');
+      await t.enterText(find.byKey(const ValueKey('password')), 'sample-12345');
+      await tap('Hesabımı oluştur');
+      expect(api.calls, 0);
+      await t.enterText(find.byKey(const ValueKey('phone')), '0532 000 00 00');
       t.view.viewInsets = const FakeViewPadding(bottom: 175);
       await t.pumpAndSettle();
       await tap('Hesabımı oluştur');
       t.view.resetViewInsets();
       await t.pumpAndSettle();
       expect(api.stored, 'a' * 32);
-      await tap('Lobiye geç');
+
       expect(find.text('  1100'), findsOneWidget);
       await tap('Bora');
       await tap('Profili düzenle');
@@ -78,11 +98,13 @@ void main() {
       await tap('Çıkış yap');
       expect(api.stored, isEmpty);
       await tap('Giriş yap');
-      await tap('Anahtar veya kurtarma kodu kullan');
-      await t.enterText(find.byType(TextField), 'b' * 32);
+      expect(find.byType(TextField), findsNWidgets(2));
+      await t.enterText(
+          find.byKey(const ValueKey('contact')), 'bora@example.org');
+      await t.enterText(find.byKey(const ValueKey('password')), 'wrong-12345');
       await tap('Giriş yap');
-      expect(find.text('Giriş anahtarı geçersiz.'), findsOneWidget);
-      await t.enterText(find.byType(TextField), 'AAAA-' * 7 + 'AAAA');
+      expect(find.text('E-posta veya şifre hatalı.'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('password')), 'sample-12345');
       await tap('Giriş yap');
       await tap('Bora');
       await tap('Çıkış yap');

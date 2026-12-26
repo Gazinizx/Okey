@@ -18,12 +18,16 @@ export function identifier(input){
 }
 export async function access(env,b){
  const login=identifier(b.login);
- if(!login)return reply({error:'Geçerli e-posta veya cep telefonu gir.'},400);
+ const phone=identifier(b.phone);
+ // Older installations can still authenticate previously linked phone numbers.
+ if(!login||(b.op!=='signIn'&&!login.includes('@')))return reply({error:'Geçerli bir e-posta adresi gir.'},400);
+ if((b.op==='register'||(b.op==='linkLogin'&&b.phone!==undefined))&&!phone.startsWith('+'))
+   return reply({error:'Geçerli bir cep telefonu gir.'},400);
  if(typeof b.password!=='string'||b.password.length>128||b.password.trim().length<10)return reply({error:'Parola 10–128 karakter olmalı.'},400);
  if(b.op==='register'&&(typeof b.name!=='string'||!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,15}$/u.test(b.name)||!Number.isInteger(b.avatar)||b.avatar<0||b.avatar>3))return reply({error:'Oyuncu adı veya avatar geçersiz.'},400);
  const scope=await digest('efsana15:'+login);
  const stub=env.ARENA.get(env.ARENA.idFromName('access:'+scope));
- return stub.fetch('https://access/session',{method:'POST',body:JSON.stringify({op:b.op,name:b.name,avatar:b.avatar,scope,login,code:b.code,password:b.password,key:b.op==='linkLogin'?b.key:undefined})});
+ return stub.fetch('https://access/session',{method:'POST',body:JSON.stringify({op:b.op,name:b.name,avatar:b.avatar,scope,login,phone,code:b.code,password:b.password,key:b.op==='linkLogin'?b.key:undefined})});
 }
 async function derive(password,salt){
  const source=await crypto.subtle.importKey('raw',bytes(password),'PBKDF2',false,['deriveKey']);
@@ -63,7 +67,7 @@ async function verifyContact(db,env,b,hash,now){
 }
 export async function session(db,env,b,now=Date.now()){
  const profile=async(hash,payload)=>env.PROFILE.get(env.PROFILE.idFromName(hash)).fetch('https://profile/',{method:'POST',body:JSON.stringify(payload)});
- const denied=()=>reply({error:'Giriş bilgileri geçersiz.'},403);
+ const denied=()=>reply({error:'E-posta veya şifre hatalı.'},403);
  const row=await db.get('login');
  const counter=await db.get('attempt');
  const attempts=counter&&now-counter.time<300000?counter:{time:now,count:0};
@@ -91,16 +95,20 @@ export async function session(db,env,b,now=Date.now()){
  const hash=await digest(key);
  if(row&&row.hash!==hash){
    const existing=await profile(row.hash,{op:'login'});
-   if(existing.status!==403)return reply({error:'Bu giriş bilgisi kullanılamıyor.'},409);
+   if(existing.status!==403)return reply({error:'Bu e-posta ile kayıt yapılamıyor. Giriş yapmayı dene.'},409);
  }
  if(b.op==='linkLogin'&&!(await profile(hash,{op:'login'})).ok)return denied();
  const verification=await verifyContact(db,env,b,hash,now);
  if(verification)return verification;
  const iv=random(12);
  const box=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:bytes(b.scope)},cipher,bytes(key));
+ // Keep contact details out of public profiles, API responses and logs.
+ const phoneIv=random(12);
+ const contact=b.phone?{iv:phoneIv,box:await crypto.subtle.encrypt(
+   {name:'AES-GCM',iv:phoneIv,additionalData:bytes('phone:'+b.scope)},cipher,bytes(b.phone))}:undefined;
  const res=await profile(hash,b.op==='register'?{op:'create',name:b.name,avatar:b.avatar}:{op:'login'});
  if(!res.ok)return denied();
- await db.put('login',{hash,salt,iv,box});
+ await db.put('login',{hash,salt,iv,box,...(contact?{contact}:{})});
  await db.delete('attempt');
  return reply({...await res.json(),key});
 }

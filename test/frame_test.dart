@@ -7,7 +7,7 @@ import 'package:okey_game/main.dart';
 import 'package:okey_game/drag.dart';
 
 void main() {
-  testWidgets('rack lift and swap cost', (t) async {
+  testWidgets('rack lift and insertion cost', (t) async {
     SharedPreferences.setMockInitialValues({});
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(820, 400);
@@ -75,6 +75,8 @@ void main() {
     expect(lift, lessThan(20));
     expect(count, lessThan(60));
     expect(t.widget<DragPiece<int>>(tiles.at(14)).data, id);
+    expect(state.slots.take(16).toList(),
+        [for (int i = 1; i <= 14; i++) i * 4, id, 60]);
     expect(t.getCenter(tiles.at(14)), end);
     final stable = t.widget(tiles.at(10));
     await t.tap(tiles.first);

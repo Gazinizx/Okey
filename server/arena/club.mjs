@@ -186,6 +186,7 @@ export async function club(db,who,b,now){
    await put('online:'+now+':'+id,true);
    Object.assign(me,{seen:now,name,avatar});await put('user:'+id,me);
  }
+ if(op==='presence')return {unread:me.incoming.length+me.invites.filter(i=>now-i.time<300000).length};
  const cash=async()=>await get('cash:'+id)??0;
  const userView=u=>({id:u.id,name:u.name,avatar:u.avatar,xp:u.xp,wins:u.wins,games:u.games,online:now-u.seen<45000});
  const personal=()=>({...userView(me),daily:me.daily===period(now)[0],played:me.mission?.day===period(now)[0]?me.mission.games:0,
@@ -196,12 +197,20 @@ export async function club(db,who,b,now){
    ranks.push(users.filter(u=>u.cup?.week===period(now)[1]&&u.cup.games===5).map(u=>({...userView(u),score:u.cup.wins})).sort((a,b)=>b.score-a.score).slice(0,20));
    const friends=users.filter(u=>me.friends.includes(u.id)).map(userView);
    for(const f of friends){const room=await roomFor(f.id);if(room&&!room.started&&(room.options.access==='public'||room.invited.includes(id)))f.code=room.code}
-   return {me:personal(),friends,ranks,requests:users.filter(u=>me.incoming.includes(u.id)).map(userView),
+   friends.sort((a,b)=>Number(b.online)-Number(a.online)||a.name.localeCompare(b.name,'tr'));
+   const sent=users.filter(u=>u.incoming.includes(id)).map(userView);
+   const term=text(b.query,36).toLocaleLowerCase('tr');
+   return {me:personal(),friends,ranks,sent,requests:users.filter(u=>me.incoming.includes(u.id)).map(userView),
      invites:me.invites.filter(i=>now-i.time<300000&&!me.blocked.includes(i.from)),blocked:me.blocked,
-     results:b.query?users.filter(u=>u.id!==id&&(u.name.toLowerCase().includes(text(b.query,24).toLowerCase())||u.id.startsWith(text(b.query,36)))).slice(0,15).map(userView):[]};
+     results:term?users.filter(u=>u.id!==id&&!me.friends.includes(u.id)&&!me.incoming.includes(u.id)&&!u.incoming.includes(id)&&
+       (u.name.toLocaleLowerCase('tr').includes(term)||u.id.startsWith(term))).slice(0,15).map(userView):[]};
  };
  if(op==='social')return network();
- if(['friend','accept','remove','block','unblock','invite','report'].includes(op)){
+ if(op==='dismissInvite'){
+   me.invites=me.invites.filter(i=>i.code!==b.code);
+   await put('user:'+id,me);return network();
+ }
+ if(['friend','accept','decline','withdraw','remove','block','unblock','invite','report'].includes(op)){
    const u=await find(b.target);
    if(!u||u.id===id)fail('Oyuncu bulunamadı');
    const add=(a,v)=>{if(!a.includes(v))a.push(v)};
@@ -211,6 +220,8 @@ export async function club(db,who,b,now){
      const ticket=uuid();me.reported=now;
      await put('report:'+ticket,{ticket,from:id,target:u.id,name:u.name,message:text(b.message,160),time:now});
    }else if(op==='unblock')drop(me.blocked,u.id);
+   else if(op==='decline')drop(me.incoming,u.id);
+   else if(op==='withdraw')drop(u.incoming,id);
    else if(['remove','block'].includes(op)){
      for(const k of ['friends','incoming']){drop(me[k],u.id);drop(u[k],id)}
      if(op==='block'){
@@ -221,7 +232,7 @@ export async function club(db,who,b,now){
    }else{
      if(me.blocked.includes(u.id)||u.blocked.includes(id)||u.banned)fail('Kullanıcıya ulaşılamadı');
      if(op==='friend'){
-       if(u.incoming.length>=80||me.friends.includes(u.id))fail('İstek gönderilemedi');
+       if(u.incoming.length>=80||me.incoming.includes(u.id)||me.friends.includes(u.id))fail('İstek gönderilemedi');
        add(u.incoming,id);
      }
      if(op==='accept'){
@@ -320,6 +331,10 @@ export async function club(db,who,b,now){
    const available=r.players.map((p,i)=>p?-1:i).filter(i=>i>=0);
    if(!available.length)fail('Masa dolu');
    const index=op==='match'?available[random(available.length)]:available[0];
+   if(me.invites.some(i=>i.code===r.code)){
+     me.invites=me.invites.filter(i=>i.code!==r.code);
+     await put('user:'+id,me);
+   }
    r.players[index]={id,name,avatar,ready:false,seen:now};
    await put('clubseat:'+id,r.id);
  }

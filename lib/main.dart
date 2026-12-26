@@ -61,7 +61,10 @@ class Game extends StatefulWidget {
   State<Game> createState() => _GameState();
 }
 
-class _GameState extends State<Game> with WidgetsBindingObserver {
+class _GameState extends State<Game>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  late final AnimationController shift;
+  final previousPositions = <int, int>{};
   late bool sounds = widget.prefs.getBool(widget.player.pref('sounds')) ?? true;
   int groupCount = 0;
   void click({bool draw = false, bool meld = false}) {
@@ -78,11 +81,39 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    shift = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 115), value: 1);
     WidgetsBinding.instance.addObserver(this);
+    if (signed) {
+      announce();
+      presenceTimer =
+          Timer.periodic(const Duration(seconds: 30), (_) => announce());
+    }
+  }
+
+  Timer? presenceTimer;
+  bool announcing = false;
+  int unread = 0;
+  Future<void> announce() async {
+    if (online || board != null || announcing || !signed || !mounted) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    announcing = true;
+    try {
+      final data = await query('presence');
+      final count = data['unread'] as int? ?? 0;
+      if (mounted && !online && board == null && count != unread)
+        setState(() => unread = count);
+    } catch (_) {
+      // Offline play remains available while the lobby is unreachable.
+    } finally {
+      announcing = false;
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !online) announce();
     if (!online || !signed) return;
     if (state == AppLifecycleState.resumed) {
       if (busy || polling) {
@@ -114,6 +145,8 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
   bool get turn => s['turn'] == p && s['winner'] == null;
   @override
   void dispose() {
+    shift.dispose();
+    presenceTimer?.cancel();
     timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     arena.close();
@@ -381,6 +414,7 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
       setState(() {
         if (b['v'] == 2 && b['game'] == null) {
           directory = b;
+          unread = b['unread'] ?? 0;
           hall = b['config']?['id'] ?? 0;
         }
         if (b['now'] != null)
@@ -888,8 +922,29 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
     if (zone is int) {
       if (zone != j) {
         click();
-        slots[j] = slots[zone];
-        slots[zone] = tileId;
+        final group = marked
+            .where((g) =>
+                g.contains(tileId) &&
+                g.length == selected.length &&
+                g.every(selected.contains))
+            .firstOrNull;
+        final first = group == null ? j : slots.indexWhere(group.contains);
+        final together = group != null &&
+            first >= 0 &&
+            first + group.length <= slots.length &&
+            first ~/ columns == (first + group.length - 1) ~/ columns &&
+            slots.skip(first).take(group.length).every(group.contains);
+        previousPositions.clear();
+        for (final (index, id) in slots.indexed) {
+          if (id != null && id != tileId) previousPositions[id] = index;
+        }
+        insertOnRack(slots, columns, j, zone,
+            width: together ? group.length : 1, grip: together ? j - first : 0);
+        if (MediaQuery.disableAnimationsOf(context)) {
+          shift.value = 1;
+        } else {
+          shift.forward(from: 0);
+        }
         saveRack();
         final next =
             classic ? <List<int>>[] : rackGroups(rules, slots, columns, drafts);
@@ -1005,7 +1060,11 @@ class _GameState extends State<Game> with WidgetsBindingObserver {
                   key: ValueKey(slots[i]),
                   left: rackPadding.left + (i % columns) * slotWidth,
                   top: rackPadding.top + (i ~/ columns) * rowHeight,
-                  child: tiles[slots[i]]!),
+                  child: RackSlide(
+                      animation: shift,
+                      from: previousPositions[slots[i]] ?? i,
+                      to: i,
+                      child: tiles[slots[i]]!)),
           for (int n = 0; n < marks.length; n++)
             for (int i = 0; i < slots.length; i++)
               if (marks[n].contains(slots[i]))

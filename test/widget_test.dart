@@ -208,13 +208,22 @@ void main() {
     await tester.tap(tile(20));
     await tester.pumpAndSettle();
     expect(state.selected, {18, 20, 22, 24});
-    for (final expected in [92, 138]) {
+    final origin = tester.getCenter(tile(18));
+    final step = tester.getCenter(tile(20)) - origin;
+    await tester.drag(
+        tile(20), tester.getCenter(tile(82)) - tester.getCenter(tile(20)));
+    await tester.pumpAndSettle();
+    expect(state.slots.sublist(23, 27), [18, 20, 22, 24]);
+    expect(state.slots.sublist(27, 30), [66, 82, 92]);
+    expect(find.text('92 puan'), findsOneWidget);
+    expect(state.selected, isEmpty);
+    for (final (i, id) in [18, 20, 22, 24].indexed) {
       await tester.drag(
-          tile(20), tester.getCenter(tile(82)) - tester.getCenter(tile(20)));
+          tile(id), origin + step * i.toDouble() - tester.getCenter(tile(id)));
       await tester.pumpAndSettle();
-      expect(find.text('$expected puan'), findsOneWidget);
-      expect(state.selected, isEmpty);
     }
+    expect(find.text('138 puan'), findsOneWidget);
+    expect(state.selected, isEmpty);
     expect(state.local['groups'], isEmpty);
     await tester.tap(find.text('Per aç'));
     await tester.pumpAndSettle();

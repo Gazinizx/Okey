@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show RenderProxyBox, PipelineOwner, BoxHitTestResult;
 
 Widget boardFit(Widget child, {Key? key, Size size = const Size(820, 400)}) =>
     SafeArea(
@@ -296,4 +298,74 @@ class _TargetPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TargetPainter old) => old.area != area;
+}
+
+// Share a clock for all tiles. Only their paint offsets change during a slide.
+class RackSlide extends SingleChildRenderObjectWidget {
+  const RackSlide(
+      {required this.animation,
+      required this.from,
+      required this.to,
+      required super.child,
+      super.key});
+  final Animation<double> animation;
+  final int from, to;
+  Offset get delta => Offset(
+      (from % columnCount - to % columnCount) * slotWidth,
+      (from ~/ columnCount - to ~/ columnCount) * rowHeight);
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _SlideBox(animation, delta);
+  @override
+  void updateRenderObject(
+          BuildContext context, covariant _SlideBox renderObject) =>
+      renderObject.update(animation, delta);
+}
+
+class _SlideBox extends RenderProxyBox {
+  _SlideBox(this.animation, this.delta);
+  Animation<double> animation;
+  Offset delta;
+  void update(Animation<double> next, Offset distance) {
+    if (next == animation && distance == delta) return;
+    if (attached) animation.removeListener(tick);
+    animation = next;
+    delta = distance;
+    if (attached) animation.addListener(tick);
+    markNeedsPaint();
+  }
+
+  void tick() {
+    if (delta != Offset.zero) markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    animation.addListener(tick);
+  }
+
+  @override
+  void detach() {
+    animation.removeListener(tick);
+    super.detach();
+  }
+
+  Offset get translation =>
+      delta * (1 - Curves.easeOutCubic.transform(animation.value));
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      super.paint(context, offset + translation);
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    final d = translation;
+    transform.translate(d.dx, d.dy);
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintOffset(
+          offset: translation,
+          position: position,
+          hitTest: (result, p) => super.hitTestChildren(result, position: p));
 }

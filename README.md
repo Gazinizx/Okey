@@ -32,8 +32,8 @@ Sunucu süre dolduğunda hamleyi tamamlar. Dört tur üst üste süre aşımınd
 
 ## 0.15 kayıt ve çip güvenliği
 
-- Yeni hesap için e-posta veya cep telefonu ve 10–128 karakterli parola gir. Türkiye numaralarında 05 ile başlayan biçim ve +90 biçimi aynı kimliğe gider. Yurt dışı için ülke koduyla birlikte + kullan. E-postalar küçük harfe çevrilir.
-- Önceden açılan hesapta profilden **E-posta veya telefon bağla** seçeneğini kullan. Aynı kimliği aynı hesapta yeniden kaydetmek parolayı değiştirir. Diğer giriş yöntemleri çalışmaya devam eder. İletişim bilgisi giriş adı olarak kullanılır. Gönderim servisi yapılandırılmamışsa SMS ve e-posta doğrulaması kapalıdır. Bu kanallarla parola sıfırlama yoktur. Başkasının önceden kullandığı bir giriş adının sahipliği bu sistemle doğrulanamaz.
+- Kayıt için kullanıcı adı, cep telefonu, e-posta ve 10–128 karakterli şifre gerekir. Yeni cihazda e-posta ve şifreyle giriş yapılır. Telefon numarası giriş bilgisi olarak kullanılmaz ve şifrelenerek saklanır. Profil adı benzersiz değildir. Oyuncu numarası aynı ada sahip kişileri ayırır.
+- Önceden açılmış bir oturumla **Hesabıma devam et** seçeneğini kullan. Profilde **E-posta ve şifre** bölümünden hesabına giriş bilgilerini bağla. Eski sürümde sadece telefon kullananlar oturumları kapalıysa eski uygulamada giriş yapıp güncellemelidir. Bir e-posta adresine erişim tek başına hesap sahipliğini kanıtlamaz. Otomatik şifre sıfırlama yoktur.
 - Kimlik kaydı için ayrı Durable Object kullanılır. Kaydın adresi normalleştirilmiş giriş adından türetilir. Ham telefon, e-posta ve parola kalıcı kayda yazılmaz. Profil anahtarı rastgele tuz ile PBKDF2 ve AES-GCM kullanılarak saklanır. Altı hatalı denemeden sonra beş dakikalık pencere dolana kadar parola girişi sınırlanır.
 - **Çip al** ekranında hazır tutar seç veya elle tam sayı yaz. Yeni taleplerin varsayılan alt sınırı 100 çip, üst sınırı 1.000.000 çiptir. Yönetici panelindeki **Çip yükleme limiti** yeni taleplere uygulanır. Bekleyen tutar değiştirilemez. Tekrarlanan karar bakiyeyi değiştirmez. Hesap engelliyken talep onaylanamaz.
 - Aynı dört kişiyle birer saatten kısa aralıklarla art arda dört galibiyet, bir saat içinde aynı rakibe karşı altı galibiyet, bir saatte en fazla iki kazanan gruba sekiz ardışık kayıp veya engelli bir kazanan varsa ödül ve komisyon bekletilir. **İncelemedeki maçlar** bölümünde yönetici ödülü serbest bırakabilir veya tüm oyuncuların girişlerini iade edebilir. Bu sinyaller tek başına hile kanıtı sayılmaz. Moderatör ve oyuncu bu işlemleri yapamaz.
@@ -41,7 +41,9 @@ Sunucu süre dolduğunda hamleyi tamamlar. Dört tur üst üste süre aşımınd
 
 ## Giriş ve profil
 
-Misafir girişi çevrimdışı çalışır. Hesap oluşturduğunda verilen özel anahtarın bir kopyasını güvenli bir yerde sakla. Anahtara sahip olan kişi hesabını kullanabilir. Başka cihazda giriş için bu anahtarı kullan. Profilinden önceden tek kullanımlık kurtarma kodu alabilirsin. Anahtarını kaybedersen kodu Giriş yap ekranındaki alana yazıp kurtarma seçeneğine dokun. Yeni kod önceki kodu iptal eder. Parolalı giriş de kullanılamıyorsa giriş anahtarı, kayıtlı oturum ve kurtarma kodu birlikte kaybolduğunda hesap geri alınamaz.
+Misafir girişi çevrimdışı çalışır. Çevrimiçi oyun için kayıt gerekir. **Arkadaşlarla → Arkadaş ekle** ekranında ad veya oyuncu numarasıyla ara. İstek onaylandıktan sonra masa sahibi bekleme odasından arkadaşını davet edebilir. Davet alan oyuncu **Arkadaşlarım → İstekler** bölümünden masayı inceleyip katılabilir. Tüm oyuncular yeterli çipe sahip olmalı ve hazır olmalıdır.
+
+Istakada dolu bir konuma bırakılan taş komşuları en yakın boşluğa kaydırır. Dolu sıraya diğer sıradan taş gelirse kenardan taşan taşlar boşalan yere gider. Yan yana dizili seçili per birlikte taşınır.
 
 Profil adı ve avatar, sedir-okey-login Worker üzerinde saklanır. Masa sunucusu bundan bağımsızdır. Bot jetonları ve masa rengi cihazda profil bazında saklanır. Çevrimiçi çipler sunucuda tutulur. Misafir eski cihaz bakiyesini kullanır. Android 6 ve sonrasında oturum anahtarı Android Keystore ile şifrelenir. Çıkış yapmak cihazda kayıtlı anahtarı siler.
 

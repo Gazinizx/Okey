@@ -5,7 +5,7 @@ import 'account.dart';
 import 'arena.dart';
 import 'art.dart';
 
-enum _Page { welcome, login, create, saved, lobby, profile, edit, link }
+enum _Page { welcome, login, create, lobby, profile, edit, link }
 
 class Entry extends StatefulWidget {
   const Entry({super.key, required this.lobby, required this.service});
@@ -21,7 +21,8 @@ class _EntryState extends State<Entry> {
       passwordField = TextEditingController();
   bool challenge = false;
   final otp = TextEditingController();
-  bool byKey = false, reveal = false;
+  final phoneField = TextEditingController();
+  bool reveal = false;
   _Page page = _Page.welcome;
   Player player = const Player.guest();
   bool busy = false, remembered = false;
@@ -39,6 +40,7 @@ class _EntryState extends State<Entry> {
   @override
   void dispose() {
     loginField.dispose();
+    phoneField.dispose();
     passwordField.dispose();
     otp.dispose();
     field.dispose();
@@ -54,7 +56,7 @@ class _EntryState extends State<Entry> {
       passwordField.clear();
       otp.clear();
       challenge = false;
-      byKey = false;
+      phoneField.clear();
       reveal = false;
       page = next;
       error = '';
@@ -64,83 +66,37 @@ class _EntryState extends State<Entry> {
   void back() {
     if (busy) return;
     show(switch (page) {
-      _Page.profile || _Page.saved => _Page.lobby,
+      _Page.profile => _Page.lobby,
       _Page.edit || _Page.link => _Page.profile,
       _ => _Page.welcome,
     });
   }
 
-  Future<void> recovery(bool create) async {
-    if (busy) return;
-    final value = field.text.replaceAll(RegExp(r'[\s-]'), '').toLowerCase();
-    if (!create && !RegExp(r'^[a-f0-9]{32}$').hasMatch(value)) {
-      setState(() => error = '32 karakterli kurtarma kodunu gir.');
-      return;
-    }
-    final client = ArenaClient();
-    setState(() => busy = true);
-    try {
-      final result = await client.send({
-        'op': create ? 'backup' : 'recover',
-        'key': create ? player.secret : value
-      });
-      if (!mounted) return;
-      if (create) {
-        await showDialog<void>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-                    scrollable: true,
-                    title: const Text('Tek kullanımlık kurtarma kodu'),
-                    content: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Text(
-                          'Önceki kurtarma kodu iptal edildi. Bu kodu giriş anahtarından ayrı, güvenli bir yerde sakla.'),
-                      const SizedBox(height: 16),
-                      SelectableText(result['token'])
-                    ]),
-                    actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Kapat'))
-                    ]));
-      } else {
-        field.text = result['secret'];
-        setState(() => busy = false);
-        await submit('login');
-      }
-    } catch (e) {
-      if (mounted)
-        setState(
-            () => error = e is ArenaError ? e.message : 'Bağlantı kurulamadı.');
-    } finally {
-      client.close();
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   Future<void> submit(String op) async {
     if (busy) return;
     final name = field.text.trim();
-    final credentials = !byKey &&
-        (op == 'create' ||
-            op == 'login' && page == _Page.login ||
-            op == 'linkLogin');
-    if (credentials &&
-        (loginField.text.trim().isEmpty ||
-            passwordField.text.trim().length < 10)) {
-      setState(() => error =
-          'E-posta veya cep telefonu ve en az 10 karakterli parola gir.');
-      return;
-    }
-    var key = player.secret;
-    if (op == 'login' && !credentials) {
-      key = page == _Page.welcome
-          ? saved
-          : name.replaceAll(RegExp(r'[\s-]'), '').toLowerCase();
-      if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(key)) {
-        setState(() => error = '32 karakterli giriş anahtarını gir.');
+    final credentials = op == 'create' ||
+        op == 'linkLogin' ||
+        (op == 'login' && page == _Page.login);
+    final email = loginField.text.trim().toLowerCase();
+    final phone = phoneField.text.trim().replaceAll(RegExp(r'[ ()-]'), '');
+    if (credentials) {
+      if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+        setState(() => error = 'Geçerli bir e-posta adresi gir.');
+        return;
+      }
+      if (op != 'login' &&
+          !RegExp(r'^(?:(?:0|90)?5\d{9}|(?:\+|00)[1-9]\d{7,14})$')
+              .hasMatch(phone)) {
+        setState(() => error = 'Cep telefonu numaranı kontrol et.');
+        return;
+      }
+      if (passwordField.text.trim().length < 10) {
+        setState(() => error = 'Şifren en az 10 karakter olmalı.');
         return;
       }
     }
+    final key = op == 'login' ? saved : player.secret;
     if ((op == 'create' || op == 'update') &&
         !RegExp(r'^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,15}$', unicode: true)
             .hasMatch(name)) {
@@ -162,8 +118,9 @@ class _EntryState extends State<Entry> {
                       : op == 'login'
                           ? 'signIn'
                           : op,
-                  loginField.text.trim(),
+                  email,
                   passwordField.text,
+                  phone: phone,
                   code: challenge ? otp.text.trim() : "",
                   key: key,
                   name: op == 'create' ? name : '',
@@ -182,14 +139,14 @@ class _EntryState extends State<Entry> {
       }
       player = account;
       show(switch (op) {
-        'create' => _Page.saved,
+        'create' => _Page.lobby,
         'update' || 'linkLogin' => _Page.profile,
         'login' => _Page.lobby,
         _ => _Page.welcome
       });
       if (op == 'linkLogin')
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Parolalı giriş kaydedildi.')));
+            const SnackBar(content: Text('E-posta ve şifre kaydedildi.')));
     } on ArenaError catch (e) {
       if (mounted)
         setState(() {
@@ -211,7 +168,7 @@ class _EntryState extends State<Entry> {
         builder: (ctx) => AlertDialog(
                 title: const Text('Profili sil?'),
                 content: const Text(
-                    'Oyuncu adın ve avatarın silinir. Giriş anahtarın kalıcı olarak geçersiz olur.'),
+                    'Hesabın silinir ve bu profille tekrar giriş yapamazsın.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
@@ -273,48 +230,46 @@ class _EntryState extends State<Entry> {
       textAlign: TextAlign.center,
       style: const TextStyle(
           fontWeight: FontWeight.w800, color: Colors.white, fontSize: 25));
-  Widget input(bool login) => Padding(
+  Widget input() => Padding(
       padding: const EdgeInsets.only(top: 12),
       child: TextField(
-          key: ValueKey(page),
+          key: const ValueKey('username'),
           controller: field,
-          maxLength: login ? 48 : 16,
+          maxLength: 16,
           autocorrect: false,
           enableSuggestions: false,
-          obscureText: login,
-          textInputAction: TextInputAction.done,
-          style: const TextStyle(color: Colors.white),
-          onSubmitted: (_) => submit(login
-              ? 'login'
-              : page == _Page.edit
-                  ? 'update'
-                  : 'create'),
-          decoration: InputDecoration(
-              filled: true,
-              fillColor: Colors.black26,
+          textInputAction:
+              page == _Page.edit ? TextInputAction.done : TextInputAction.next,
+          onSubmitted: (_) {
+            if (page == _Page.edit) submit('update');
+          },
+          decoration: const InputDecoration(
+              labelText: 'Kullanıcı adı',
               counterText: '',
-              hintText: login ? 'Giriş anahtarı' : 'Oyuncu adı',
-              prefixIcon: Icon(login ? Icons.key_rounded : Icons.person_outline,
-                  color: gold),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14)))));
-  Widget switchLogin() => TextButton(
-      onPressed: () => setState(() {
-            byKey = !byKey;
-            error = '';
-            passwordField.clear();
-            reveal = false;
-          }),
-      child: Text(byKey
-          ? 'E-posta veya telefon kullan'
-          : page == _Page.login
-              ? 'Anahtar veya kurtarma kodu kullan'
-              : 'Yalnızca anahtarla kayıt ol'));
+              prefixIcon: Icon(Icons.person_outline, color: gold),
+              border: OutlineInputBorder())));
   List<Widget> credentialsFields(String op) => [
+        if (op != 'login') ...[
+          const SizedBox(height: 10),
+          TextField(
+              key: const ValueKey('phone'),
+              controller: phoneField,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              maxLength: 24,
+              decoration: const InputDecoration(
+                  labelText: 'Cep telefonu',
+                  hintText: '05XX XXX XX XX',
+                  counterText: '',
+                  prefixIcon: Icon(Icons.phone_outlined, color: gold),
+                  border: OutlineInputBorder()))
+        ],
         const SizedBox(height: 10),
         TextField(
             key: const ValueKey('contact'),
             controller: loginField,
+            autofillHints: const [AutofillHints.email],
             enabled: !busy,
             onChanged: (_) {
               if (challenge)
@@ -329,26 +284,29 @@ class _EntryState extends State<Entry> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
-                labelText: 'E-posta veya cep telefonu',
+                labelText: 'E-posta',
                 counterText: '',
-                prefixIcon: Icon(Icons.person_outline, color: gold),
+                prefixIcon: Icon(Icons.alternate_email, color: gold),
                 border: OutlineInputBorder())),
         const SizedBox(height: 10),
         TextField(
             key: const ValueKey('password'),
             controller: passwordField,
+            autofillHints: [
+              op == "login" ? AutofillHints.password : AutofillHints.newPassword
+            ],
             maxLength: 128,
             obscureText: !reveal,
             autocorrect: false,
             enableSuggestions: false,
             onSubmitted: (_) => submit(op),
             decoration: InputDecoration(
-                labelText: 'Parola',
+                labelText: 'Şifre',
                 counterText: '',
-                helperText: 'En az 10 karakter',
+                helperText: op == 'login' ? null : 'En az 10 karakter',
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
-                    tooltip: reveal ? 'Parolayı gizle' : 'Parolayı göster',
+                    tooltip: reveal ? 'Şifreyi gizle' : 'Şifreyi göster',
                     onPressed: () => setState(() => reveal = !reveal),
                     icon: Icon(
                         reveal ? Icons.visibility_off : Icons.visibility)))),
@@ -370,9 +328,7 @@ class _EntryState extends State<Entry> {
                       submit(op);
                     },
               child: const Text('Yeni kod iste'))
-        ] else if (op != 'login')
-          note(
-              'Bu bilgiyi giriş için kullanacaksın. Hesap anahtarını güvenli bir yerde sakla.')
+        ]
       ];
   List<Widget> content() {
     switch (page) {
@@ -400,18 +356,9 @@ class _EntryState extends State<Entry> {
       case _Page.login:
         return [
           title('Giriş yap'),
-          if (!byKey)
-            ...credentialsFields('login')
-          else ...[
-            note('Hesabını oluştururken aldığın anahtarı gir.'),
-            input(true),
-            TextButton(
-                onPressed: () => recovery(false),
-                child: const Text('Yukarıdaki kurtarma koduyla giriş yap'))
-          ],
+          ...credentialsFields('login'),
           action('Giriş yap', Icons.login_rounded, () => submit('login'),
               primary: true),
-          switchLogin(),
           TextButton(
               onPressed: () => show(_Page.create),
               child: const Text('Hesap oluştur'))
@@ -421,8 +368,8 @@ class _EntryState extends State<Entry> {
         final edit = page == _Page.edit;
         return [
           title(edit ? 'Profili düzenle' : 'Hesap oluştur'),
-          input(false),
-          if (!edit && !byKey) ...credentialsFields('create'),
+          input(),
+          if (!edit) ...credentialsFields('create'),
           const SizedBox(height: 14),
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             for (int i = 0; i < 4; i++)
@@ -447,43 +394,15 @@ class _EntryState extends State<Entry> {
           action(edit ? 'Kaydet' : 'Hesabımı oluştur', Icons.check_rounded,
               () => submit(edit ? 'update' : 'create'),
               primary: true),
-          if (!edit) switchLogin(),
           if (!edit)
             note(
-                'Adın ve avatarın hesabına kaydedilir. Çevrimiçi çiplerin hesabında saklanır.')
-        ];
-      case _Page.saved:
-        return [
-          title('Giriş anahtarın'),
-          note(
-              'Bu anahtar hesabına erişim sağlar. Güvenli bir yere kaydet ve kimseyle paylaşma.'),
-          Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: SelectableText(player.formatted,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontFamily: 'monospace',
-                      color: gold,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold))),
-          TextButton.icon(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: player.formatted));
-                if (mounted)
-                  ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Anahtar kopyalandı')));
-              },
-              icon: const Icon(Icons.copy),
-              label: const Text('Anahtarı kopyala')),
-          action('Lobiye geç', Icons.arrow_forward_rounded,
-              () => show(_Page.lobby),
-              primary: true)
+                'Diğer oyuncular yalnızca kullanıcı adını ve oyun bilgilerini görür.')
         ];
       case _Page.link:
         return [
-          title('Parolalı giriş'),
+          title('E-posta ve şifre'),
           ...credentialsFields('linkLogin'),
-          note('Aynı giriş bilgisini tekrar kaydedersen parolan değişir.'),
+          note('Aynı e-posta adresini girersen şifren yenilenir.'),
           action('Kaydet', Icons.lock_outline, () => submit('linkLogin'),
               primary: true)
         ];
@@ -497,13 +416,8 @@ class _EntryState extends State<Entry> {
             action(
                 'Profili düzenle', Icons.edit_outlined, () => show(_Page.edit),
                 primary: true),
-            action('E-posta veya telefon bağla', Icons.alternate_email,
+            action('E-posta ve şifre', Icons.alternate_email,
                 () => show(_Page.link)),
-            action('Giriş anahtarını göster', Icons.key_rounded,
-                () => show(_Page.saved)),
-            TextButton(
-                onPressed: () => recovery(true),
-                child: const Text('Yeni kurtarma kodu oluştur')),
             Wrap(alignment: WrapAlignment.spaceEvenly, children: [
               TextButton(
                   onPressed: remove,
@@ -601,7 +515,8 @@ class _EntryState extends State<Entry> {
                                                     constraints:
                                                         const BoxConstraints(
                                                             maxWidth: 368),
-                                                    child: panel))
+                                                    child: AutofillGroup(
+                                                        child: panel)))
                                           ])))))),
                   if (page != _Page.welcome)
                     Positioned(

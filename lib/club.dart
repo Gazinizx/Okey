@@ -431,15 +431,35 @@ extension ClubScreens on _GameState {
 
   Widget friendsView() =>
       Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        fit('Davet ve arkadaş istekleri  ·  ${directory["unread"] ?? 0}', 16,
-            gold),
-        const SizedBox(height: 10),
-        button('Arkadaşlarım', () => social(), true),
-        const SizedBox(height: 15),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          button('Kodla katıl', () => joinSheet(null)),
-          button('Özel masa kur', () => createSheet(private: true))
-        ])
+          const Icon(Icons.people_alt_rounded, color: gold, size: 27),
+          const SizedBox(width: 10),
+          Flexible(
+              child: fit(
+                  unread == 0
+                      ? 'Arkadaşlarınla aynı masada oyna'
+                      : '$unread yeni istek veya masa daveti',
+                  18,
+                  gold))
+        ]),
+        const SizedBox(height: 14),
+        Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              button('Arkadaş ekle', () => social(search: true), true),
+              button('Arkadaşlarım', () => social()),
+            ]),
+        const SizedBox(height: 8),
+        Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              button('Kodla katıl', () => joinSheet(null)),
+              button('Özel masa kur', () => createSheet(private: true))
+            ])
       ]);
   Future<String?> prompt(String title, {bool digits = false}) async {
     String value = '';
@@ -465,78 +485,168 @@ extension ClubScreens on _GameState {
                 ]));
   }
 
-  Future<void> social({bool ranking = false}) async {
+  Future<void> social({bool ranking = false, bool search = false}) async {
     try {
       var data = await query('social');
       if (!mounted) return;
       String term = '', feedback = '';
       int period = 0;
+      bool loading = false;
+      int section = search
+          ? 1
+          : game.isEmpty &&
+                  (data['requests'].isNotEmpty || data['invites'].isNotEmpty)
+              ? 2
+              : 0;
+      Timer? refresh;
+      String lastSearch = '';
+
       final pin = await showDialog<String>(
           context: context,
           builder: (ctx) => StatefulBuilder(builder: (ctx, change) {
-                Future<void> run(String op, String target) async {
+                Future<void> run(String op, String target,
+                    {bool silent = false}) async {
+                  if (loading || !ctx.mounted) return;
+                  loading = true;
+                  final queryText = term.trim();
+                  if (!silent) change(() => feedback = '');
                   try {
                     final reason =
                         op == 'report' ? await prompt('Şikâyet nedeni') : null;
                     if (op == 'report' &&
                         (reason == null || reason.trim().isEmpty)) return;
-                    final d = await query(op,
-                        {'target': target, 'query': term, 'message': reason});
+                    final d = await query(op, {
+                      'target': target,
+                      if (op == 'dismissInvite') 'code': target,
+                      'query': queryText,
+                      'message': reason
+                    });
                     if (ctx.mounted)
                       change(() {
                         data = d;
-                        feedback = op == 'social'
-                            ? ''
-                            : op == 'invite'
-                                ? 'Davet gönderildi'
-                                : 'İşlem tamamlandı';
+                        lastSearch = queryText;
+                        if (!silent)
+                          feedback = switch (op) {
+                            'social' => '',
+                            'invite' => 'Davet gönderildi',
+                            'friend' => 'Arkadaşlık isteği gönderildi',
+                            'accept' => 'Arkadaş eklendi',
+                            'dismissInvite' => 'Davet kaldırıldı',
+                            _ => 'İşlem tamamlandı'
+                          };
                       });
                   } catch (e) {
-                    if (ctx.mounted) change(() => feedback = err(e));
+                    if (ctx.mounted && !silent) change(() => feedback = err(e));
+                  } finally {
+                    loading = false;
                   }
                 }
 
+                if (!ranking)
+                  refresh ??= Timer.periodic(const Duration(seconds: 12), (_) {
+                    if (ctx.mounted &&
+                        ModalRoute.of(ctx)?.isCurrent == true &&
+                        section != 1) run('social', '', silent: true);
+                  });
                 Widget player(dynamic u, String kind) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: face(u['avatar']),
-                              title: Text(u['name']),
-                              subtitle: Text(
-                                  '${u["online"] ? "Çevrimiçi" : "Çevrimdışı"} · ${u["wins"]}/${u["games"]} galibiyet · ${u["xp"]} XP'),
-                              trailing: ranking
-                                  ? Text('${u["score"]} galibiyet')
-                                  : PopupMenuButton<String>(
-                                      onSelected: (v) => run(v, u['id']),
-                                      itemBuilder: (_) => [
-                                            if (kind == 'results')
+                          Container(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                  color: const Color(0xff102c38),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: Colors.white12)),
+                              child: Column(children: [
+                                Row(children: [
+                                  Stack(children: [
+                                    face(u['avatar'], 36),
+                                    Positioned(
+                                        right: 0,
+                                        bottom: 0,
+                                        child: CircleAvatar(
+                                            radius: 5,
+                                            backgroundColor: u['online']
+                                                ? Colors.greenAccent
+                                                : Colors.grey))
+                                  ]),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        Text(u['name'],
+                                            style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.bold)),
+                                        Text(
+                                            '${u["online"] ? "Çevrimiçi" : "Çevrimdışı"} · ${u["xp"]} XP',
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.white70)),
+                                        if (!ranking)
+                                          Text(
+                                              '#${u["id"].toString().split("-").first}',
+                                              style: const TextStyle(
+                                                  fontSize: 11, color: gold))
+                                      ])),
+                                  if (ranking)
+                                    Text('${u["score"]} galibiyet')
+                                  else
+                                    PopupMenuButton<String>(
+                                        onSelected: (v) => run(v, u['id']),
+                                        itemBuilder: (_) => [
+                                              if (kind == 'friends')
+                                                const PopupMenuItem(
+                                                    value: 'remove',
+                                                    child: Text(
+                                                        'Arkadaşlıktan çıkar')),
                                               const PopupMenuItem(
-                                                  value: 'friend',
-                                                  child: Text('Arkadaş ekle')),
-                                            if (kind == 'requests')
+                                                  value: 'block',
+                                                  child: Text('Engelle')),
                                               const PopupMenuItem(
-                                                  value: 'accept',
-                                                  child: Text('Kabul et')),
-                                            if (kind == 'friends' &&
-                                                game.isNotEmpty)
-                                              const PopupMenuItem(
-                                                  value: 'invite',
-                                                  child: Text('Davet et')),
-                                            if (kind != 'results')
-                                              const PopupMenuItem(
-                                                  value: 'remove',
-                                                  child: Text('Kaldır')),
-                                            const PopupMenuItem(
-                                                value: 'block',
-                                                child: Text('Engelle')),
-                                            const PopupMenuItem(
-                                                value: 'report',
-                                                child: Text('Şikâyet et'))
-                                          ])),
-                          if (u['code'] != null && game.isEmpty)
-                            button('Masasına katıl',
-                                () => Navigator.pop(ctx, u['code']))
+                                                  value: 'report',
+                                                  child: Text('Şikâyet et'))
+                                            ])
+                                ]),
+                                if (!ranking)
+                                  Wrap(alignment: WrapAlignment.end, children: [
+                                    if (kind == 'results')
+                                      TextButton.icon(
+                                          icon: const Icon(
+                                              Icons.person_add_alt_1),
+                                          label: const Text('Arkadaş ekle'),
+                                          onPressed: () =>
+                                              run('friend', u['id'])),
+                                    if (kind == 'requests') ...[
+                                      TextButton(
+                                          onPressed: () =>
+                                              run('decline', u['id']),
+                                          child: const Text('Reddet')),
+                                      FilledButton(
+                                          onPressed: () =>
+                                              run('accept', u['id']),
+                                          child: const Text('Kabul et'))
+                                    ],
+                                    if (kind == 'sent')
+                                      TextButton(
+                                          onPressed: () =>
+                                              run('withdraw', u['id']),
+                                          child: const Text('İsteği geri çek')),
+                                    if (kind == 'friends' && game.isNotEmpty)
+                                      FilledButton(
+                                          onPressed: () =>
+                                              run('invite', u['id']),
+                                          child: const Text('Davet et')),
+                                    if (u['code'] != null && game.isEmpty)
+                                      FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, u['code']),
+                                          child: const Text('Masasına katıl'))
+                                  ])
+                              ]))
                         ]);
                 return AlertDialog(
                     scrollable: true,
@@ -557,39 +667,100 @@ extension ClubScreens on _GameState {
                             for (final u in data['ranks'][period])
                               player(u, 'rank')
                           ] else ...[
-                            SelectableText('Kimliğin  ${widget.player.id}'),
-                            TextField(
-                                onChanged: (s) => term = s,
-                                onSubmitted: (_) => run('social', ''),
-                                decoration: InputDecoration(
-                                    hintText: 'Ad veya oyuncu kimliği',
-                                    suffixIcon: IconButton(
-                                        onPressed: () => run('social', ''),
-                                        icon: const Icon(Icons.search)))),
+                            Wrap(
+                                spacing: 5,
+                                runSpacing: 4,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  for (final (i, title) in [
+                                    'Listem',
+                                    'Oyuncu bul',
+                                    'İstekler (${data["requests"].length + data["invites"].length})'
+                                  ].indexed)
+                                    ChoiceChip(
+                                        label: Text(title),
+                                        selected: section == i,
+                                        showCheckmark: false,
+                                        onSelected: (_) => change(() {
+                                              section = i;
+                                              feedback = '';
+                                            }))
+                                ]),
+                            const SizedBox(height: 8),
                             if (feedback.isNotEmpty)
                               Text(feedback,
                                   style: const TextStyle(color: gold)),
-                            if (game.isEmpty)
+                            if (section == 1) ...[
+                              TextFormField(
+                                  initialValue: term,
+                                  autofocus: search,
+                                  maxLength: 36,
+                                  onChanged: (s) => change(() {
+                                        term = s;
+                                        feedback = '';
+                                      }),
+                                  textInputAction: TextInputAction.search,
+                                  onFieldSubmitted: (_) => run('social', ''),
+                                  decoration: InputDecoration(
+                                      labelText: 'Kullanıcı adı veya oyuncu no',
+                                      counterText: '',
+                                      suffixIcon: IconButton(
+                                          tooltip: 'Oyuncu ara',
+                                          onPressed: () => run('social', ''),
+                                          icon: const Icon(Icons.search)))),
+                              if (lastSearch.isNotEmpty &&
+                                  lastSearch == term.trim() &&
+                                  data['results'].isEmpty &&
+                                  feedback.isEmpty)
+                                const Text('Eklenebilecek oyuncu bulunamadı.'),
+                              if (lastSearch == term.trim())
+                                for (final u in data['results'])
+                                  player(u, 'results'),
+                              if ((data['sent'] ?? []).isNotEmpty) ...[
+                                label('Gönderilen istekler', 14, gold),
+                                for (final u in data['sent']) player(u, 'sent')
+                              ]
+                            ] else if (section == 2) ...[
+                              if (data['requests'].isEmpty &&
+                                  data['invites'].isEmpty)
+                                const Text('Bekleyen istek veya davet yok.'),
                               for (final i in data['invites'])
+                                Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      TextButton(
+                                          onPressed: game.isEmpty
+                                              ? () =>
+                                                  Navigator.pop(ctx, i['code'])
+                                              : null,
+                                          child: Text(
+                                              '${i["name"]} · Davete katıl')),
+                                      IconButton(
+                                          tooltip: 'Daveti kaldır',
+                                          onPressed: () =>
+                                              run('dismissInvite', i['code']),
+                                          icon: const Icon(Icons.close))
+                                    ]),
+                              for (final u in data['requests'])
+                                player(u, 'requests')
+                            ] else ...[
+                              SelectableText(
+                                  'Oyuncu no  ${widget.player.id.split("-").first}',
+                                  style: const TextStyle(color: gold)),
+                              if (data['friends'].isEmpty)
+                                TextButton.icon(
+                                    onPressed: () => change(() => section = 1),
+                                    icon: const Icon(Icons.person_add_alt_1),
+                                    label: const Text('İlk arkadaşını ekle')),
+                              for (final u in data['friends'])
+                                player(u, 'friends'),
+                              for (final id in data['blocked'])
                                 TextButton(
-                                    onPressed: () =>
-                                        Navigator.pop(ctx, i['code']),
-                                    child: Text('${i["name"]} · Davete katıl')),
-                            for (final item in [
-                              ('results', 'Arama sonuçları'),
-                              ('requests', 'İstekler'),
-                              ('friends', 'Arkadaşlarım')
-                            ])
-                              if (data[item.$1].isNotEmpty) ...[
-                                label(item.$2, 14, gold),
-                                for (final u in data[item.$1])
-                                  player(u, item.$1)
-                              ],
-                            for (final id in data['blocked'])
-                              TextButton(
-                                  onPressed: () => run('unblock', id),
-                                  child: Text(
-                                      'Engeli kaldır · ${id.substring(0, 8)}'))
+                                    onPressed: () => run('unblock', id),
+                                    child: Text(
+                                        'Engeli kaldır · ${id.split("-").first}'))
+                            ]
                           ]
                         ])),
                     actions: [
@@ -597,7 +768,11 @@ extension ClubScreens on _GameState {
                           onPressed: () => Navigator.pop(ctx),
                           child: const Text('Kapat'))
                     ]);
-              }));
+              })).whenComplete(() {
+        refresh?.cancel();
+      });
+      if (pin == null && mounted && game.isEmpty && !ranking)
+        request('wallet', null, null, true);
       if (pin != null && mounted) await joinSheet(pin);
     } catch (e) {
       message(err(e));
